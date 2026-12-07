@@ -1,0 +1,15 @@
+{
+  "name": "pelican-harbor-realistic",
+  "version": "1.0.0",
+  "private": true,
+  "description": "A pelican riding a bicycle along a seaside harbor: a realistic three.js render made entirely from code",
+  "scripts": {
+    "build": "esbuild src/main.js --bundle --format=iife --minify --outfile=scene.js",
+    "render": "node render.js frames"
+  },
+  "license": "ISC",
+  "dependencies": {
+    "esbuild": "^0.28.2",
+    "three": "^0.187.0"
+  }
+}
