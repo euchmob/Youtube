@@ -23,7 +23,7 @@ export class Game {
     this.gold = Math.round((this.crazy ? 30000 : this.wild ? 420 : startGold(this.L)) * (1 + 0.08 * (P.gold || 0))); this.maxLives = this.crazy ? 99 : 20 + 2 * (P.lives || 0); this.lives = this.maxLives;
     this.wave = 0; this.phase = 'ready'; this.queue = []; this.count = 0; this.waveT = 0; this.idle = 0; this.rage = 0; this.cc = 1; this.soft = 1; this.auto = true; this.cards = []; this.choice = null; this.rerolls = 1 * (P.reroll || 0);
     this.cd = {}; for (const s of SPELL_IDS) this.cd[s] = 0; this.spells = o.spells || SPELL_IDS; this.combo = 0; this.comboT = 0; this.best = 0; this.lagT = 9; this.meteorN = 0; this.bananaT = 2; this.pigT = this.R.int(3, 5); this.revived = 0;
-    this.stats = { kills: 0, gold: 0, bites: 0, bosses: [], chickens: 0, ducks: 0, pigs: 0, chips: 0, ults: 0, syn: new Set(), seen: new Set(), time: 0, react: 0 }; this.synSeen = new Set(); this.occ = new Map();
+    this.stats = { eaters: {}, kills: 0, gold: 0, bites: 0, bosses: [], chickens: 0, ducks: 0, pigs: 0, chips: 0, ults: 0, syn: new Set(), seen: new Set(), time: 0, react: 0 }; this.synSeen = new Set(); this.occ = new Map();
   }
   emit(k, d) { const e = d || {}; e.k = k; this.ev.push(e); return e; }
   after(t, f) { this.timers.push({ t, f }); }
@@ -255,7 +255,7 @@ export class Game {
   }
   bite(m) {
     if (m.d.loot) { m.dead = true; this.emit('escape', { m }); return; }
-    let n = m.poly > 0 ? 1 : m.bite; this.lives -= n; this.stats.bites += n; this.emit('bite', { m, n });
+    let n = m.poly > 0 ? 1 : m.bite; this.lives -= n; this.stats.bites += n; { const k = m.poly > 0 ? 'chicken' : m.type; this.stats.eaters[k] = (this.stats.eaters[k] || 0) + n; } this.emit('bite', { m, n });
     if (this.lives <= 0) { if (this.mods.revive > 0) { this.mods.revive--; this.lives = 6; this.emit('rescue'); this.after(0.2, () => { for (const q of this.mobs) { this.push(q, q.boss ? 60 : 9); this.stun(q, 2); } }); } else { this.lives = 0; m.dead = true; this.finish(false); return; } }
     if (m.boss) { m.dist = 0.2; m.lane = 0; this.locate(m); this.emit('seconds', { m }); } else m.dead = true;
   }

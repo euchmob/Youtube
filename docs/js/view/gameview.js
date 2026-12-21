@@ -115,11 +115,11 @@ export class GameView {
     if (m.dance > 0) { yaw += Math.sin(t * 9 + m.seed * 6) * 0.9; y += Math.abs(Math.sin(t * 9 + m.seed * 6)) * 0.2; rz = Math.sin(t * 9) * 0.22; if (Math.random() < 0.04 * Q) fx.p(0, M[0], y + 0.8, M[2], rnd(-0.4, 0.4), 0.8, 0, 1, 0.24, 0.18, '#ff5ae0', null, SH.note); }
     if (m.slip > 0) { const k = clamp(m.slip / 0.9); rx = -1.35 * Math.sin(Math.min(1, (1 - k) * 4) * PI * 0.5) * (k < 0.2 ? k * 5 : 1); y += 0.05; }
     if (m.down > 0) { sy = 0.35 + 0.65 * (1 - clamp(m.down / 1.1)); y -= 0.02; }
-    const hit = m.hitT < 0.1 ? 1 - m.hitT / 0.1 : 0; if (hit && !m.boss) { sx = 1 + hit * 0.1; sy = 1 - hit * 0.1; }
+    if (m.hitT < 0.1 && t - (m._ft ?? -9) > (m.boss ? 0.5 : 0.28)) m._ft = t; const hit = clamp(1 - (t - (m._ft ?? -9)) / 0.1); if (hit && !m.boss) { sx = 1 + hit * 0.1; sy = 1 - hit * 0.1; }
     if (m.lift > 0) { const k = 1 - m.lift / 1.3, e2 = ease.inOut(k); y += e2 * 2.1; yaw += k * 9; sc *= 1 - smooth(0.75, 1, k); const u = 2.75; this.put('ufo', M[0], u, M[2], 0, 1.05, {}); fx.beam(BM.tractor, [M[0], u - 0.1, M[2]], [M[0], 0, M[2]], 0.3, '#8affc8', { w1: 1.15, a0: 0.8, a1: 0.45 }); }
     const fr = m.freeze > 0 ? 1 : m.chill > 0 ? 0.42 : 0, still = m.freeze > 0;
     this.put(name, M[0], y, M[2], yaw, sc, { ph: m.ph, seed: m.seed * 6, act: m.act, hp: clamp(m.hp / m.max) }, (P, b, F) => {
-      if (sx !== 1 || sy !== 1) P.scl(0, sx, sy, sx); if (rx || rz) P.rot(0, rx, 0, rz); F.flash = hit * 0.85; F.frost = fr; if (m.burnT > 0) F.burn = 0.75; if (m.poisonT > 0) F.poison = 0.8; if (m.hidden) F.alpha = 0.22; if (m.poly > 0 && m.poly < 0.8 && Math.sin(t * 40) > 0) F.flash = 0.6; if (m.inv > 0 && m.boss) F.glow = 0.4;
+      if (sx !== 1 || sy !== 1) P.scl(0, sx, sy, sx); if (rx || rz) P.rot(0, rx, 0, rz); F.flash = hit * (m.boss ? 0.28 : 0.8); F.frost = fr; if (m.burnT > 0) F.burn = 0.75; if (m.poisonT > 0) F.poison = 0.8; if (m.hidden) F.alpha = 0.22; if (m.poly > 0 && m.poly < 0.8 && Math.sin(t * 40) > 0) F.flash = 0.6; if (m.inv > 0 && m.boss) F.glow = 0.4;
     }, still ? m.seed * 9 : t);
     // small signs of what is happening to it
     const top = this.eng.model(name).top * sc; if (still) this.put('spikes', M[0], y - 0.05, M[2], m.seed * 6, 1.1 * Math.max(0.8, m.size), {}); else if (m.stun > 0 && m.slip <= 0) this.put('stars', M[0], y + top + 0.08, M[2], 0, 0.9 + m.size * 0.2, {});

@@ -17,7 +17,7 @@ export class App {
   constructor() {
     this.save = new Save(); const d = this.save.d, auto = /^(he|iw|yi)/i.test(navigator.language || 'he') ? 0 : 1; if (d.set.lang < 0) d.set.lang = auto; setLang(d.set.lang);
     this.ui = $('#ui'); this.canvas = $('#c'); this.audio = new GameAudio(); this.audio.solo = !!d.set.solo; this.audio.vol = { sfx: d.set.sfx, music: d.set.music };
-    this.k = 1; this.land = false; this.jobs = []; this.pics = new Map(); this.scr = null; this.last = 0; this.ft = []; this.slowN = 0; this.toasts = $('#toasts'); this.iris = $('#iris'); this.dead = false; this.touch = matchMedia('(pointer: coarse)').matches;
+    this.k = 1; this.land = false; this.jobs = []; this.pics = new Map(); this.scr = null; this.last = 0; this.ft = []; this.slowN = 0; this.toasts = $('#toasts'); this.iris = $('#iris'); this.dead = false; this.tells = []; this.touch = matchMedia('(pointer: coarse)').matches;
     this.applyLang(); this.layout();
   }
   applyLang() { const e = document.documentElement; e.lang = lang() ? 'en' : 'he'; e.dir = lang() ? 'ltr' : 'rtl'; document.title = t('name'); this.fx?.setLang(lang()); }
@@ -38,14 +38,15 @@ export class App {
   // make(app) -> { el, enter?, leave?, frame?, resize?, music? }. The heavy lifting happens while the iris is shut.
   async go(make, o = {}) {
     if (this.moving) return; this.moving = true; const ir = this.iris; if (!o.cut) { ir.className = 'wait'; void ir.offsetWidth; ir.className = 'wait shut'; this.audio.play('whoosh', { vol: 0.6 }); await wait(0.36); }
-    try { this.scr?.leave?.(); this.scr?.el?.remove(); this.view.after = null; this.view.hooks.event = null; this.scr = null; const s = make(this); this.scr = s; if (s.el) this.ui.insertBefore(s.el, this.ui.firstChild); s.enter?.(); s.resize?.(); this.rig.snap(); if (s.music !== undefined) this.audio.music(s.music); this.frame(1 / 60, true); this.frame(1 / 60, true); } catch (e) { console.error(e); this.moving = false; ir.className = ''; throw e; }
+    try { this.scr?.leave?.(); this.scr?.el?.remove(); for (const q of [...this.ui.children]) if (q.classList.contains('dim')) q.remove(); // sheets left open
+      this.view.after = null; this.view.hooks.event = null; this.scr = null; this.tells.length = 0; const s = make(this); this.scr = s; if (s.el) this.ui.insertBefore(s.el, this.ui.firstChild); s.enter?.(); s.resize?.(); this.rig.snap(); if (s.music !== undefined) this.audio.music(s.music); this.frame(1 / 60, true); this.frame(1 / 60, true); } catch (e) { console.error(e); this.moving = false; ir.className = ''; throw e; }
     if (!o.cut) { await wait(0.05); ir.className = 'open'; await wait(0.3); } this.moving = false; this.scr?.opened?.();
   }
   refresh() { this.applyLang(); this.scr?.relang?.(); }
 
   // ---- loop --------------------------------------------------------------------
   run() { let last = performance.now(); const loop = (now) => { if (this.dead) return; requestAnimationFrame(loop); const ms = now - last; last = now; if (document.hidden) return; this.frame(clamp(ms / 1000, 0.001, 0.05)); this.watch(ms); }; requestAnimationFrame(loop); }
-  frame(dt, hidden) { const s = this.scr; if (!s || this.eng.lost) return; if (s.world === 'stage') this.stage.frame(dt); else if (this.view.game) this.view.frame(dt); this.eng.render(dt); s.frame?.(dt); if (!hidden) this.work(); }
+  frame(dt, hidden) { const s = this.scr; if (!s || this.eng.lost) return; if (s.world === 'stage') this.stage.frame(dt); else if (this.view.game) this.view.frame(dt); this.eng.render(dt); s.frame?.(dt); if (!hidden) this.work(); if (this.tells.length && !this.toasts.children.length && !(this.view.cine > 0)) this.toast(...this.tells.shift()); }
   // portraits are rendered a few at a time between frames
   work() { if (!this.jobs.length) return; const t0 = performance.now(); while (this.jobs.length && performance.now() - t0 < 5) this.jobs.shift()(); }
   // steps the quality down when frames are slow, but not when the phone is just in low power mode (30 fps cap)
@@ -62,9 +63,11 @@ export class App {
   }
   // ---- messages ----------------------------------------------------------------
   toast(face, title, text, o = {}) { const F = (Array.isArray(face) ? face : [face]).map((f) => h('div.face', f?.nodeType ? f : String(f ?? ''))), e = h('div.toast.panel', ...F, h('div', o.kind ? h('small', o.kind) : null, h('b', title), text || null)); this.toasts.append(e); while (this.toasts.children.length > 3) this.toasts.firstChild.remove(); setTimeout(() => { e.classList.add('out'); setTimeout(() => e.remove(), 260); }, (o.time || 3.2) * 1000); return e; }
+  // news during a battle: one at a time, never over a boss entrance
+  tell(...a) { this.tells.push(a); }
   // hand out awards that were just earned
   awards() { const d = this.save.d, v = this.save.view(); let n = 0; for (const a of ACHIEVEMENTS) if (!d.ach[a.id] && a.v(v) >= a.goal) { d.ach[a.id] = 1; d.chips += 40; const q = n++; setTimeout(() => { this.toast(a.ic, tr(a.n), h('span.row.num', { style: 'gap:.4rem' }, '+40', icon('chip')), { kind: t('achGot'), time: 2.6 }); this.audio.play('unlock'); }, q * 2800); } if (n) this.save.write(); }
   // small yes / no question
-  ask(title, text, yes, no) { return new Promise((r) => { const end = (v) => { e.remove(); r(v); }, e = h('div.dim.col.mid', { style: 'align-items:center;z-index:50;padding:2rem' }, h('div.panel.popin', { style: 'padding:2rem;max-width:34rem' }, h('div', { style: 'font-weight:700;font-size:2.3rem;margin-bottom:.6rem' }, title), text ? h('p', { style: 'margin:0 0 1.6rem;font-size:1.6rem' }, text) : null, h('div.row', h('button.btn.plain.grow', { click: () => end(false) }, no), h('button.btn.red.grow', { click: () => end(true) }, yes)))); this.ui.append(e); }); }
+  ask(title, text, yes, no) { return new Promise((r) => { const end = (v) => { e.remove(); r(v); }, e = h('div.dim.col.mid', { style: 'align-items:center;z-index:50;padding:2rem' }, h('div.panel.popin', { style: 'padding:2rem;max-width:34rem' }, h('div', { style: 'font-weight:700;font-size:2.3rem;margin-bottom:.6rem' }, title), text ? h('p', { style: 'margin:0 0 1.6rem;font-size:1.6rem' }, text) : null, h('div.row.asks', h('button.btn.plain', { click: () => end(false) }, no), h('button.btn.red', { click: () => end(true) }, yes)))); this.ui.append(e); }); }
 }
 export { h, $, icon, wait, clear };
