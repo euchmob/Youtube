@@ -1,0 +1,14 @@
+<!doctype html><meta charset="utf-8"><title>gallery</title>
+<style>body{margin:0;background:#5b6fa8;font:12px sans-serif;color:#fff}#g{display:flex;flex-wrap:wrap}.c{width:var(--s);text-align:center}canvas.p{width:var(--s);height:var(--s);display:block}</style>
+<canvas id="c" width="64" height="64" style="position:fixed;left:-999px"></canvas><div id="g"></div>
+<script type="module">
+import { Engine } from '../docs/js/gfx/engine.js'; import { Models } from '../docs/js/models/registry.js';
+const q = new URLSearchParams(location.search), mods = [];
+for (const f of (q.get('m') || 'heroes').split(',')) { const m = await import(`../docs/js/models/${f}.js`); for (const k in m) if (/_MODELS$/.test(k)) mods.push(m[k]); }
+const e = new Engine(document.getElementById('c')); e.models = new Models(...mods); e.resize(64, 64);
+const names = q.get('n') ? q.get('n').split(',') : Object.keys(e.models.def), size = +(q.get('s') || 200); document.body.style.setProperty('--s', size + 'px');
+const variants = (q.get('v') || '1').split(','), g = document.getElementById('g'); let info = [];
+for (const n of names) for (const v of variants) { const [l, br, yaw, t, atk] = v.split(':').map(Number); const m = e.models.get(n), H = e.models.get(n, true);
+  const c = e.portrait(n, { size: size * 2, lvl: l || 1, br: br || 0, yaw: isNaN(yaw) ? undefined : yaw, t: isNaN(t) ? 0.35 : t, state: { seed: 0.2 } }); c.className = 'p'; const d = document.createElement('div'); d.className = 'c'; d.append(c, `${n} L${l || 1}${br ? 'AB'[br - 1] : ''} · ${m.mesh.tris}▲ ${m.n}b`); g.append(d); info.push(n + ':' + m.mesh.tris); }
+window.done = info;
+</script>

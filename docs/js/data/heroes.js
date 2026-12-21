@@ -1,0 +1,161 @@
+// The twenty defenders of the last cookie. Text is always [Hebrew, English].
+// t = stats for level 1, 2, 3, ultimate A, ultimate B. up = upgrade prices.
+export const HEROES = {
+  foxy: {
+    cost: 100, up: [90, 170, 420], kind: 'bolt', type: 'phys', air: 1, ground: 1, col: '#ff8a3a', proj: 'arrow', spd: 10,
+    t: [{ dmg: 15, rate: 1.05, range: 2.6 }, { dmg: 24, rate: 1.2, range: 2.85 }, { dmg: 38, rate: 1.4, range: 3.1, crit: 0.1 }, { dmg: 42, rate: 1.5, range: 3.4, n: 5, crit: 0.1 }, { dmg: 300, rate: 0.7, range: 5.8, crit: 0.3, critX: 3, sure: 1, proj: 'arrowG', spd: 17 }],
+    n: ['פוקסי', 'Foxy'], d: ['יורה מהר ופוגעת בול. טובה נגד הכול, גם נגד מי שמעופף.', 'Fast, accurate, good against everything, flyers included.'],
+    A: { n: ['סערת חצים', 'Arrow Storm'], d: ['חמישה חצים בכל ירייה.', 'Five arrows with every shot.'] }, B: { n: ['תשעה זנבות', 'Nine Tails'], d: ['טווח ענק ונזק מפלצתי. מתעלמת משריון.', 'Huge range, monstrous damage, ignores armour.'] },
+    q: [['ראיתי אותך!', 'I see you!'], ['עוד אחד לאוסף', 'One more for the collection'], ['מי לקח לי חץ?!', 'Who took my arrow?!']],
+  },
+  boom: {
+    cost: 170, up: [140, 270, 620], kind: 'lob', type: 'phys', ground: 1, heavy: 1, col: '#5a6cff', proj: 'cannonball', fly: 0.62,
+    t: [{ dmg: 34, rate: 0.5, range: 2.8, splash: 0.85 }, { dmg: 58, rate: 0.55, range: 3.0, splash: 0.95 }, { dmg: 98, rate: 0.6, range: 3.2, splash: 1.05 }, { dmg: 95, rate: 0.6, range: 3.5, splash: 1.0, n: 3, bomblets: 3, bdmg: 42 }, { dmg: 620, rate: 0.27, range: 4.4, splash: 1.7, stun: 0.4, proj: 'nuke', fly: 0.95 }],
+    n: ['קפטן בום', 'Captain Boom'], d: ['פגזים שמפוצצים קבוצה שלמה. לא מגיע למעופפים.', 'Shells that blow up whole groups. Cannot hit flyers.'],
+    A: { n: ['תותח משולש', 'Triple Barrel'], d: ['שלושה פגזים, וכל אחד מתפצל לפצצונות.', 'Three shells, each bursting into bomblets.'] }, B: { n: ['כריש הטורפדו', 'Torpedo Shark'], d: ['טיל בצורת כריש. כן, זה חוקי. כנראה.', 'A shark-shaped missile. Yes, it is legal. Probably.'] },
+    q: [['בום זה שם משפחה', 'Boom is my last name'], ['אש!!', 'FIRE!!'], ['מישהו ראה את הרגל שלי?', 'Has anyone seen my leg?']],
+  },
+  pengwiz: {
+    cost: 120, up: [100, 200, 460], kind: 'bolt', type: 'ice', air: 1, ground: 1, col: '#5ac8ff', proj: 'icebolt', spd: 8,
+    t: [{ dmg: 9, rate: 0.9, range: 2.5, slow: 0.3, slowT: 1.8, splash: 0.55 }, { dmg: 15, rate: 1.0, range: 2.7, slow: 0.38, slowT: 2.0, splash: 0.65 }, { dmg: 25, rate: 1.1, range: 2.9, slow: 0.45, slowT: 2.2, splash: 0.75 }, { kind: 'blizzard', dps: 62, range: 2.7, slow: 0.55 }, { dmg: 80, rate: 0.6, range: 3.1, freeze: 1.4, slow: 0.45, slowT: 2.5, splash: 0.95 }],
+    n: ['פינגוויז', 'Pengwiz'], d: ['קוסם קר רוח שמאט מובים. מי שקפוא חוטף יותר.', 'A cool-headed wizard. Slows mobs, and frozen ones take more damage.'],
+    A: { n: ['סופת שלג', 'Blizzard'], d: ['סופה שלא נגמרת: כולם בטווח איטיים ונפגעים.', 'A storm that never ends. Everyone in range is slowed and hurt.'] }, B: { n: ['אפס מוחלט', 'Absolute Zero'], d: ['מקפיא לגמרי, לא רק מאט.', 'Freezes them solid instead of just slowing.'] },
+    q: [['תתקררו רגע', 'Chill out'], ['אברקדבְּרררר', 'Abraca-brrrr'], ['מי נגע במזגן?', 'Who touched the AC?']],
+  },
+  falafel: {
+    cost: 150, up: [130, 250, 560], kind: 'bolt', type: 'phys', air: 1, ground: 1, col: '#e0902e', proj: 'falafelb', spd: 11, small: 1,
+    t: [{ dmg: 5, rate: 5, range: 2.3 }, { dmg: 8, rate: 5.6, range: 2.4 }, { dmg: 12.5, rate: 6.4, range: 2.6 }, { dmg: 18, rate: 7.5, range: 2.8, burn: 26, burnT: 2.5, proj: 'falafelR' }, { dmg: 21, rate: 7, range: 2.8, slow: 0.4, slowT: 1.4, melt: 0.6, meltT: 2, puddle: 1, proj: 'tahini' }],
+    n: ['שף פלאפל', 'Chef Falafel'], d: ['מקלע כדורי פלאפל. קצב מטורף, חם מהשמן.', 'A falafel machine gun. Ridiculous fire rate, straight from the fryer.'],
+    A: { n: ['חריף אש', 'Extra Spicy'], d: ['כל כדור מדליק את מי שחטף אותו.', 'Every ball sets its victim on fire.'] }, B: { n: ['טחינה בלי חשבון', 'Unlimited Tahini'], d: ['מאט, ממיס שריון ומורח את הכביש.', 'Slows, melts armour and covers the road.'] },
+    q: [['עם הכול?', 'With everything?'], ['חם חם חם!', 'Hot hot hot!'], ["צ'יפס בפנים?", 'Fries inside?']],
+  },
+  granny: {
+    cost: 220, up: [180, 340, 760], kind: 'bolt', type: 'phys', air: 1, ground: 1, heavy: 1, global: 1, mode: 'strong', col: '#ff6fa5', proj: 'slipper', spd: 11,
+    t: [{ dmg: 70, rate: 0.36, range: 30, bossX: 1.5 }, { dmg: 120, rate: 0.4, range: 30, bossX: 1.5 }, { dmg: 210, rate: 0.44, range: 30, bossX: 1.6, crit: 0.15 }, { dmg: 240, rate: 0.5, range: 30, n: 2, back: 1, bossX: 1.6, crit: 0.15 }, { dmg: 1200, rate: 0.26, range: 30, stun: 0.8, bossX: 1.6, crit: 0.25, proj: 'slipperG' }],
+    n: ['סבתא כפכף', 'Granny Flip-Flop'], d: ['כפכף מונחה לכל נקודה במפה. כואב במיוחד לבוסים.', 'A guided slipper that reaches the whole map. Bosses hate it.'],
+    A: { n: ['כפכף בומרנג', 'Boomerang Slippers'], d: ['שני כפכפים, ופוגעים גם בדרך חזרה.', 'Two slippers that also hit on the way back.'] }, B: { n: ['כפכף הזהב', 'The Golden Slipper'], d: ['יצוק ברזל, מצופה זהב. מכה אחת ויש שקט בבית.', 'Cast iron, gold plated. One hit and the house is quiet.'] },
+    q: [['אכלת משהו היום?', 'Did you eat today?'], ['בוא הנה שנייה', 'Come here a second'], ['אני לא כועסת. מאוכזבת.', 'Not angry. Just disappointed.']],
+  },
+  panda: {
+    cost: 190, up: [150, 290, 660], kind: 'aura', type: 'none', support: 1, col: '#c45cff',
+    t: [{ range: 1.6, aRate: 0.2 }, { range: 1.75, aRate: 0.28 }, { range: 1.95, aRate: 0.36 }, { range: 2.35, aRate: 0.5, aDmg: 0.35 }, { range: 2.35, aRate: 0.42, dance: 1.8, every: 8 }],
+    n: ['DJ פנדה', 'DJ Panda'], d: ['לא נלחם. כל מי שמסביבו תוקף מהר יותר.', 'Does not fight. Everyone around him attacks faster.'],
+    A: { n: ['הייפ', 'Hype'], d: ['גם מהירות וגם נזק לכל הגיבורים מסביב.', 'Speed and damage for every hero nearby.'] }, B: { n: ['כדור דיסקו', 'Disco Ball'], d: ['כל כמה שניות המובים פשוט חייבים לרקוד.', 'Every few seconds the mobs simply have to dance.'] },
+    q: [['ידיים למעלה!', 'Hands up!'], ['ודרופפפ!', 'And DROP!'], ['מי ביקש שיר?', 'Any requests?']],
+  },
+  meownja: {
+    cost: 180, up: [150, 290, 640], kind: 'line', type: 'phys', air: 1, ground: 1, col: '#ff4a5e', proj: 'shuriken', spd: 7.5,
+    t: [{ dmg: 24, rate: 0.95, range: 2.9, reach: 3.6, crit: 0.15, critX: 2.2 }, { dmg: 38, rate: 1.05, range: 3.0, reach: 3.9, crit: 0.2, critX: 2.2 }, { dmg: 60, rate: 1.15, range: 3.2, reach: 4.3, crit: 0.25, critX: 2.2 }, { dmg: 68, rate: 1.2, range: 3.4, reach: 4.8, crit: 0.3, critX: 2.2, n: 3 }, { dmg: 92, rate: 0.42, range: 3.3, reach: 3.6, crit: 0.25, critX: 2.2, giant: 1, proj: 'shurikenG', spd: 3.4 }],
+    n: ["מיאונינג'ה", 'Meownja'], d: ['שוריקן שעובר דרך כולם, עם סיכוי למכה קריטית.', 'A shuriken that cuts through everyone and loves to crit.'],
+    A: { n: ['שכפול צללים', 'Shadow Clones'], d: ['שלושה שוריקנים במניפה.', 'Three shurikens in a fan.'] }, B: { n: ['שוריקן ענק', 'Mega Shuriken'], d: ['יוצא לאט, חוזר לאט, חותך כל הדרך.', 'Goes out slow, comes back slow, cuts all the way.'] },
+    q: [['מיאו. זהו.', 'Meow. That is all.'], ['לא ראית כלום', 'You saw nothing'], ['נחתתי על הרגליים', 'Landed on my feet']],
+  },
+  zap: {
+    cost: 230, up: [190, 370, 820], kind: 'chain', type: 'elec', air: 1, ground: 1, col: '#ffe03a',
+    t: [{ dmg: 30, rate: 0.75, range: 2.5, chain: 3, fall: 0.8 }, { dmg: 50, rate: 0.8, range: 2.6, chain: 4, fall: 0.82 }, { dmg: 82, rate: 0.88, range: 2.8, chain: 5, fall: 0.85 }, { dmg: 125, rate: 1, range: 3.2, chain: 9, fall: 0.92, sky: 0.35, skyDmg: 280 }, { dmg: 360, rate: 0.55, range: 3.0, chain: 1, fall: 1, stun: 0.7, burst: 1.1 }],
+    n: ['פרופסור זאפ', 'Professor Zap'], d: ['ברק שקופץ ממוב למוב.', 'Lightning that jumps from mob to mob.'],
+    A: { n: ['אדון הסערה', 'Storm Lord'], d: ['קופץ עד תשעה מובים, ולפעמים יורד עוד ברק מהשמיים.', 'Jumps to nine mobs, and sometimes the sky joins in.'] }, B: { n: ['עומס יתר', 'Overload'], d: ['מטעין מטרה אחת עד שהיא מתפוצצת על כולם.', 'Overcharges one target until it blows up on everyone.'] },
+    q: [['זה חי!!', "It's ALIVE!!"], ['לפי החישובים שלי: זאפ', 'By my calculations: zap'], ['אל תיגעו בחוט הזה', "Don't touch that wire"]],
+  },
+  draky: {
+    cost: 270, up: [220, 430, 960], kind: 'cone', type: 'fire', air: 1, ground: 1, col: '#ff5a2e',
+    t: [{ dps: 52, range: 1.9, arc: 0.5, burn: 8, burnT: 2 }, { dps: 88, range: 2.05, arc: 0.55, burn: 14, burnT: 2 }, { dps: 150, range: 2.2, arc: 0.6, burn: 24, burnT: 2 }, { dps: 280, range: 2.75, arc: 0.78, burn: 50, burnT: 3, scorch: 70 }, { dps: 300, range: 2.45, arc: 0.52, burn: 40, burnT: 2, melt: 0.85, meltT: 2, ramp: 2.2, rampT: 3 }],
+    n: ['דרקי', 'Draky'], d: ['נושף אש ישר לפנים. טווח קצר, הרבה כאב.', 'Breathes fire right in their face. Short range, lots of pain.'],
+    A: { n: ['תופת', 'Inferno'], d: ['להבה ענקית, והרצפה ממשיכה לבעור.', 'A giant flame, and the floor keeps burning.'] }, B: { n: ['להבה כחולה', 'Blue Flame'], d: ['ממיסה שריון ומתחזקת ככל שהיא נמשכת.', 'Melts armour and grows hotter the longer it burns.'] },
+    q: [['סליחה, צרבת', 'Sorry, heartburn'], ['על האש!', 'BBQ time!'], ['מדיום או וול־דאן?', 'Medium or well done?']],
+  },
+  bzzz: {
+    cost: 250, up: [200, 390, 880], kind: 'hive', type: 'phys', air: 1, ground: 1, col: '#ffc21e',
+    t: [{ dmg: 9, n: 2, hits: 2, range: 3.2 }, { dmg: 13, n: 3, hits: 2, range: 3.4 }, { dmg: 18, n: 5, hits: 2, range: 3.7 }, { dmg: 25, n: 9, hits: 2.2, range: 4.4 }, { dmg: 100, n: 3, hits: 1.5, range: 4.6, poison: 45, poisonT: 3, exec: 0.08, hornet: 1 }],
+    n: ['מלכת הזזז', 'Queen Bzzz'], d: ['שולחת דבורים שרודפות אחרי כל מה שזז.', 'Sends bees that chase anything that moves.'],
+    A: { n: ['הנחיל', 'The Swarm'], d: ['תשע דבורים. תשע!', 'Nine bees. Nine!'] }, B: { n: ['צרעות קטלניות', 'Killer Hornets'], d: ['שלוש צרעות, עוקץ רעיל, אפס סבלנות.', 'Three hornets, venomous stingers, zero patience.'] },
+    q: [['הכול בזזזסדר', 'Bzzz-utiful'], ['הכוורת מוכנה', 'The hive is ready'], ['דבש? רק למי שמתנהג יפה', 'Honey? Only if you behave']],
+  },
+  ribbit: {
+    cost: 210, up: [170, 330, 740], kind: 'lob', type: 'poison', air: 1, ground: 1, col: '#6fe04a', proj: 'potion', fly: 0.6, zone: 'poison',
+    t: [{ dps: 20, rate: 0.4, range: 2.7, zr: 0.8, zt: 3.2 }, { dps: 34, rate: 0.42, range: 2.9, zr: 0.9, zt: 3.5 }, { dps: 58, rate: 0.45, range: 3.1, zr: 1.0, zt: 4 }, { dps: 115, rate: 0.5, range: 3.3, zr: 1.15, zt: 4.5, plague: 1 }, { dps: 88, rate: 0.5, range: 3.3, zr: 1.1, zt: 4.5, alch: 0.7, proj: 'potionG', zone: 'alch' }],
+    n: ['המכשפה קוואקי', 'Ribbit the Witch'], d: ['זורקת שיקויים שמשאירים שלולית רעל.', 'Throws potions that leave a puddle of poison.'],
+    A: { n: ['מגפה', 'Plague'], d: ['כשמוב מורעל מת, הרעל קופץ לשכנים.', 'When a poisoned mob dies, the poison jumps to its neighbours.'] }, B: { n: ['אלכימיה', 'Alchemy'], d: ['מי שמת בתוך השלולית משאיר הרבה יותר זהב.', 'Whoever dies in the puddle leaves a lot more gold.'] },
+    q: [['קווה־קווה־קדברה', 'Hocus croakus'], ['המתכון סודי', 'The recipe is secret'], ['חסר פה זבוב', 'It needs a fly']],
+  },
+  robo: {
+    cost: 340, up: [270, 530, 1180], kind: 'beam', type: 'magic', air: 1, ground: 1, col: '#ff3a4a',
+    t: [{ dps: 34, range: 2.8, ramp: 3.2, rampT: 3 }, { dps: 58, range: 3.0, ramp: 3.4, rampT: 3 }, { dps: 98, range: 3.2, ramp: 3.6, rampT: 3 }, { dps: 175, range: 4.3, ramp: 4, rampT: 3, line: 0.36 }, { dps: 145, range: 3.5, ramp: 3.6, rampT: 2.5, n: 3 }],
+    n: ['רובו־לייזר 3000', 'Robo-Laser 3000'], d: ['קרן שמתחממת. ככל שהיא על אותה מטרה, היא חזקה יותר.', 'A beam that heats up. The longer it stays on a target, the harder it hits.'],
+    A: { n: ['קרן המוות', 'Death Ray'], d: ['הקרן עוברת דרך כל מי שעומד בקו.', 'The beam goes through everyone in line.'] }, B: { n: ['פריזמה', 'Prism'], d: ['שלוש קרניים לשלוש מטרות.', 'Three beams for three targets.'] },
+    q: [['ביפ. סליחה. בופ.', 'Beep. Sorry. Boop.'], ['מטרה: הכול', 'Target: everything'], ['יש לך עדכון ממתין', 'You have a pending update']],
+  },
+  viking: {
+    cost: 200, up: [160, 310, 700], kind: 'spin', type: 'phys', ground: 1, heavy: 1, col: '#ffa53a',
+    t: [{ dmg: 36, rate: 0.85, range: 1.35 }, { dmg: 60, rate: 0.95, range: 1.4 }, { dmg: 100, rate: 1.05, range: 1.5 }, { dmg: 125, rate: 2.2, range: 1.65, burn: 40, burnT: 2, rage: 0.05 }, { dmg: 350, rate: 0.5, range: 1.95, stun: 0.9, hammer: 1 }],
+    n: ['ויקינג ספין', 'Spin Viking'], d: ['מסתובב עם גרזנים ופוגע בכל מי שקרוב. לא מגיע למעופפים.', 'Spins with axes and hits everyone close. Cannot hit flyers.'],
+    A: { n: ['ברסרקר', 'Berserker'], d: ['מסתובב בלי הפסקה, בוער, ומתחזק כשצפוף.', 'Never stops spinning, burns, and gets stronger in a crowd.'] }, B: { n: ['פטיש הרעם', 'Thunder Hammer'], d: ['מכה באדמה ומהמם את כולם.', 'Slams the ground and stuns everybody.'] },
+    q: [['ואלהאלה!', 'VALHALLA!'], ['קצת מסתחרר לי', 'Bit dizzy, honestly'], ['איפה השלט של העצור?', 'How do I stop this?']],
+  },
+  chompy: {
+    cost: 290, up: [230, 450, 1000], kind: 'eat', type: 'magic', air: 1, ground: 1, mode: 'strong', col: '#ff4a8a',
+    t: [{ bite: 260, digest: 7, range: 1.75 }, { bite: 560, digest: 6, range: 1.85 }, { bite: 1200, digest: 5, range: 1.95 }, { bite: 2400, digest: 4.2, range: 2.25, n: 3 }, { bite: 2400, digest: 4.4, range: 2.2, acid: 110 }],
+    n: ['נגיסה', 'Chompy'], d: ['בולעת מוב שלם ואז מעכלת. גדול מדי? לפחות ביס.', 'Swallows a whole mob, then digests. Too big? At least a bite.'],
+    A: { n: ['הידרה', 'Hydra'], d: ['שלושה ראשים, שלוש מנות.', 'Three heads, three servings.'] }, B: { n: ['חומצת קיבה', 'Stomach Acid'], d: ['בזמן שהיא מעכלת היא יורקת חומצה.', 'Spits acid while she digests.'] },
+    q: [['נאמ', 'Nom'], ['יש קינוח?', 'Is there dessert?'], ['אני רק טועמת', 'Just tasting']],
+  },
+  hamster: {
+    cost: 260, up: [200, 390, 820], kind: 'income', type: 'none', support: 1, col: '#ffb84a',
+    t: [{ pay: 11, every: 6 }, { pay: 20, every: 6 }, { pay: 34, every: 6 }, { pay: 40, every: 6, exit: 320, exitT: 40 }, { every: 5, crypto: 1 }],
+    n: ['אוגר הייטק', 'Startup Hamster'], d: ['לא נלחם. רץ בגלגל ומייצר זהב בזמן גלים.', 'Does not fight. Runs in a wheel and makes gold during waves.'],
+    A: { n: ['אקזיט', 'The Exit'], d: ['פעם בכמה זמן: תשלום ענק.', 'Every now and then: a giant payout.'] }, B: { n: ['קריפטו', 'Crypto'], d: ['לפעמים כלום. לפעמים לירח.', 'Sometimes nothing. Sometimes to the moon.'] },
+    q: [['נדבר ברבעון הבא', "Let's circle back next quarter"], ["זה לא באג, זה פיצ'ר", "It's not a bug, it's a feature"], ['אני בפגישה', "I'm in a meeting"]],
+  },
+  blorp: {
+    cost: 330, up: [260, 510, 1130], kind: 'well', type: 'magic', air: 1, ground: 1, col: '#7dffb0',
+    t: [{ dps: 17, rate: 0.22, range: 2.8, wr: 1.0, wt: 2.2, pull: 0.9 }, { dps: 30, rate: 0.24, range: 3.0, wr: 1.1, wt: 2.4, pull: 1.0 }, { dps: 54, rate: 0.26, range: 3.2, wr: 1.2, wt: 2.6, pull: 1.15 }, { dps: 110, rate: 0.26, range: 3.5, wr: 1.6, wt: 3.2, pull: 1.5, devour: 0.12 }, { dps: 80, rate: 0.26, range: 3.4, wr: 1.25, wt: 2.6, pull: 1.15, abduct: 5 }],
+    n: ['בלורפ', 'Blorp'], d: ['פותח באר כבידה שמושכת את כולם אחורה.', 'Opens a gravity well that drags everyone back.'],
+    A: { n: ['חור שחור', 'Black Hole'], d: ['החלשים נבלעים לגמרי.', 'The weak are swallowed completely.'] }, B: { n: ['חטיפה', 'Abduction'], d: ['עב"ם מרים מוב ומחזיר אותו להתחלה.', 'A UFO picks up a mob and drops it back at the start.'] },
+    q: [['בלורפ.', 'Blorp.'], ['כוכב לכת חמוד', 'Cute planet'], ['קחו אותי אל המנהיג שלכם', 'Take me to your leader']],
+  },
+  turtle: {
+    cost: 240, up: [190, 370, 840], kind: 'time', type: 'magic', air: 1, ground: 1, support: 1, col: '#4ae0c0',
+    t: [{ range: 1.75, slow: 0.25, dps: 5 }, { range: 1.9, slow: 0.32, dps: 9 }, { range: 2.05, slow: 0.4, dps: 16 }, { range: 2.35, slow: 0.45, dps: 60, rewind: 3.2, every: 11 }, { range: 2.35, slow: 0.45, dps: 60, stop: 2.2, every: 12 }],
+    n: ['צב הזמן', 'Tick-Tock Turtle'], d: ['לידו הזמן זורם לאט, גם לבוסים.', 'Time runs slowly around him, even for bosses.'],
+    A: { n: ['ריוורס', 'Rewind'], d: ['כל כמה שניות מחזיר את המובים אחורה.', 'Every few seconds, sends the mobs back where they came from.'] }, B: { n: ['עצור!', 'Time Stop'], d: ['עוצר את הזמן לכל מי שבטווח.', 'Stops time for everyone in range.'] },
+    q: [['לאט לאט', 'Easy does it'], ['יש לי את כל הזמן שבעולם', 'I have all the time in the world'], ['כבר ראיתי את זה', "I've seen this one"]],
+  },
+  uni: {
+    cost: 380, up: [300, 590, 1300], kind: 'ray', type: 'magic', air: 1, ground: 1, col: '#ff8ae0',
+    t: [{ dmg: 78, rate: 0.36, range: 3.8, width: 0.34 }, { dmg: 130, rate: 0.38, range: 4.2, width: 0.36 }, { dmg: 225, rate: 0.42, range: 4.6, width: 0.38 }, { dmg: 290, rate: 0.44, range: 5.4, width: 0.46, n: 2 }, { dmg: 230, rate: 0.42, range: 5.0, width: 0.42, pct: 0.07 }],
+    n: ['חד־קרן קשת', 'Rainbow Unicorn'], d: ['קרן קשת שפוגעת בכל מה שעומד בדרך.', 'A rainbow ray that hits everything in its path.'],
+    A: { n: ['קשת כפולה', 'Double Rainbow'], d: ['שתי קרניים. מה זה אומר?!', 'Two rays. What does it mean?!'] }, B: { n: ['חד־קרן אפל', 'Dark Unicorn'], d: ['נזק לפי אחוז מהחיים. גדולים נופלים חזק.', 'Damage as a share of their health. The bigger they are…'] },
+    q: [['נצנצים!!', 'SPARKLES!!'], ['חמוד זה נשק', 'Cute is a weapon'], ['לא נוגעים ברעמה', 'Do not touch the mane']],
+  },
+  tako: {
+    cost: 370, up: [290, 570, 1260], kind: 'multi', type: 'phys', air: 1, ground: 1, col: '#ff6f5a', proj: 'sushi', spd: 9,
+    t: [{ dmg: 16, rate: 0.95, range: 2.35, n: 4 }, { dmg: 24, rate: 1.0, range: 2.5, n: 6 }, { dmg: 37, rate: 1.1, range: 2.65, n: 8 }, { dmg: 50, rate: 1.2, range: 2.95, n: 8, burn: 40, burnT: 2.5, proj: 'wasabi' }, { dmg: 74, rate: 1.2, range: 2.95, n: 8, crit: 0.3, critX: 2.5, proj: 'knife' }],
+    n: ['תמנון סושי', 'Sushi Octopus'], d: ['שמונה זרועות, הרבה מטרות, אפס טיפים.', 'Eight arms, many targets, zero tips.'],
+    A: { n: ['וואסאבי', 'Wasabi'], d: ['הסושי שורף. פעמיים.', 'The sushi burns. Twice.'] }, B: { n: ['סערת סכינים', 'Knife Storm'], d: ['שמונה סכינים שאוהבים קריטי.', 'Eight knives that love to crit.'] },
+    q: [['אומאקאסה!', 'Omakase!'], ['אננס? החוצה.', 'Pineapple? Get out.'], ['מי הזמין שמונה?', 'Who ordered eight?']],
+  },
+  bunny: {
+    cost: 310, up: [250, 490, 1080], kind: 'bolt', type: 'magic', air: 1, ground: 1, col: '#8affc0', proj: 'curse', spd: 8,
+    t: [{ dmg: 40, rate: 0.7, range: 2.6, ghost: 1, gdmg: 60, gr: 0.8 }, { dmg: 64, rate: 0.74, range: 2.75, ghost: 1, gdmg: 110, gr: 0.85 }, { dmg: 105, rate: 0.8, range: 2.9, ghost: 1, gdmg: 200, gr: 0.9 }, { dmg: 125, rate: 0.85, range: 3.2, ghost: 3, gdmg: 240, gr: 0.9 }, { dmg: 210, rate: 0.8, range: 3.2, ghost: 1, gdmg: 760, gr: 1.25, gslow: 0.5, big: 1 }],
+    n: ['ארנבת האופל', 'Necro Bunny'], d: ['מי שמת לידה קם כארנב רפאים ומתפוצץ על החברים שלו.', 'Whoever dies near her comes back as a ghost bunny and explodes on its friends.'],
+    A: { n: ['צבא הרפאים', 'Ghost Army'], d: ['שלושה ארנבים מכל מוב.', 'Three bunnies from every mob.'] }, B: { n: ["ליץ'", 'Lich Queen'], d: ['רפאים ענקיים שמאטים כל מי שהם פוגעים בו.', 'Giant ghosts that slow whoever they hit.'] },
+    q: [['קום, צא לעבודה', 'Up you get, back to work'], ['גזר? נשמות.', 'Carrots? Souls.'], ['הם בסדר, הם רק מתים', "They're fine, just dead"]],
+  },
+};
+export const HERO_IDS = Object.keys(HEROES);
+for (const k of HERO_IDS) HEROES[k].id = k;
+
+// neighbours that bring out the best in each other
+export const SYNERGIES = [
+  { id: 'grandkid', a: 'foxy', b: 'granny', n: ['הנכדה של סבתא', "Granny's Favourite"], d: ['סבתא גאה: שתיהן מכות חזק יותר.', 'Granny is proud: both hit harder.'] },
+  { id: 'market', a: 'falafel', b: 'tako', n: ['שוק האוכל', 'Street Food Market'], d: ['מטבח משותף: שניהם מהירים יותר.', 'Shared kitchen: both are faster.'] },
+  { id: 'conduct', a: 'pengwiz', b: 'zap', n: ['מוליך־על', 'Superconductor'], d: ['קר וחשמלי: יותר נזק לשניהם.', 'Cold and electric: more damage for both.'] },
+  { id: 'bbq', a: 'draky', b: 'viking', n: ['על האש בוואלהאלה', 'Valhalla BBQ'], d: ['אש וגרזנים. מה כבר יכול להשתבש?', 'Fire and axes. What could go wrong?'] },
+  { id: 'disco', a: 'panda', b: 'robo', n: ['רובוט דיסקו', 'Disco Robot'], d: ['הלייזר זז לפי הקצב.', 'The laser moves to the beat.'] },
+  { id: 'startup', a: 'hamster', b: 'uni', n: ['סטארטאפ חד־קרן', 'Unicorn Startup'], d: ['שווי של מיליארד: האוגר מרוויח יותר.', 'Billion-dollar valuation: the hamster earns more.'] },
+  { id: 'tempo', a: 'meownja', b: 'turtle', n: ['מהר ולאט', 'Fast and Slow'], d: ['האחת מהירה, האחר ממש לא.', 'One is fast. The other really is not.'] },
+  { id: 'spooky', a: 'ribbit', b: 'bunny', n: ['ליל המכשפות', 'Witching Hour'], d: ['רעל ורפאים הולכים מצוין ביחד.', 'Poison and ghosts go great together.'] },
+  { id: 'garden', a: 'bzzz', b: 'chompy', n: ['האבקה', 'Pollination'], d: ['הפרח מאכיל את הדבורים. הדבורים מאכילות את הפרח.', 'The flower feeds the bees. The bees feed the flower.'] },
+  { id: 'pirates', a: 'boom', b: 'blorp', n: ['פיראטי החלל', 'Space Pirates'], d: ['ארררר, בלורפ.', 'Arrr, blorp.'] },
+];
+export const SYN_BONUS = { dmg: 1.25, rate: 1.1, range: 1.06 };

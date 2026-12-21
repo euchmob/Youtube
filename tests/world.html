@@ -1,0 +1,26 @@
+<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>world</title>
+<style>html,body{margin:0;height:100%;overflow:hidden;background:#000}canvas#c{width:100%;height:100%;display:block}#s{position:fixed;left:4px;top:4px;font:11px monospace;color:#fff;text-shadow:0 1px 2px #000}</style><canvas id="c"></canvas><div id="s"></div>
+<script type="module">
+import { Engine } from '../docs/js/gfx/engine.js'; import { Models } from '../docs/js/models/registry.js'; import { HERO_MODELS } from '../docs/js/models/heroes.js'; import { HERO2_MODELS } from '../docs/js/models/heroes2.js'; import { HERO3_MODELS } from '../docs/js/models/heroes3.js'; import { MOB_MODELS } from '../docs/js/models/mobs.js'; import { MOB2_MODELS } from '../docs/js/models/mobs2.js'; import { PROP_MODELS } from '../docs/js/models/props.js';
+import { THEMES } from '../docs/js/world/themes.js'; import { buildTerrain } from '../docs/js/world/terrain.js'; import { buildMap } from '../docs/js/data/levels.js'; import { CameraRig } from '../docs/js/gfx/camera.js'; import { tx, tz } from '../docs/js/sim/path.js'; import { rng } from '../docs/js/core/util.js';
+const q = new URLSearchParams(location.search), L = +(q.get('l') || 0), th = THEMES[q.get('t') ? +q.get('t') : Math.min(5, L >> 2)];
+const e = new Engine(document.getElementById('c')); e.models = new Models(HERO_MODELS, HERO2_MODELS, HERO3_MODELS, MOB_MODELS, MOB2_MODELS, PROP_MODELS); e.dprMax = +(q.get('dpr') || 1); if (q.get('q')) e.setQuality(+q.get('q'));
+const map = buildMap(L), t0 = performance.now(); e.setTheme(th); e.setBounds(0, 0, 0, 8.6); const ter = buildTerrain(e, map, th); const t1 = performance.now();
+const rig = new CameraRig(e), pts = []; for (const k of map.land) { const [c, r] = k.split(',').map(Number); for (const y of [0, 0.7]) for (const [a, b] of [[-0.7, -0.7], [0.7, -0.7], [0.7, 0.7], [-0.7, 0.7]]) pts.push([tx(c) + a, y, tz(r) + b]); }
+rig.setPoints(pts); const fit = () => { e.resize(innerWidth, innerHeight); rig.fit({ x: 4, y: innerHeight * 0.1, w: innerWidth - 8, h: innerHeight * 0.66 }, q.get('pitch') ? { pitch: +q.get('pitch') } : {}); rig.snap(); }; fit(); addEventListener('resize', fit);
+const R = rng(7), heroes = Object.keys({ ...HERO_MODELS, ...HERO2_MODELS, ...HERO3_MODELS }), mobs = Object.keys({ ...MOB_MODELS, ...MOB2_MODELS }), spots = []; for (let r = 0; r < 13; r++) for (let c = 0; c < 8; c++) if (map.free(c, r)) spots.push([c, r]); R.shuffle(spots);
+const H = q.get('h') === '0' ? [] : spots.slice(0, +(q.get('h') || 14)).map(([c, r], i) => ({ n: heroes[(i * 7 + L) % heroes.length], x: tx(c), z: tz(r), lvl: 1 + (i % 4), br: 1 + (i % 2) }));
+const o = [0, 0, 0, 0]; let T = 0;
+function frame(dt) {
+  T += dt; e.beginActors(rig.home.pitch, rig.home.yaw);
+  const put = (n, x, y, z, yaw, sc, st, lvl = 1, br = 0, t = T) => { const b = e.batch(n), m = b.model; b.pose.reset(); b.fx.reset(); m.anim?.(b.pose, m.b, t, st); const tn = m.tint?.(lvl, br); if (tn) [b.fx.r, b.fx.g, b.fx.b, b.fx.ta] = tn; b.add(x, y, z, yaw, sc); };
+  for (const h of H) { const ped = h.lvl < 4 ? 'ped' + h.lvl : h.br === 1 ? 'ped4a' : 'ped4b', y = ter.height(h.x, h.z); put(ped, h.x, y, h.z, 0, 1.04, {}); put(h.n, h.x, y + e.model(ped).height, h.z, rig.home.yaw + 0.3, 1.12, { lvl: h.lvl, br: h.lvl > 3 ? h.br : 0, atk: 9, seed: h.x, on: 0, next: 9, elev: 0.3, spin: T }, h.lvl, h.lvl > 3 ? h.br : 0); }
+  if (q.get('m') !== '0') map.paths.forEach((p, pi) => { for (let i = 0; i < 16; i++) { const d = (1.2 + i * 1.5 + T * 0.6) % p.len, n = mobs[(i * 5 + pi * 3 + L * 3) % mobs.length]; if (['blobert', 'ginger', 'yeti', 'count', 'toasty', 'banner', 'egg'].includes(n)) continue; p.at(d, o); const fly = ['mosquito', 'cotton', 'owl', 'bat', 'phoenix', 'spam', 'ghost'].includes(n) ? 0.35 : 0; put(n, o[0], -0.085 + fly, o[1], Math.atan2(o[2], o[3]), 0.95, { ph: d * 9, seed: i, act: 0, hp: 1 }); } });
+  map.paths.forEach((p) => { p.at(0, o); const b = e.batch('portal'), m = b.model; b.pose.reset(); b.fx.reset(); m.anim(b.pose, m.b, T, {}); if (th.portal) [b.fx.r, b.fx.g, b.fx.b, b.fx.ta] = th.portal; b.add(o[0], -0.05, o[1], Math.atan2(o[2], o[3]), 0.95); });
+  { const [c, r] = map.end; put('cookie' + (q.get('b') || 0), tx(c), -0.06, tz(r), rig.home.yaw, 1.1, { panic: +(q.get('p') || 0) }); }
+  if (q.get('boss')) { map.paths[0].at(+(q.get('bd') || 6), o); put(q.get('boss'), o[0], -0.085, o[1], Math.atan2(o[2], o[3]), 1, { ph: T * 4, seed: 0.3, act: 0, hp: 1 }); }
+  e.endActors(); rig.update(dt); const a = performance.now(); e.render(dt); return performance.now() - a;
+}
+let n = 0; const N = +(q.get('n') || 3); window.frame = frame; window.e = e; window.rig = rig;
+(function loop() { frame(n ? 1 / 60 : 0.5); if (++n < N || q.get('live')) requestAnimationFrame(loop); else { const i = e.r.info; document.getElementById('s').textContent = `L${L} build ${(t1 - t0) | 0}ms · calls ${i.render.calls} · tris ${(i.render.triangles / 1000) | 0}K · ter ${(ter.tris / 1000) | 0}K`; window.done = document.getElementById('s').textContent; } })();
+</script>
