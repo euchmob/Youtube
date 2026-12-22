@@ -15,6 +15,8 @@ export const PACKS = [
   { id: 'mammoth', from: 9, cost: 400, share: 0.85, n: 3, gap: 1.8, inc: 0.1, cd: 13, n_: ['ממותות', 'Mammoths'], d: ['קיר של פרווה. שום דבר לא עוצר אותן.', 'A wall of fur. Nothing stops them.'] },
   { id: 'troll', from: 11, cost: 650, share: 1.25, n: 1, gap: 1, inc: 0.07, cd: 18, giga: 1, n_: ['טרול ענק', 'Giant Troll'], d: ['מושך אליו את כל היריות. שולחים כשרוצים לגמור.', 'Draws all fire to itself. Send it to finish the job.'] },
 ];
+// two phones can only meet with the same rules. Counts up with every change of the simulation (written by tests/build)
+export const VER = 1;
 // quick words between the players: nothing to type, nothing to regret
 export const EMOTES = ['👋', '😂', '😱', '🔥', '😭', '🍪', '👏', '😴'];
 export const packCost = (i, w) => Math.round((PACKS[i].cost * (1 + 0.12 * (Math.max(1, w) - 1))) / 5) * 5;

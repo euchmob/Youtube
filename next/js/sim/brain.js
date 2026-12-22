@@ -32,7 +32,7 @@ export class Brain {
   spell() { const g = this.g; for (const s of g.spells) if (g.spellCd[s] <= 0) { if (!SPELLS[s].aim) { if (g.mobs.length > 6) return ['c', s, 0, 0]; continue; } const m = g.crowd(0, 0, 99, 1.4, 1, 1); if (m && (g.left(m) < m.P.len * (0.3 + this.k * 0.25) || g.mobs.length > 14)) return ['c', s, m.x, m.z]; } return null; }
   // called every step; act(record) does it
   tick(act) {
-    const g = this.g; if (g.phase === 'over') return; if (g.wave && g.wave % 3 === 0 && g.phase === 'build' && this.offered !== g.wave && !g.side) { this.offered = g.wave; const off = drawCards(g, g.mods.four ? 4 : 3, 0).sort((a, b) => CARD[b].r - CARD[a].r); if (off.length) act(['d', this.R() < 0.3 + this.k * 0.6 ? off[0] : this.R.pick(off)]); return; }
+    const g = this.g; if (g.phase === 'over') return; if (g.ended && g.ended % 3 === 0 && this.offered !== g.ended) { this.offered = g.ended; const off = drawCards(g, g.mods.four ? 4 : 3, 0).sort((a, b) => CARD[b].r - CARD[a].r); if (off.length) act(['d', this.R() < 0.3 + this.k * 0.6 ? off[0] : this.R.pick(off)]); return; }
     this.t -= 1 / 60; if (this.t > 0) return; this.t = (0.8 + (1 - this.quick) * 2.2) * (0.7 + 0.6 * this.R());
     if (this.R() < 0.35 + this.k * 0.6) for (const h of g.heroes) if (h.sleep > 0 || h.jam > 0 || h.ice > 0) { act(['k', h.uid]); this.t = 0.35; return; } if (this.k > 0.4) for (const m of g.mobs) if (((m.hide || m.veil > 0) && m.rev <= 0) && this.R() < this.k * 0.5) { act(['t', m.uid]); return; }
     const s = g.phase === 'wave' ? this.spell() : null; if (s) { act(s); return; } if (this.R() < 0.4) { const q = this.give(); if (q) { act(q); return; } } const a = this.spend(); if (a) act(a);

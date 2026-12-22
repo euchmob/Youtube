@@ -4,6 +4,7 @@ import { Assets } from '../gfx/assets.js';
 import { Stage } from '../view/stage.js';
 import { GameAudio } from '../audio/audio.js';
 import { Save } from '../core/save.js';
+import { Net } from '../core/net.js';
 import { ACHIEVEMENTS } from '../data/meta.js';
 import { L, tr, setLang, lang } from '../core/lang.js';
 import { h, $, ic, line, wait, setMapper, kick } from './dom.js';
@@ -12,7 +13,7 @@ import { clamp } from '../core/util.js';
 const DRIP = 'M0 0H1000V60C985 60 985 150 962 150S942 84 920 84 896 210 872 210 850 96 826 96 806 140 784 140 764 74 738 74 716 236 690 236 668 92 640 92 620 160 596 160 574 82 548 82 526 190 500 190 478 88 452 88 432 142 408 142 386 76 360 76 338 224 312 224 290 90 264 90 244 156 220 156 198 80 172 80 150 200 124 200 102 86 78 86 58 130 36 130 16 60 0 60Z';
 export class App {
   constructor() {
-    this.game = $('#game'); this.canvas = $('#c'); this.ui = $('#ui'); this.toasts = $('#toasts'); this.curtain = $('#wipe'); this.save = new Save(); this.audio = new GameAudio(); this.scr = null; this.panels = []; this.tells = []; this.ft = []; this.slowN = 0; this.k = 1; this.turn = 0; this.touch = matchMedia('(pointer: coarse)').matches; setMapper((e) => this.map(e));
+    this.game = $('#game'); this.canvas = $('#c'); this.ui = $('#ui'); this.toasts = $('#toasts'); this.curtain = $('#wipe'); this.save = new Save(); this.net = new Net(this.save); this.duel = null; this.audio = new GameAudio(); this.scr = null; this.panels = []; this.tells = []; this.ft = []; this.slowN = 0; this.k = 1; this.turn = 0; this.touch = matchMedia('(pointer: coarse)').matches; setMapper((e) => this.map(e));
     this.curtain.innerHTML = `<div class="ice"><svg class="d0" viewBox="0 0 1000 240" preserveAspectRatio="none"><path d="${DRIP}"/></svg><svg class="d1" viewBox="0 0 1000 240" preserveAspectRatio="none"><path d="${DRIP}"/></svg><div class="spr"></div><div class="load"><b></b><span></span></div></div>`;
   }
   // called once the save is read
@@ -52,6 +53,7 @@ export class App {
   // p: { el, close?(), dim, cls ('.dark') }. Tapping beside it closes it unless `stay`
   open(p) { const shade = h('div.shade' + (p.dim === false ? '.clear' : '') + (p.cls || ''), { click: (e) => { if (e.target === shade && !p.stay) this.close(p); } }, p.el); p.host = p.el; p.el = shade; this.panels.push(p); this.ui.append(shade); p.resize?.(); return p; }
   close(p = this.panels[this.panels.length - 1]) { const i = this.panels.indexOf(p); if (i < 0) return; this.panels.splice(i, 1); p.el.classList.add('bye'); p.el.style.pointerEvents = 'none'; setTimeout(() => p.el.remove(), 220); p.close?.(); }
+  closeAll() { for (const p of this.panels.slice()) this.close(p); }
   // a yes / no question. Resolves to true or false
   ask(title, text, yes, no = L('לא עכשיו', 'Not now'), o = {}) { return new Promise((r) => { let done = 0; const end = (v) => { if (done) return; done = 1; this.close(p); r(v); }, p = this.open({ el: h('div.paper.askbox', o.icon ? ic(o.icon, 'big') : null, h('h2', title), text ? h('p', text) : null, h('div.row.mid', h('button.btn.plain', { click: () => end(false) }, no), h('button.btn' + (o.red ? '.red' : '.green'), { click: () => end(true) }, yes))), close: () => end(false) }); }); }
 

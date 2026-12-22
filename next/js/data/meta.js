@@ -61,10 +61,10 @@ export const WORLDS = [
 ];
 export const ARENA_NAMES = [['קרחת היער', 'The Clearing'], ['כיכר הסוכר', 'Sugar Square'], ['המפרץ הקפוא', 'Frozen Bay'], ['בית הקברות', 'The Graveyard'], ['המכתש', 'The Crater'], ['חדר השרתים', 'Server Room']];
 
-// Leagues of the duel mode, by trophies
+// Leagues of the duel mode, by trophies. prize: chocolate for reaching one the first time
 export const LEAGUES = [
-  { at: 0, ic: '🥚', col: '#c9a27a', n: ['ליגת הבצק', 'Dough League'] }, { at: 200, ic: '🍩', col: '#d98a5a', n: ['ליגת הסופגנייה', 'Donut League'] }, { at: 500, ic: '🥉', col: '#d0824a', n: ['ליגת הארד', 'Bronze League'] }, { at: 900, ic: '🥈', col: '#c3cfe0', n: ['ליגת הכסף', 'Silver League'] },
-  { at: 1400, ic: '🥇', col: '#ffcf3a', n: ['ליגת הזהב', 'Gold League'] }, { at: 2000, ic: '💎', col: '#6adfff', n: ['ליגת היהלום', 'Diamond League'] }, { at: 2800, ic: '👑', col: '#c98aff', n: ['ליגת האלופים', 'Champions League'] }, { at: 3800, ic: '🌌', col: '#ff6ad0', n: ['אגדות העוגייה', 'Cookie Legends'] },
+  { at: 0, prize: 0, ic: '🥚', col: '#c9a27a', n: ['ליגת הבצק', 'Dough League'] }, { at: 200, prize: 60, ic: '🍩', col: '#d98a5a', n: ['ליגת הסופגנייה', 'Donut League'] }, { at: 500, prize: 120, ic: '🥉', col: '#d0824a', n: ['ליגת הארד', 'Bronze League'] }, { at: 900, prize: 200, ic: '🥈', col: '#c3cfe0', n: ['ליגת הכסף', 'Silver League'] },
+  { at: 1400, prize: 300, ic: '🥇', col: '#ffcf3a', n: ['ליגת הזהב', 'Gold League'] }, { at: 2000, prize: 450, ic: '💎', col: '#6adfff', n: ['ליגת היהלום', 'Diamond League'] }, { at: 2800, prize: 650, ic: '👑', col: '#c98aff', n: ['ליגת האלופים', 'Champions League'] }, { at: 3800, prize: 1000, ic: '🌌', col: '#ff6ad0', n: ['אגדות העוגייה', 'Cookie Legends'] },
 ];
 export const leagueOf = (t) => { let i = 0; while (i + 1 < LEAGUES.length && t >= LEAGUES[i + 1].at) i++; return i; };
 

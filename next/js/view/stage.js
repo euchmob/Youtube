@@ -14,7 +14,7 @@ import { clamp, damp, angDiff } from '../core/util.js';
 const PACKS = ['small.pak', 'crew.pak', 'team.pak'], FIRST = ['cakestand', 'cookie', 'arrow', 'cannonball', 'star', 'bigstar', 'coin', 'spark'];
 export class Stage {
   constructor({ eng, assets, audio = null, lang = 0 }) {
-    this.e = eng; this.A = assets; this.audio = audio; this.lang = lang; this.F = new FxSys(eng); this.R = new Rig(eng); this.R.dof = 0.8; this.W = this.V = this.X = this.air = this.g = null; this.speed = 1; this.slow = 1; this.slowT = 1; this.paused = false; this.acc = 0; this.pts = new Map(); this.aim = null; this.on = {}; this.numbers = true; this.free = true; this.lastTap = { t: 0, x: 0, y: 0 }; this.back = null; this.pan = [0, 0, 0, 0]; this.punch = 0; this.taps = 0;
+    this.e = eng; this.A = assets; this.audio = audio; this.lang = lang; this.F = new FxSys(eng); this.R = new Rig(eng); this.R.dof = 0.8; this.W = this.V = this.X = this.air = this.g = null; this.speed = 1; this.slow = 1; this.slowT = 1; this.paused = false; this.acc = 0; this.pts = new Map(); this.aim = null; this.on = {}; this.numbers = true; this.free = true; this.lastTap = { t: 0, x: 0, y: 0 }; this.back = null; this.pan = [0, 0, 0, 0]; this.punch = 0; this.taps = 0; this.tick = null;
   }
   // builds the island for a game. o: { game, w, seed, heroes, mute, quiet }; step(0..1) moves the loading bar
   async open(o, step = () => {}) {
@@ -33,7 +33,7 @@ export class Stage {
   frame(dt, draw = true) {
     const { e, W, R, V, X, F } = this, g = this.g; if (!W) return; let n = 0; this.slow = damp(this.slow, this.slowT, 9, dt);
     if (g && !this.paused) { let q = dt * 60; const r = Math.round(q); if (r >= 1 && Math.abs(q - r) < 0.14 * r) q = r; this.acc += q * this.speed * this.slow; n = Math.min(12, Math.floor(this.acc + 1e-4)); this.acc = Math.min(2, Math.max(0, this.acc - n)); } // whole screen beats give whole steps, so nothing judders
-    if (this.tick) this.tick(n, this); else for (let i = 0; i < n; i++) { g.step(); this.eat(g); } const gdt = n / 60;
+    if (this.tick) n = Math.min(12, this.tick(n, this)); else for (let i = 0; i < n; i++) { g.step(); this.eat(g); } const gdt = n / 60; // a duel has its own clock
     this._fling(dt); W.update(dt, R); R.update(dt); e.beginActors(); W.draw(dt, R); V.draw(dt, gdt, R); X.update(dt, gdt); this.air.update(dt); this.air.draw(dt); e.endActors(); F.update(dt); this._stood(); if (draw) e.render(dt); this.on.frame?.(dt, gdt);
   }
   eat(g) { if (g.ev.length) { this.X.take(g.ev); for (const q of g.ev) if (q.k === 'road') this.W.d?.setDanger(true); else if (q.k === 'wave') this.W.d?.setDanger(true); else if (q.k === 'waveend') this.W.d?.setDanger(false); g.ev.length = 0; } }

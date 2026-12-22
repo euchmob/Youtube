@@ -5,7 +5,7 @@ import { levelWaves, endlessWaves, startGold, WAVES } from '../sim/waves.js';
 import { MAPS, ARENAS } from '../data/levels.js';
 import { HERO_IDS, HEROES, NODES } from '../data/heroes.js';
 import { MOBS } from '../data/mobs.js';
-import { TIERS, HEAT, SPELLS, WORLDS, ARENA_NAMES, masteryOf } from '../data/meta.js';
+import { TIERS, HEAT, SPELLS, WORLDS, ARENA_NAMES, LEAGUES, leagueOf, masteryOf } from '../data/meta.js';
 import { drawCards } from '../data/cards.js';
 import { L as T, tr } from './lang.js';
 
@@ -18,7 +18,7 @@ export function newRun(S, o) {
   run.rolls = S.perk('reroll') + (run.deck.includes('uni') && k.bake.uni[1] ? 1 : 0); return run;
 }
 export function gameOf(r) {
-  if (r.kind === 'duel') return new DuelGame({ map: ARENAS[r.arena], seed: r.seed, deck: r.deck, spells: r.mag, world: r.arena });
+  if (r.kind === 'duel') return new DuelGame({ map: ARENAS[r.arena], seed: r.seed, deck: r.deck, spells: r.mag, world: r.arena, rich: r.rich });
   const lvl = r.kind === 'level', hp = TIERS[r.tier].hp, g = new Game({
     mode: r.kind, map: lvl ? MAPS[r.L] : ARENAS[r.arena], seed: r.seed, world: lvl ? r.L >> 2 : r.arena, waves: lvl ? levelWaves(r.L, hp, r.tier) : endlessWaves(r.seed, r.heat), last: lvl ? WAVES[r.L] : 0,
     deck: r.deck, gold: lvl ? startGold(r.L) : 420, lives: lvl ? tierLives(r.tier) : 20, bake: r.bake, meta: r.meta, mast: r.mast, spells: r.mag, heat: r.heat, tier: r.tier,
@@ -43,13 +43,26 @@ export function reward(S, r, g) {
   if (st.bosses.length) add('skull', T(st.bosses.length > 1 ? `${st.bosses.length} בוסים` : 'בוס', st.bosses.length > 1 ? `${st.bosses.length} bosses` : 'Boss'), st.bosses.length * 15); let fresh = 0; for (const k in st.nodes) { const id = HERO_IDS.find((q) => k.startsWith(q)), i = NODES.indexOf(k.slice(id.length)); if (id && i >= 0 && !S.seen(id, i)) fresh++; } if (fresh) add('💡', T(fresh > 1 ? `${fresh} שדרוגים חדשים` : 'שדרוג חדש', fresh > 1 ? `${fresh} new upgrades` : 'New upgrade'), fresh * 4); if (st.pigs) add('bag', T('חזרזהבים', 'Loot piggies'), st.pigs * 3);
   const spoon = S.perk('chips'), sum = out.reduce((a, b) => a + b.v, 0); if (spoon && sum) add('chip', T('כף גדולה', 'Bigger Spoon'), sum * 0.1 * spoon); return out;
 }
+// everything that was met and tried counts, in every kind of game
+function found(S, r, g, out) {
+  const d = S.d, st = g.stats; d.stats.kills += st.kills; d.stats.bosses += st.bosses.length; d.stats.chickens += st.chick; d.stats.pigs += st.pigs; d.stats.combo = Math.max(d.stats.combo, g.maxCombo); d.stats.ults += st.ults; d.stats.time += Math.round(r.t || 0); d.stats.secrets += st.crumbs;
+  for (const id of st.bosses) d.boss[id] = (d.boss[id] || 0) + 1; for (const k in st.duos) d.duos[k] = 1; for (const k in st.react) d.react[k] = 1; for (const c of g.cards) d.cards[c] = (d.cards[c] || 0) + 1; for (const k in st.seen) if (MOBS[k] && !MOBS[k].noDex) d.mobs[k] = Math.max(1, d.mobs[k] || 0);
+  for (const k in st.nodes) { const id = HERO_IDS.find((q) => k.startsWith(q)), p = k.slice(id.length), i = NODES.indexOf(p); if (i < 0) continue; const H = S.H(id); if (!((H.seen >> i) & 1)) { H.seen |= 1 << i; out.finds.push([id, p]); } }
+}
+// a duel: a little chocolate, new finds, and a prize for every league that is reached for the first time. end: { won, draw, free, why, bot }
+export function settleDuel(S, r, g, end) {
+  const d = S.d, u = d.duel, out = { list: [], finds: [], mastery: [], league: 0 }, add = (ic, n, v) => { if (v > 0) out.list.push({ ic, n, v: Math.round(v) }); }, long = g.tick > 2700;
+  if (end.won) add('trophy', T('ניצחון', 'Victory'), end.free || !long ? 10 : end.bot ? 28 : 45); else if (long && end.why !== 'quit') add('swords', end.draw ? T('תיקו', 'A draw') : T('היה קרב טוב', 'A good fight'), end.free ? 5 : end.draw ? 25 : end.bot ? 10 : 15);
+  let fresh = 0; for (const k in g.stats.nodes) { const id = HERO_IDS.find((q) => k.startsWith(q)), i = NODES.indexOf(k.slice(id.length)); if (id && i >= 0 && !S.seen(id, i)) fresh++; } if (fresh) add('💡', T(fresh > 1 ? `${fresh} שדרוגים חדשים` : 'שדרוג חדש', fresh > 1 ? `${fresh} new upgrades` : 'New upgrade'), fresh * 4);
+  const l = leagueOf(Math.max(u.top || 0, u.tr)); for (let i = (u.prize || 0) + 1; i <= l; i++) add('lg' + i, tr(LEAGUES[i].n), LEAGUES[i].prize); if (l > (u.prize || 0)) { u.prize = l; out.league = l; }
+  out.sum = out.list.reduce((a, b) => a + b.v, 0); S.give(out.sum); d.stats.duels++; if (end.won) d.stats.duelWins++; found(S, r, g, out); S.write(true); return out;
+}
 // writes a finished game into the save. Returns what is new, for the result screen
 export function settle(S, r, g) {
   const d = S.d, st = g.stats, won = g.won, lvl = r.kind === 'level', w = held(g), before = S.open, magic = S.magic.slice(), list = reward(S, r, g), out = { list, sum: list.reduce((a, b) => a + b.v, 0), hero: null, spell: null, star: 0, best: 0, mastery: [], finds: [], w };
-  S.give(out.sum); d.stats.runs++; if (lvl) d.stats[won ? 'wins' : 'losses']++; d.stats.kills += st.kills; d.stats.bosses += st.bosses.length; d.stats.chickens += st.chick; d.stats.pigs += st.pigs; d.stats.combo = Math.max(d.stats.combo, g.maxCombo); d.stats.ults += st.ults; d.stats.time += Math.round(r.t || 0); d.stats.secrets += st.crumbs;
+  S.give(out.sum); d.stats.runs++; if (lvl) d.stats[won ? 'wins' : 'losses']++;
   if (lvl && won) { if (!st.bites) d.stats.perfect++; if (d.star[r.L] <= r.tier) { d.star[r.L] = r.tier + 1; out.star = r.tier + 1; } d.last = r.L; } if (!lvl) { if (w > d.best.w) { out.best = d.best.w ? 1 : 0; d.best.w = w; } d.best.maps[r.arena] = Math.max(d.best.maps[r.arena] || 0, w); d.best.heat[r.heat] = Math.max(d.best.heat[r.heat] || 0, w); if (w >= 15 && r.heat >= d.heat && d.heat < 5) { d.heat = r.heat + 1; out.heat = d.heat; } }
-  for (const id of st.bosses) d.boss[id] = (d.boss[id] || 0) + 1; for (const k in st.duos) d.duos[k] = 1; for (const k in st.react) d.react[k] = 1; for (const c of g.cards) d.cards[c] = (d.cards[c] || 0) + 1; for (const k in st.seen) if (MOBS[k] && !MOBS[k].noDex) d.mobs[k] = Math.max(1, d.mobs[k] || 0);
-  for (const k in st.nodes) { const id = HERO_IDS.find((q) => k.startsWith(q)), p = k.slice(id.length), i = NODES.indexOf(p); if (i < 0) continue; const H = S.H(id); if (!((H.seen >> i) & 1)) { H.seen |= 1 << i; out.finds.push([id, p]); } }
+  found(S, r, g, out);
   // mastery: time spent together
   const dealt = {}; let all = 1; for (const h of g.heroes) { dealt[h.id] = (dealt[h.id] || 0) + h.dealt; all += h.dealt; } for (const id in st.used) { const H = S.H(id), a = masteryOf(H.xp), base = lvl ? w * (1.6 + r.L * 0.05) * (won ? 1.4 : 1) * TIERS[r.tier].pay ** 0.5 : w * 2.4 * HEAT[r.heat].pay ** 0.5, support = HEROES[id].support ? 0.22 : 0; H.n++; H.xp += Math.round(base * (0.35 + 1.5 * Math.min(1, support + (dealt[id] || 0) / all))); const b = masteryOf(H.xp); if (b > a) out.mastery.push([id, b]); }
   if (S.open > before) { out.hero = HERO_IDS[S.open - 1]; d.fresh['h_' + out.hero] = 1; if (d.deck.length < 6) d.deck.push(out.hero); } const sp = S.magic.find((s) => !magic.includes(s)); if (sp) { out.spell = sp; if (d.mag.length < 3) d.mag.push(sp); }
