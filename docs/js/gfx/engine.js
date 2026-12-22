@@ -171,13 +171,17 @@ export class Engine {
     const geo = modelGeometry(m.mesh); geo.instanceCount = 1;
     const cam = new T.PerspectiveCamera(24, 1, 0.1, 60), lo = m.mesh.lo, hi = m.mesh.hi, f = o.focus || m.focus || (m.height && !m.fit ? [m.height * 0.5, m.height * 0.6] : null), cy = f ? f[0] : (lo[1] + hi[1]) / 2, R = f ? f[1] : Math.max(hi[1] - lo[1], hi[0] - lo[0], (hi[2] - lo[2]) * 0.7, 0.3) * 0.56;
     const dist = R / Math.tan((12 * Math.PI) / 180), el = o.el ?? 0.2; cam.position.set(0, cy + Math.sin(el) * dist, Math.cos(el) * dist); cam.lookAt(0, cy, 0); cam.updateMatrixWorld();
-    const line = new T.Vector2(0.021, (2 * Math.tan((12 * Math.PI) / 180)) / size);
+    const line = new T.Vector2(0.021, 0);
     const un = { ...this.U, uBones: { value: tex }, uShOn: { value: 0 }, uAlpha: { value: 1 }, uLine: { value: line }, uClouds: { value: 0 }, uFog: { value: new T.Vector4(900, 1000, -900, -1000) }, uSun: { value: v3(0.5, 0.85, 0.75).normalize() }, uSunCol: { value: v3(1, 0.98, 0.94) }, uShade: { value: v3(0.6, 0.56, 0.8) }, uSkyCol: { value: v3(0.85, 0.92, 1) }, uGround: { value: v3(0.75, 0.7, 0.8) }, uRim: { value: v3(1, 0.96, 0.85) }, uInk: { value: v3(0.16, 0.09, 0.24) } };
     const a = new T.Mesh(geo, new T.ShaderMaterial({ vertexShader: S.actorVS, fragmentShader: S.actorFS, uniforms: un })), b = new T.Mesh(geo, new T.ShaderMaterial({ vertexShader: S.outlineVS, fragmentShader: S.outlineFS, uniforms: un, side: T.BackSide }));
     a.frustumCulled = b.frustumCulled = false; b.renderOrder = 1; sc.add(a, b);
-    const rt = new T.WebGLRenderTarget(size, size, { samples: 4, depthBuffer: true, type: T.UnsignedByteType }), r = this.r;
-    r.setRenderTarget(rt); r.setClearColor(0x000000, 0); r.clear(true, true, false); r.render(sc, cam);
-    const px = new Uint8Array(size * size * 4); r.readRenderTargetPixels(rt, 0, 0, size, size, px); r.setRenderTarget(null);
+    const rt = new T.WebGLRenderTarget(size, size, { samples: 4, depthBuffer: true, type: T.UnsignedByteType }), r = this.r, px = new Uint8Array(size * size * 4), tan = Math.tan((12 * Math.PI) / 180);
+    // w = how much wider than usual, q = the square of that view to keep (x, y from the top, side; 0..1)
+    const shoot = (w, q = [0, 0, 1]) => { cam.fov = (Math.atan(tan * w) * 360) / Math.PI; cam.setViewOffset(1, 1, q[0], q[1], q[2], q[2]); line.y = (2 * tan * w * q[2]) / size; r.setRenderTarget(rt); r.setClearColor(0x000000, 0); r.clear(true, true, false); r.render(sc, cam); r.readRenderTargetPixels(rt, 0, 0, size, size, px); r.setRenderTarget(null); };
+    const reach = (a) => { let x0 = size, x1 = 0, y0 = size, y1 = 0; for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) if (px[((size - 1 - y) * size + x) * 4 + 3] > a) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; } return [x0, y0, x1 + 1, y1 + 1]; };
+    shoot(1); out.zoom = 1;
+    // a hat or an ear out of the picture: step back, measure, frame again
+    if (!o.focus) { let b = reach(24); if (b[0] < 1 || b[1] < 1 || b[2] > size - 1 || b[3] > size - 1) { shoot(1.8); b = reach(8); const s = Math.max(b[2] - b[0], b[3] - b[1]) * 1.06; shoot(1.8, [(b[0] + b[2] - s) / 2 / size, (b[1] + b[3] - s) / 2 / size, s / size]); out.zoom = (1.8 * s) / size; } }
     const ctx = out.getContext('2d'), img = ctx.createImageData(size, size), D = img.data;
     for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) { const s = ((size - 1 - y) * size + x) * 4, d = (y * size + x) * 4, al = px[s + 3]; if (!al) continue; const k = 255 / al; D[d] = Math.min(255, px[s] * k); D[d + 1] = Math.min(255, px[s + 1] * k); D[d + 2] = Math.min(255, px[s + 2] * k); D[d + 3] = al; }
     ctx.putImageData(img, 0, 0);
