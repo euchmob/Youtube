@@ -128,13 +128,22 @@ void main(){
   if(vS.y!=vS.x&&vTA.x>0.){ vec4 a1=texelFetch(uPal,vS.yz,0),b1=texelFetch(uPal,ivec2(vS.y+1,vS.z),0),c1=texelFetch(uPal,ivec2(vS.y+2,vS.z),0); float t=vTA.x; if(!((b0.w>0.&&b1.w>0.)||(a0.a<.1&&a1.a<.1))){float w=max(fwidth(vTA.x)*.75,.015); t=smoothstep(.5-w,.5+w,t);}
     fade=smoothstep(.0,.35,abs(vTA.x-.5)); if(t>.5)c0=c1; a0=mix(a0,a1,t); b0=mix(b0,b1,t); }
   float vSee=max(0.,-c0.w),vPs=c0.y; int vPid=int(c0.x+.5);
+#ifdef GLASS
+  if(vSee<=0.)discard;
+#else
+  if(vSee>0.)discard;
+#endif
   vec3 N=normalize(vN),V=normalize(uCam-vP); float al=vF2.x; if(vSee>0.){float f=1.-abs(dot(N,V)); al*=min(1.,(1.-vSee)+f*f*f*.8+pow(max(dot(reflect(-V,N),uSun),0.),24.));}
 #ifdef SHELL
   { vec3 g=vO; float s=n3(g*vec3(3.1,3.1,3.1)*1.6).y*.6+n3(g*5.3).x*.4; if(s<.38+vShell*.42)discard; }
 #endif
+#ifdef GLASS
+  if(al<.004)discard;
+#else
   if(al<.999){float b=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715)))); if(b>al)discard;}
+#endif
   if(vF3.x>0.){float d=n3(vO*2.2).x*.7+n3(vO*5.).y*.3; float e=d-vF3.x*1.05; if(e<0.)discard;}
-  Mat m; m.col=a0.rgb; m.ro=a0.a; m.me=b0.x; m.em=a0.rgb*b0.y; m.tr=b0.z; m.fz=b0.w; m.ao=vTA.y; m.th=vTA.z;
+  Mat m; m.col=a0.rgb*(1.-.72*min(1.,b0.y)); m.ro=a0.a; m.me=b0.x; m.em=a0.rgb*b0.y; m.tr=b0.z; m.fz=b0.w; m.ao=vTA.y; m.th=vTA.z;
   vec3 q=vO*vPs; float fw=length(fwidth(q)),k=c0.z*fade*(1.-smoothstep(.10,.42,fw)); 
   if(vPid>0&&k>.004){ float h=skin(vPid,q,N,k,m,V); vec3 dx=dFdx(vP),dy=dFdy(vP),r1=cross(dy,N),r2=cross(N,dx); float det=dot(dx,r1); float s=.12*k/max(vPs,.5); vec3 gr=sign(det)*(dFdx(h)*r1+dFdy(h)*r2)*s; vec3 b=abs(det)*N-gr; N=normalize(mix(N,normalize(b),clamp(1.-fw*2.4,0.,1.))); }
 #ifdef SHELL
@@ -153,7 +162,11 @@ void main(){
   if(vF3.x>0.){float d=n3(vO*2.2).x*.7+n3(vO*5.).y*.3; float e=d-vF3.x*1.05; c+=mix(vec3(3.,1.2,.3),vF4.rgb*3.,step(.01,vF4.a))*smoothstep(.09,.0,e);}
   c=mix(c,vec3(1.35),vF0.x);
   if(uPortrait<.5)c=haze(c,vP);
+#ifdef GLASS
+  oC=vec4(c*al,al);
+#else
   oC=vec4(c,uPortrait>.5?1.:length(vP-uCam)*.02);
+#endif
 }`;
 export const actorShadowVS = VS_ACTOR_HEAD + `
 void main(){ vec4 f2=hd(2),f3=hd(3); vec3 o=uBox0+aPos.xyz*uBoxS; mat4 M=bone(int(aId.z+.5)); if(aW.y<.999)M=M*aW.y+bone(int(aId.w+.5))*(1.-aW.y); gl_Position=(f2.x<.4||f3.x>.5)?vec4(2.,2.,2.,1.):projectionMatrix*viewMatrix*(M*vec4(o,1.)); }`;

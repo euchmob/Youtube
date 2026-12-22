@@ -35,14 +35,16 @@ export class ClayModel {
     const map = new Uint8Array(B.length), names = {}, parent = [], pivot = []; let n = 0; B.forEach((b, i) => { if (!used[i]) return; map[i] = n; names[b[0]] = n++; parent.push(b[1] < 0 ? -1 : map[b[1]]); pivot.push(b[2], b[3], b[4]); });
     const pos = new Uint16Array(nv * 4), nrm = new Int16Array(nv * 2), id = new Uint8Array(nv * 4), w = new Uint8Array(nv * 4), big = nv > 65535 ? Uint32Array : Uint16Array, i0 = new big(n0), i1 = new big(n1); let o = 0, a = 0, b = 0; const bx = this.box, lo = [9, 9, 9], hi = [-9, -9, -9];
     for (const p of parts) { const c = p.id.length / 4; pos.set(p.pos, o * 4); nrm.set(p.nrm, o * 2); id.set(p.id, o * 4); w.set(p.w, o * 4); for (let i = o * 4; i < (o + c) * 4; i += 4) { id[i + 2] = map[id[i + 2]]; id[i + 3] = map[id[i + 3]]; for (let k = 0; k < 3; k++) { const q = bx[k] + (pos[i + k] / 65535) * (bx[k + 3] - bx[k]); if (q < lo[k]) lo[k] = q; if (q > hi[k]) hi[k] = q; } } for (let i = 0; i < p.i0.length; i++) i0[a++] = p.i0[i] + o; for (let i = 0; i < p.i1.length; i++) i1[b++] = p.i1[i] + o; o += c; }
-    v = { model: this, key, path, n, parent: Int16Array.from(parent), pivot: Float32Array.from(pivot), b: names, attr: { pos, nrm, id, w }, i0, i1, lo, hi, tris: n0 / 3 }; this.variants.set(key, v); return v;
+    // glass is drawn after everything else and casts no shadow, so its triangles get lists of their own
+    const see = this.paints(path).map((q) => q.a !== undefined && q.a < 1), split = (ix) => { if (!see.some(Boolean)) return [ix, null, ix]; const A = [], G = [], S = []; for (let i = 0; i < ix.length; i += 3) { const k = ix[i] * 4, a = see[id[k]], c = see[id[k + 1]]; if (a && (c || w[k] === 0)) G.push(ix[i], ix[i + 1], ix[i + 2]); else { A.push(ix[i], ix[i + 1], ix[i + 2]); S.push(ix[i], ix[i + 1], ix[i + 2]); if (a || c) G.push(ix[i], ix[i + 1], ix[i + 2]); } } return [big.from(A), G.length ? big.from(G) : null, big.from(S)]; }, [a0, g0] = split(i0), [a1, g1] = split(i1);
+    v = { model: this, key, path, n, parent: Int16Array.from(parent), pivot: Float32Array.from(pivot), b: names, attr: { pos, nrm, id, w }, i0: a0, i1: a1, g0, g1: g1 || g0, lo, hi, tris: n0 / 3 }; this.variants.set(key, v); return v;
   }
   // colours of one look: base paints plus everything the path repaints
   paints(path = '', skin = null) { const S = this.slots.map((s) => ({ ...s })); const put = (o) => { for (const k in o) { const i = this.si[k]; if (i === undefined) continue; const v = o[k]; Object.assign(S[i], Array.isArray(v) ? { c: v[0], ...v[1] } : { c: v }); } }; const N = this.h.nodes || {}; for (let i = 1; i <= path.length; i++) { const q = N[path.slice(0, i)]; if (q?.pal) put(q.pal); } if (skin) put(skin); return S; }
   scaleOf(path = '') { let s = 1; const N = this.h.nodes || {}; for (let i = 1; i <= path.length; i++) { const q = N[path.slice(0, i)]; if (q?.scale) s = q.scale; } return s; }
 }
-export function geometry(v, lod) {
-  const g = new T.InstancedBufferGeometry(); if (!v.ba) { const A = v.attr; v.ba = [new T.BufferAttribute(A.pos, 4, true), new T.BufferAttribute(A.nrm, 2, true), new T.BufferAttribute(A.id, 4, false), new T.BufferAttribute(A.w, 4, true), new T.BufferAttribute(v.i0, 1), new T.BufferAttribute(v.i1, 1)]; }
+export function geometry(v, lod) { // lod 0 near, 1 far, 2 and 3 the glass of each
+  const g = new T.InstancedBufferGeometry(); if (!v.ba) { const A = v.attr; v.ba = [new T.BufferAttribute(A.pos, 4, true), new T.BufferAttribute(A.nrm, 2, true), new T.BufferAttribute(A.id, 4, false), new T.BufferAttribute(A.w, 4, true), new T.BufferAttribute(v.i0, 1), new T.BufferAttribute(v.i1, 1), v.g0 && new T.BufferAttribute(v.g0, 1), v.g1 && new T.BufferAttribute(v.g1, 1)]; }
   g.setAttribute('aPos', v.ba[0]); g.setAttribute('aNrm', v.ba[1]); g.setAttribute('aId', v.ba[2]); g.setAttribute('aW', v.ba[3]); g.setIndex(v.ba[4 + lod]); g.instanceCount = 0; return g;
 }
 

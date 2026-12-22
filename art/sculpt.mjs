@@ -316,7 +316,7 @@ function bakeGroup(m, g, occ, o) {
       // a fake colour per paint, so that borders between paints survive the diet
       let c0 = 0, c1 = 0, c2 = 0; for (let k = 0; k < nS; k++) if (ws[k]) { c0 += ws[k] * ((k * 37) % 11) / 11; c1 += ws[k] * ((k * 53) % 13) / 13; c2 += ws[k] * ((k * 71) % 7) / 7; } at.set([G[0], G[1], G[2], c0, c1, c2], i * 6);
     }
-    const err = (g.o.err ?? o.err ?? 0.0026) * (g.o.es || 1), tc = g.o.nl ?? 0.016, cw = g.o.cw ?? 0.3, A = [tc, tc, tc, cw, cw, cw];
+    const err = (g.o.err ?? o.err ?? 0.0031) * (g.o.es || 1), tc = g.o.nl ?? 0.016, cw = g.o.cw ?? 0.3, A = [tc, tc, tc, cw, cw, cw];
     const [i0] = MeshoptSimplifier.simplifyWithAttributes(M.tri, M.pos, 3, at, 6, A, null, 60, err, ['ErrorAbsolute', 'Prune']);
     const [i1] = MeshoptSimplifier.simplifyWithAttributes(i0, M.pos, 3, at, 6, A.map((v) => v * 1.0), null, max(24, floor((i0.length * lod) / 3) * 3), err * 9, ['ErrorAbsolute', 'Prune']);
     const map = new Map(), use = (ix, L) => { for (const v of ix) { let t = map.get(v); if (t === undefined) { const [s, b] = info[v]; t = put(M.pos[v * 3], M.pos[v * 3 + 1], M.pos[v * 3 + 2], nrm[v * 3], nrm[v * 3 + 1], nrm[v * 3 + 2], s[0], s[1], s[2], b[0], b[1], 1 - b[2]); map.set(v, t); } L.push(t); } };
