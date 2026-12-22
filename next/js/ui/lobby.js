@@ -12,7 +12,7 @@ import { Duel, facePic, nameNow, why } from './duel.js';
 
 const AZ = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789', newCode = () => Array.from(crypto.getRandomValues(new Uint8Array(5)), (v) => AZ[v % 32]).join('');
 export const duelScreen = (o = {}) => (app) => {
-  const S = app.save, d = S.d, u = d.duel, net = app.net, scr = { cover: true, music: 'menu' }; let tab = o.tab || 'play', gone = false, seek = null, online = null; if (!u.name.length) u.name = newName();
+  const S = app.save, d = S.d, u = d.duel, net = app.net, scr = { cover: true, music: 'duel' }; let tab = o.tab || 'play', gone = false, seek = null, online = null; if (!u.name.length) u.name = newName();
   scr.soft = () => load('icons', 'h-' + u.face, ...d.deck.map((id) => 'h-' + id));
 
   // ---- who I am -------------------------------------------------------------------------------------------------

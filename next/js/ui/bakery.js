@@ -29,7 +29,7 @@ class Yard {
 }
 
 export const bakeryScreen = (o = {}) => (app) => {
-  const S = app.save, d = S.d, T = app.stage, can = (id) => S.has(id) && [0, 1, 2, 3].some((i) => !S.learned(id, i) && LESSON[i] <= d.chips), best = (id) => { const s = NODES.filter((p, i) => S.seen(id, i)).sort((a, b) => b.length - a.length); return s[0] || ''; }; const scr = { heavy: true, music: 'menu' };
+  const S = app.save, d = S.d, T = app.stage, can = (id) => S.has(id) && [0, 1, 2, 3].some((i) => !S.learned(id, i) && LESSON[i] <= d.chips), best = (id) => { const s = NODES.filter((p, i) => S.seen(id, i)).sort((a, b) => b.length - a.length); return s[0] || ''; }; const scr = { heavy: true, music: 'bakery' };
   let id = o.id && S.has(o.id) ? o.id : d.deck.find(can) || S.heroes.find(can) || d.deck[0] || 'foxy', path = best(id), yard, tab = o.tab || 'heroes';
   scr.load = async (step) => { yard = scr.yard = new Yard(S, id, path); await Promise.all([load('icons', ...S.heroes.map((x) => 'h-' + x)), T.open({ game: yard.g, w: 1, seed: 62, heroes: [...new Set([id, ...S.heroes, ...(PAL[id] || [])])], mobs: ['slime', 'gummy', 'donut'].filter((m) => MOBS[m]), mute: true }, step)]); T.on.frame = () => yard.tick(); T.free = true; T.speed = 1; app.options(); };
   // ---- heroes

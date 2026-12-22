@@ -20,12 +20,12 @@ const SP = { meteor: 'flame', freeze: 'snow' };
 export const spellPic = (id, cls = '') => h('i.ic.em' + (cls ? '.' + cls : ''), SPELLS[id].ic);
 
 export const battleScreen = (run, o = {}) => (app) => {
-  const S = app.save, d = S.d, T = app.stage, duel = o.duel || null, g = o.game || gameOf(run), w = worldOf(run), scr = { heavy: true, music: 'w' + w, g, run, ready: o.ready ? 1 : 0 }, ui = {}, was = {}; let sel = null, tree = null, over = false, asked = -1, cardTm = null; scr.tip = o.tip;
+  const S = app.save, d = S.d, T = app.stage, duel = o.duel || null, g = o.game || gameOf(run), w = worldOf(run), song = duel ? 'duel' : 'w' + w, scr = { heavy: true, music: song, g, run, ready: o.ready ? 1 : 0 }, ui = {}, was = {}; let sel = null, tree = null, over = false, asked = -1, cardTm = null; scr.tip = o.tip;
   const act = (scr.act = (a) => (duel ? duel.M.act(a) : apply(g, a)));
 
   // ---- setting up ---------------------------------------------------------------------------------------------
   scr.load = async (step) => {
-    const ready = o.ready && T.W && T.landOf === landSeed(run) + '/' + w; app.audio.prepare('w' + w); app.audio.prepare('boss'); const heroes = [...new Set([...run.deck, ...(o.heroes || [])])]; load('cookie', ...run.deck.map((id) => 'h-' + id));
+    const ready = o.ready && T.W && T.landOf === landSeed(run) + '/' + w; app.audio.prepare(song); app.audio.prepare('boss'); const heroes = [...new Set([...run.deck, ...(o.heroes || [])])]; load('cookie', ...run.deck.map((id) => 'h-' + id));
     if (ready) { T.bind(g); T.mute(false); step(1); } else { await T.open({ game: g, w, seed: landSeed(run), heroes, mobs: whoComes(g, Math.max(g.wave + 2, 3)) }, step); T.landOf = landSeed(run) + '/' + w; }
     T.speed = duel ? 1 : d.set.speed || 1; T.R.auto = 0; T.free = true; T.paused = false; T.slow = T.slowT = 1; app.options(); g.auto = d.set.auto !== 0 || !!duel; T.tick = duel ? (n) => duel.tick(n) : null;
   };
@@ -91,7 +91,7 @@ export const battleScreen = (run, o = {}) => (app) => {
   // ---- what happens in the game ---------------------------------------------------------------------------------------
   scr.event = (q) => {
     switch (q.k) {
-      case 'wave': preview(); { const N = q.wv, b = N.groups.find((x) => x.boss); if (b) bossIntro(b.type); else { const G = N.groups.find((x) => x.giga); banner(L(`גל ${q.w}`, `Wave ${q.w}`), G ? L('ענק מתקרב!', 'A giant is coming!') : N.open > (was.open || 1) ? L('נפתח שביל חדש!', 'A new road opens!') : null, G ? 'giga' : ''); app.audio.music('w' + w); } was.open = N.open || 1; } app.audio.intensity(1); ahead(); if (d.run && !duel) d.run.w = q.w; break;
+      case 'wave': preview(); { const N = q.wv, b = N.groups.find((x) => x.boss); if (b) bossIntro(b.type); else { const G = N.groups.find((x) => x.giga); banner(L(`גל ${q.w}`, `Wave ${q.w}`), G ? L('ענק מתקרב!', 'A giant is coming!') : N.open > (was.open || 1) ? L('נפתח שביל חדש!', 'A new road opens!') : null, G ? 'giga' : ''); app.audio.music(song); } was.open = N.open || 1; } app.audio.intensity(1); ahead(); if (d.run && !duel) d.run.w = q.w; break;
       case 'waveend': if (duel) { if (q.clean) hint('✨ ' + L('אף ביס!', 'Not a bite!'), 1.4); if (!g.mobs.length) app.audio.intensity(0); break; } app.audio.intensity(0); if (q.clean) banner(L('אף ביס!', 'Not a bite!'), null, 'clean'); preview(); if (g.phase !== 'over') { keep(); if (g.wave % 3 === 0 && asked !== g.wave) { asked = g.wave; run.roll = 0; setTimeout(() => offer(), 700); } } break;
       case 'spawn': if (!d.mobs[q.m.id] && !MOBS[q.m.id].noDex) setTimeout(() => { if (!q.m.dead || 1) mobCard(q.m.id, q.m, 1); }, 500); break;
       case 'bite': kick(ui.lives, 'hit'); kick(ui.red, 'show'); break;
