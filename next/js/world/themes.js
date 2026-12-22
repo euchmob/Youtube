@@ -1,0 +1,19 @@
+// Air and light of every world, and what grows on its ground.
+export const THEMES = [
+  { sun: [-0.5, 0.86, 0.5], sunCol: '#fff0d2', sunK: 1.85, sky: '#a8ccff', skyK: 0.56, gnd: '#9aa870', gndK: 0.32, top: '#6fa4ff', rim: '#fff4d8', rimK: 1.0, fog: '#cdefff', fogR: [34, 120, -3.2, 0.13], exp: 1, sat: 1.02, bloom: 0.34, bloomTh: 1.3, vig: 0.42, vigCol: '#7f8ec0', lo: '#eef2ff', hi: '#fffaf0', clouds: 0.5, wind: 1 },
+  { sun: [-0.45, 0.88, 0.5], sunCol: '#fff2e6', sunK: 1.8, sky: '#ffc6e8', skyK: 0.62, gnd: '#ff9cc0', gndK: 0.42, top: '#c0a8ff', rim: '#fff0f8', rimK: 1.1, fog: '#ffdcee', fogR: [34, 120, -3.2, 0.13], exp: 0.98, sat: 1.08, bloom: 0.5, bloomTh: 1.05, vig: 0.4, vigCol: '#b07ac0', lo: '#fff0fa', hi: '#fffaf4', clouds: 0.3, wind: 0.8 },
+  { sun: [-0.62, 0.62, 0.55], sunCol: '#ffe0c0', sunK: 2.0, sky: '#9cc0ff', skyK: 0.66, gnd: '#a8c8ff', gndK: 0.42, top: '#6e96ff', rim: '#ffe8d8', rimK: 1.25, fog: '#ffdccb', fogR: [34, 120, -3.2, 0.12], exp: 0.94, sat: 1.12, bloom: 0.5, bloomTh: 1.1, vig: 0.45, vigCol: '#6a7ac8', lo: '#e8eeff', hi: '#fff8f0', clouds: 0.2, wind: 1.3 },
+  { sun: [-0.45, 0.8, -0.35], sunCol: '#cfd4ff', sunK: 1.75, sky: '#7a68c8', skyK: 0.66, gnd: '#4a7a78', gndK: 0.42, top: '#8a7aff', rim: '#c8b8ff', rimK: 1.5, fog: '#6a4a9a', fogR: [30, 110, -3.0, 0.13], exp: 1.14, sat: 1.14, bloom: 0.75, bloomTh: 0.95, vig: 0.62, vigCol: '#5a4a9a', lo: '#e6e0ff', hi: '#f8f4ff', clouds: 0.4, wind: 0.7 },
+  { sun: [-0.5, 0.78, 0.42], sunCol: '#ffcf9e', sunK: 1.85, sky: '#c07a72', skyK: 0.55, gnd: '#ff6a30', gndK: 0.52, top: '#8a5a7a', rim: '#ffb070', rimK: 1.3, fog: '#e8683a', fogR: [30, 110, -3.0, 0.13], exp: 1.06, sat: 1.12, bloom: 0.72, bloomTh: 0.98, vig: 0.6, vigCol: '#7a3a4a', lo: '#fff0ec', hi: '#fff6ea', clouds: 0.3, wind: 0.6 },
+  { sun: [-0.45, 0.84, 0.45], sunCol: '#dfe6ff', sunK: 1.7, sky: '#5a78ff', skyK: 0.72, gnd: '#30c8d8', gndK: 0.4, top: '#8a5aff', rim: '#a8e0ff', rimK: 1.5, fog: '#2f3cc0', fogR: [30, 110, -3.0, 0.12], exp: 1.1, sat: 1.14, bloom: 0.8, bloomTh: 0.95, vig: 0.6, vigCol: '#3a3a9a', lo: '#e8ecff', hi: '#f6f8ff', clouds: 0, wind: 0.5 },
+];
+export const SEA = [-7.5, -7.5, -5.2, -6.5, -5.6, -7.5];
+// what is sown over the ground: shape, count for the best quality, size, two colours, patch colour, how soft it is, shine, glow
+export const SOW = [
+  [{ g: 'blade', n: 15000, s: [0.10, 0.19], c: ['#3f7e33', '#76a640', '#bcbc5c'], bend: 1, ro: 0.8, tr: 0.55, grow: 1 }, { g: 'flower', n: 620, s: [0.10, 0.15], c: ['#ffffff', '#ffd23a', '#ff6a9a'], bend: 0.4, ro: 0.7, tr: 0.5, bloom: 1 }],
+  [{ g: 'sprinkle', n: 2600, s: [0.06, 0.09], c: ['#ff4a7a', '#4ac8ff', '#ffe04a'], ro: 0.2, tr: 0.3, flat: 1, mix: 1 }, { g: 'floss', n: 1500, s: [0.10, 0.17], c: ['#ff9ad0', '#ffd0ec', '#c8b0ff'], bend: 0.5, ro: 0.9, tr: 0.7, grow: 1 }],
+  [{ g: 'crystal', n: 900, s: [0.05, 0.13], c: ['#7ac8ff', '#d8f4ff', '#b8a8ff'], ro: 0.06, tr: 0.8, glow: 0.12 }, { g: 'blade', n: 2600, s: [0.09, 0.15], c: ['#a8c8d8', '#f4fcff', '#8fb8c8'], bend: 0.6, ro: 0.7, tr: 0.5, grow: 1 }],
+  [{ g: 'blade', n: 8500, s: [0.10, 0.20], c: ['#4a5a4a', '#8a9a5a', '#8a6aa0'], bend: 0.8, ro: 0.9, tr: 0.5, grow: 1 }, { g: 'leaf', n: 1300, s: [0.06, 0.10], c: ['#c4501e', '#f0a030', '#8a3a2a'], ro: 0.8, tr: 0.6, flat: 1 }],
+  [{ g: 'crystal', n: 700, s: [0.05, 0.12], c: ['#3a2a34', '#5a4450', '#ff6a1a'], ro: 0.2, tr: 0.1 }, { g: 'blade', n: 3000, s: [0.08, 0.15], c: ['#3a2622', '#8a5a40', '#e07a30'], bend: 0.5, ro: 0.9, tr: 0.3, grow: 1 }, { g: 'crystal', n: 160, s: [0.05, 0.09], c: ['#ff5a10', '#ffb040', '#ff8020'], ro: 0.4, tr: 0.6, glow: 1.5 }],
+  [{ g: 'chip', n: 1000, s: [0.07, 0.13], c: ['#1a1e3a', '#2c3260', '#d8dcf0'], ro: 0.4, tr: 0, flat: 1, sq: 1 }, { g: 'can', n: 500, s: [0.06, 0.10], c: ['#4a7aff', '#c8d4ff', '#ff6ab4'], ro: 0.2, tr: 0, sq: 1 }, { g: 'led', n: 300, s: [0.05, 0.07], c: ['#40ffc8', '#ff5ac8', '#ffc040'], ro: 0.2, tr: 0.6, glow: 1.6, sq: 1 }],
+];

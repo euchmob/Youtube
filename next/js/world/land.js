@@ -1,0 +1,70 @@
+// The shape of the island, worked out from the map: heights, distance to roads, water and hills. No drawing here.
+import { COLS, ROWS, tx, tz, segDist, HILL, WATER, ROCK } from '../sim/board.js';
+import { clamp, smooth, rng, fbm, noise2, TAU } from '../core/util.js';
+
+export const HX = 9.7, HZ = 6.15, RES = 0.045, X0 = -10.8, Z0 = -7.2, NX = 480, NZ = 320; // half size of the island, and the table that covers it
+export const ROADW = 0.41, HILLH = 0.46, WATERY = -0.13, DEEP = 2.7;
+const smin = (a, b, k) => { const h = Math.max(0, k - Math.abs(a - b)) / k; return Math.min(a, b) - h * h * k * 0.25; };
+const rbox = (x, z, hx, hz, r) => { const a = Math.abs(x) - hx + r, b = Math.abs(z) - hz + r; return Math.min(Math.max(a, b), 0) + Math.hypot(Math.max(a, 0), Math.max(b, 0)) - r; };
+
+export class Land {
+  constructor(board, seed = 1) {
+    this.b = board; this.seed = seed; const n = NX * NZ, R = rng(seed * 31 + 7); this.off = [R() * 90, R() * 90]; this.road = new Float32Array(n).fill(2); this.extra = [0, 1].map(() => [new Float32Array(n).fill(2), new Float32Array(n)]); this.water = new Float32Array(n).fill(2); this.hill = new Float32Array(n).fill(2); this.H = new Float32Array(n); this.ao = new Float32Array(n).fill(1);
+    const open = board.open; board.paths.forEach((p, i) => { if (i < open) this._line(this.road, p.pts); }); for (let i = open; i < board.paths.length; i++) { const e = this.extra[i - open]; if (e) this._line(e[0], board.paths[i].pts, e[1], board.paths[i].acc); }
+    const W = [], K = []; for (let r = 0; r < ROWS; r++) for (let c = 0; c < COLS; c++) { const t = board.type(c, r); if (t === WATER) W.push([tx(c), tz(r)]); if (t === HILL) K.push([tx(c), tz(r)]); }
+    this.pools = W; for (const [x, z] of W) this._stamp(this.water, x, z, 1.5, (dx, dz) => rbox(dx, dz, 0.53, 0.53, 0.34), 0.35); this.falls = this._streams(W); for (const f of this.falls) this._line(this.water, f.pts, null, null, 0.3, 0.45);
+    for (const [x, z] of K) this._stamp(this.hill, x, z, 1.3, (dx, dz) => rbox(dx, dz, 0.5, 0.5, 0.3), 0.25);
+    this._true(this.water); this._true(this.hill);
+    for (let j = 0, i = 0; j < NZ; j++) for (let k = 0; k < NX; k++, i++) this.H[i] = this._h(X0 + k * RES, Z0 + j * RES, i); this._ao();
+  }
+  _line(F, pts, A, acc, rad = 0, soft = 0) { const M = 1.6; for (let s = 1; s < pts.length; s++) { const a = pts[s - 1], b = pts[s], i0 = Math.max(0, Math.floor((Math.min(a[0], b[0]) - M - X0) / RES)), i1 = Math.min(NX - 1, Math.ceil((Math.max(a[0], b[0]) + M - X0) / RES)), j0 = Math.max(0, Math.floor((Math.min(a[1], b[1]) - M - Z0) / RES)), j1 = Math.min(NZ - 1, Math.ceil((Math.max(a[1], b[1]) + M - Z0) / RES)), vx = b[0] - a[0], vz = b[1] - a[1], l2 = vx * vx + vz * vz || 1;
+    for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) { const x = X0 + i * RES - a[0], z = Z0 + j * RES - a[1], t = clamp((x * vx + z * vz) / l2), d = Math.hypot(x - vx * t, z - vz * t) - rad, k = j * NX + i; if (soft) F[k] = smin(F[k], d, soft); else if (d < F[k]) { F[k] = d; if (A) A[k] = acc[s - 1] + Math.sqrt(l2) * t; } } } }
+  // merged tiles leave ridges in the table; measure again how far every inner cell really is from the border
+  _true(F) { const D = new Float32Array(NX * NZ), a = RES, b = RES * 1.4142; let any = false; for (let i = 0; i < F.length; i++) { D[i] = F[i] < 0 ? 9 : 0; if (F[i] < 0) any = true; } if (!any) return; for (let i = NX + 1; i < F.length; i++) if (D[i]) D[i] = Math.min(D[i], F[i - 1] >= 0 ? Math.max(0.002, -F[i]) : 9, D[i - 1] + a, D[i - NX] + a, D[i - NX - 1] + b, D[i - NX + 1] + b); for (let i = F.length - NX - 2; i >= 0; i--) if (D[i]) D[i] = Math.min(D[i], D[i + 1] + a, D[i + NX] + a, D[i + NX + 1] + b, D[i + NX - 1] + b);
+    for (let k = 0; k < 3; k++) for (let i = NX + 1; i < F.length - NX - 1; i++) if (D[i] > 0.05) D[i] = (D[i] * 2 + D[i - 1] + D[i + 1] + D[i - NX] + D[i + NX]) / 6; for (let i = 0; i < F.length; i++) if (F[i] < 0) F[i] = -D[i]; }
+  _stamp(F, x, z, M, f, k) { const i0 = Math.max(0, Math.floor((x - M - X0) / RES)), i1 = Math.min(NX - 1, Math.ceil((x + M - X0) / RES)), j0 = Math.max(0, Math.floor((z - M - Z0) / RES)), j1 = Math.min(NZ - 1, Math.ceil((z + M - Z0) / RES)); for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) { const o = j * NX + i; F[o] = smin(F[o], f(X0 + i * RES - x, Z0 + j * RES - z), k); } }
+  // a pond close to the border spills over it
+  _streams(W) {
+    const seen = new Set(), out = [], id = (p) => p[0] + ',' + p[1]; for (const s of W) { if (seen.has(id(s))) continue; const g = [], st = [s]; seen.add(id(s)); while (st.length) { const p = st.pop(); g.push(p); for (const q of W) if (!seen.has(id(q)) && Math.abs(q[0] - p[0]) + Math.abs(q[1] - p[1]) < 1.1) { seen.add(id(q)); st.push(q); } }
+      let best = null; for (const [x, z] of g) for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const L = dx ? HX + 0.35 - Math.abs(x) : HZ + 0.35 - Math.abs(z); if ((dx ? Math.sign(x) !== dx : Math.sign(z) !== dz) || L > 4.6) continue; let ok = true; for (let t = 0; t <= L; t += 0.25) for (const p of this.b.paths) if (p.distTo(x + dx * t, z + dz * t) < 0.95) ok = false; for (const [a, b] of this.b.starts) if (Math.hypot(a - x - dx * L, b - z - dz * L) < 1.9) ok = false; for (let t = 0.6; t < L; t += 0.5) { const c = Math.round(x + dx * t + 7.5), r = Math.round(z + dz * t + 4); if (this.b.inside(c, r) && this.b.type(c, r) === HILL) ok = false; } if (ok && (!best || L < best.L)) best = { x, z, dx, dz, L, n: g.length }; }
+      if (best) { const { x, z, dx, dz, L } = best, k = noise2(x * 3.1, z * 2.7) * 0.5 - 0.25, pts = []; for (let i = 0; i <= 8; i++) { const t = i / 8, w = Math.sin(t * 3.1) * k; pts.push([x + dx * L * t + dz * w, z + dz * L * t + dx * w]); } out.push({ pts, dx, dz, x: x + dx * L, z: z + dz * L, big: best.n }); } }
+    return out;
+  }
+  at(F, x, z) { const a = clamp((x - X0) / RES, 0, NX - 1.001), b = clamp((z - Z0) / RES, 0, NZ - 1.001), i = Math.floor(a), j = Math.floor(b), u = a - i, v = b - j, o = j * NX + i; return (F[o] * (1 - u) + F[o + 1] * u) * (1 - v) + (F[o + NX] * (1 - u) + F[o + NX + 1] * u) * v; }
+  y(x, z) { return this.at(this.H, x, z); }
+  roadAt(x, z) { return Math.min(this.at(this.road, x, z), this.at(this.extra[0][0], x, z), this.at(this.extra[1][0], x, z)); }
+  _h(x, z, i) {
+    const [ox, oz] = this.off, out = Math.max(Math.abs(x) - 8, Math.abs(z) - 4.5), m = smooth(0, 1.1, out), rd = Math.min(this.road[i], this.extra[0][0][i], this.extra[1][0][i]), wd = this.water[i], n = fbm(x * 0.55 + ox, z * 0.55 + oz), n2 = noise2(x * 2.3 + oz, z * 2.3 + ox); let h = (n - 0.42) * 0.62 * m * smooth(0.35, 1.2, rd) + (n2 - 0.5) * 0.035 * smooth(0.2, 0.7, rd);
+    const hd = this.hill[i] + (n2 - 0.5) * 0.1; h += HILLH * smooth(0.13, -0.09, hd); h -= 0.075 * smooth(ROADW + 0.05, ROADW - 0.11, rd); h += 0.022 * smooth(0.16, 0, Math.abs(rd - ROADW - 0.1)); const w = smooth(0.16, -0.32, wd + (n2 - 0.5) * 0.12); h = h * (1 - w) + -0.52 * w; h += 0.03 * smooth(0.14, 0, Math.abs(wd - 0.16)) * (1 - w); return h;
+  }
+  // folds and corners get darker
+  _ao() { const { H, ao } = this, t = new Float32Array(NX * NZ), u = new Float32Array(NX * NZ), r = 7, w = 2 * r + 1; for (let j = 0; j < NZ; j++) { let s = 0; const o = j * NX, g = (i) => H[o + clamp(i, 0, NX - 1)]; for (let i = -r; i <= r; i++) s += g(i); for (let i = 0; i < NX; i++) { t[o + i] = s / w; s += g(i + r + 1) - g(i - r); } } for (let i = 0; i < NX; i++) { let s = 0; const g = (j) => t[clamp(j, 0, NZ - 1) * NX + i]; for (let j = -r; j <= r; j++) s += g(j); for (let j = 0; j < NZ; j++) { u[j * NX + i] = s / w; s += g(j + r + 1) - g(j - r); } } for (let i = 0; i < ao.length; i++) ao[i] = clamp(1 - Math.max(0, u[i] - H[i]) * 2.6, 0.35, 1); }
+  // something heavy stands here: the ground around its foot sees less sky
+  sit(x, z, r, k = 0.55) { const M = r * 1.7, i0 = Math.max(0, Math.floor((x - M - X0) / RES)), i1 = Math.min(NX - 1, Math.ceil((x + M - X0) / RES)), j0 = Math.max(0, Math.floor((z - M - Z0) / RES)), j1 = Math.min(NZ - 1, Math.ceil((z + M - Z0) / RES)); for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) { const d = Math.hypot(X0 + i * RES - x, Z0 + j * RES - z) / r; this.ao[j * NX + i] *= 1 - k * smooth(1.7, 0.4, d); } }
+  // border of the island in direction of a point on the square -1..1
+  rim(u, v) { const R = 2.4; let x = u * HX, z = v * HZ; const cx = Math.sign(x) * (HX - R), cz = Math.sign(z) * (HZ - R); if (Math.abs(x) > HX - R && Math.abs(z) > HZ - R) { const dx = x - cx, dz = z - cz, l = Math.hypot(dx, dz) || 1; x = cx + (dx * R) / l; z = cz + (dz * R) / l; } const a = Math.atan2(z / HZ, x / HX), k = 1 + (fbm(Math.cos(a) * 2.1 + this.off[0], Math.sin(a) * 2.1 + this.off[1]) - 0.45) * 0.085 + (noise2(Math.cos(a) * 9 + 5, Math.sin(a) * 9 + this.off[0]) - 0.5) * 0.02; return [x * k, z * k]; }
+  // a point on the cut side: a 0..1 round the island, d depth. gives x y z and the way out
+  side(a, d) { const q = ((a % 1) + 1) % 1 * 4, s = Math.floor(q), f = (q - s) * 2 - 1, [u, v] = [[f, -1], [1, f], [-f, 1], [-1, -f]][s], [x, z] = this.rim(u, v), g = 1 / Math.hypot(x / HX / HX, z / HZ / HZ), n = (x / HX / HX) * g, m = (z / HZ / HZ) * g, l = Math.hypot(n, m), w = this._bulge(x, z, d); return [x + (n / l) * w, this.y(x, z) - 0.05 - d, z + (m / l) * w, n / l, m / l]; }
+  _bulge(x, z, d) { return (noise2(x * 1.7 + z * 1.3 + 40, d * 1.6 + this.off[0]) - 0.5) * 0.24 * smooth(0, 0.3, d) + 0.05 * smooth(0, 0.06, d) * smooth(0.5, 0.1, d) - d * 0.13 - smooth(1.8, DEEP, d) * 0.35; }
+  // is this point on solid ground, and how far from the border (0..1 of the way out)
+  inland(x, z) { const q = Math.max(Math.abs(x) / HX, Math.abs(z) / HZ) || 1e-3, [a, b] = this.rim(x / HX / q, z / HZ / q); return Math.hypot(a, b) - Math.hypot(x, z); }
+
+  // mesh of the top (regular squares that bend towards the border), the cut sides and the belly
+  mesh(step = 0.115) {
+    const nx = Math.round((HX * 2) / step), nz = Math.round((HZ * 2) / step), P = [], K = [], A = [], I = [], N = []; const id = (i, j) => j * (nx + 1) + i;
+    for (let j = 0; j <= nz; j++) for (let i = 0; i <= nx; i++) { const u = (i / nx) * 2 - 1, v = (j / nz) * 2 - 1, q = Math.max(Math.abs(u), Math.abs(v)), k = q ** 7; let x = u * HX, z = v * HZ; if (k > 0.002) { const [a, b] = this.rim(u / q, v / q); x += (a * q - x) * k; z += (b * q - z) * k; } const edge = i === 0 || j === 0 || i === nx || j === nz; P.push(x, this.y(x, z) - (edge ? 0.05 : 0), z); K.push(0); A.push(this.at(this.ao, x, z)); }
+    for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) { const a = id(i, j), b = id(i + 1, j), c = id(i, j + 1), d = id(i + 1, j + 1); if ((i + j) & 1) I.push(a, c, b, b, c, d); else I.push(a, c, d, a, d, b); }
+    const ring = []; for (let i = 0; i < nx; i++) ring.push(id(i, 0)); for (let j = 0; j < nz; j++) ring.push(id(nx, j)); for (let i = nx; i > 0; i--) ring.push(id(i, nz)); for (let j = nz; j > 0; j--) ring.push(id(0, j)); const m = ring.length, L = [0, 0.05, 0.16, 0.32, 0.52, 0.75, 1, 1.28, 1.58, 1.9, 2.25, DEEP], top = P.length / 3;
+    for (let l = 0; l < L.length; l++) for (let s = 0; s < m; s++) { const o = ring[s] * 3, x = P[o], y = P[o + 1], z = P[o + 2], d = L[l], g = 1 / Math.hypot(x / HX / HX, z / HZ / HZ), nxn = (x / HX / HX) * g, nzn = (z / HZ / HZ) * g, w = this._bulge(x, z, d), ll = Math.hypot(nxn, nzn); P.push(x + (nxn / ll) * w, y - d, z + (nzn / ll) * w); K.push(1); A.push(l === 0 ? 0.9 : clamp(0.72 + w * 1.1, 0.5, 1)); }
+    for (let l = 0; l < L.length - 1; l++) for (let s = 0; s < m; s++) { const a = top + l * m + s, b = top + l * m + ((s + 1) % m), c = a + m, d = b + m; I.push(a, b, c, b, d, c); }
+    // belly: hanging rock
+    const from = P.length / 3 - m, B = [0.86, 0.68, 0.48, 0.28, 0.1], bell = P.length / 3; B.forEach((q, l) => { for (let s = 0; s < m; s++) { const o = (from + s) * 3, x = P[o] * q, z = P[o + 2] * q, n = fbm(x * 0.8 + 3, z * 0.8 + this.off[1]), n2 = noise2(x * 2.1, z * 2.1); P.push(x, -DEEP - 0.3 - (1 - q) * 1.7 - n * n * 2.6 - Math.max(0, n2 - 0.55) * 2.2, z); K.push(2); A.push(0.6); } });
+    for (let l = 0; l < B.length; l++) for (let s = 0; s < m; s++) { const p = l ? bell + (l - 1) * m : from, a = p + s, b = p + ((s + 1) % m), c = bell + l * m + s, d = bell + l * m + ((s + 1) % m); I.push(a, b, c, b, d, c); } const tip = P.length / 3; P.push(0, -DEEP - 3.4, 0); K.push(2); A.push(0.6); for (let s = 0; s < m; s++) I.push(bell + (B.length - 1) * m + s, bell + (B.length - 1) * m + ((s + 1) % m), tip);
+    const pos = Float32Array.from(P), nn = pos.length / 3, nr = new Float32Array(pos.length); for (let i = 0; i < I.length; i += 3) { const a = I[i] * 3, b = I[i + 1] * 3, c = I[i + 2] * 3, ux = pos[b] - pos[a], uy = pos[b + 1] - pos[a + 1], uz = pos[b + 2] - pos[a + 2], vx = pos[c] - pos[a], vy = pos[c + 1] - pos[a + 1], vz = pos[c + 2] - pos[a + 2], x = uy * vz - uz * vy, y = uz * vx - ux * vz, z = ux * vy - uy * vx; for (const o of [a, b, c]) { nr[o] += x; nr[o + 1] += y; nr[o + 2] += z; } } for (let i = 0; i < nn; i++) { const o = i * 3, l = Math.hypot(nr[o], nr[o + 1], nr[o + 2]) || 1; nr[o] /= l; nr[o + 1] /= l; nr[o + 2] /= l; }
+    return { pos, nor: nr, kind: Float32Array.from(K), ao: Float32Array.from(A), idx: nn > 65535 ? Uint32Array.from(I) : Uint16Array.from(I), topIdx: nx * nz * 6, ring: m };
+  }
+  // tables for the graphics card, half floats
+  tables() { const n = NX * NZ, a = new Uint16Array(n * 4), b = new Uint16Array(n * 4), [e, f] = this.extra; for (let i = 0; i < n; i++) { const o = i * 4; a[o] = half(this.road[i]); a[o + 1] = half(this.water[i]); a[o + 2] = half(this.ao[i]); a[o + 3] = half(this.hill[i]); b[o] = half(e[0][i]); b[o + 1] = half(e[1][i]); b[o + 2] = half(f[0][i]); b[o + 3] = half(f[1][i]); } return [a, b]; }
+}
+const F = new Float32Array(1), U = new Uint32Array(F.buffer);
+export function half(v) { F[0] = v; const x = U[0], s = (x >>> 16) & 0x8000, e = ((x >>> 23) & 255) - 112, m = (x >>> 13) & 0x3ff; return e <= 0 ? s : e > 30 ? s | 0x7bff : s | (e << 10) | m; }

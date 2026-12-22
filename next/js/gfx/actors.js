@@ -46,7 +46,7 @@ export const glassy = (portrait) => ({ defines: { GLASS: 1 }, transparent: true,
 class Rows {
   constructor(eng, v, lod, cap) {
     this.eng = eng; this.v = v; this.n = 0; this.stride = (HEAD + v.n * 3) * 4; this.uB = { value: null }; this.geo = geometry(v, lod); this.alloc(cap); const bx = v.model.box, un = { ...eng.U, uBones: this.uB, uPal: { value: eng.pal.tex }, uBox0: { value: new T.Vector3(bx[0], bx[1], bx[2]) }, uBoxS: { value: new T.Vector3(bx[3] - bx[0], bx[4] - bx[1], bx[5] - bx[2]) } }; this.un = un;
-    this.main = new T.Mesh(this.geo, eng.mat('actor', S.actorVS, S.actorFS, un)); this.main.renderOrder = 2; this.sgeo = lod === 1 ? this.geo : geometry(v, 1); this.shad = new T.Mesh(this.sgeo, eng.mat('actorS', S.actorShadowVS, S.shadowFS, un, { side: T.DoubleSide, colorWrite: false }));
+    this.main = new T.Mesh(this.geo, eng.mat('actor', S.actorVS, S.actorFS, un)); this.main.renderOrder = 2; this.sgeo = lod === 1 ? this.geo : geometry(v, 1); this.shad = new T.Mesh(this.sgeo, eng.mat('actorS', S.actorShadowVS, S.shadowFS, un, { side: T.BackSide, colorWrite: false }));
     if (v['g' + lod]) { this.ggeo = geometry(v, 2 + lod); this.glass = new T.Mesh(this.ggeo, eng.mat('glass', S.actorVS, S.actorFS, un, glassy(false))); this.glass.renderOrder = 6; eng.scene.add(this.glass); }
     for (const m of [this.main, this.shad, this.glass]) if (m) { m.frustumCulled = false; m.matrixAutoUpdate = false; m.visible = false; } eng.scene.add(this.main); eng.shadowScene.add(this.shad);
   }
@@ -56,10 +56,10 @@ class Rows {
   dispose() { if (this.glass) { this.eng.scene.remove(this.glass); this.ggeo.dispose(); this.glass.material.dispose(); } this.eng.scene.remove(this.main); this.eng.shadowScene.remove(this.shad); this.geo.dispose(); if (this.sgeo !== this.geo) this.sgeo.dispose(); this.tex.dispose(); this.main.material.dispose(); this.shad.material.dispose(); }
 }
 export class Batch {
-  constructor(eng, v, o = {}) { this.eng = eng; this.v = v; this.b = v.b; this.pose = new Pose(v.n); this.fx = new Fx(); this.hi = new Rows(eng, v, 0, o.cap || 2); this.lo = new Rows(eng, v, 1, o.cap || 4); if (o.noShadow) this.hi.noShadow = this.lo.noShadow = true; this.still = !!o.still; this.h = v.hi[1]; this.age = 0; }
+  constructor(eng, v, o = {}) { this.eng = eng; this.v = v; this.b = v.b; this.pose = new Pose(v.n); this.fx = new Fx(); this.hi = new Rows(eng, v, 0, o.cap || 2); this.lo = new Rows(eng, v, 1, o.cap || 4); if (o.noShadow) this.hi.noShadow = this.lo.noShadow = true; this.still = !!o.still; this.h = v.hi[1]; this.age = 0; this.lk = Math.min(1, Math.max(0.3, v.tris / 9000)); }
   begin() { if (this.still) return; this.hi.n = this.lo.n = 0; }
   // pose and fx are filled in by the caller first
-  add(x, y, z, yaw, scale, tx = 0, tz = 0) { const e = this.eng, near = e.pixels(x, y, z, this.h * scale) > e.lodPx, R = near ? this.hi : this.lo; const off = R.next(); writeActor(R.data, off, this.v, this.pose, x, y, z, yaw, scale, this.fx, tx, tz); return near; }
+  add(x, y, z, yaw, scale, tx = 0, tz = 0) { const e = this.eng, near = e.pixels(x, y, z, this.h * scale) > e.lodPx * this.lk, R = near ? this.hi : this.lo; const off = R.next(); writeActor(R.data, off, this.v, this.pose, x, y, z, yaw, scale, this.fx, tx, tz); return near; }
   end() { if (this.still) return; this.hi.end(); this.lo.end(); this.age = this.hi.n + this.lo.n ? 0 : this.age + 1; }
   seal() { this.still = false; this.end(); this.still = true; }
   dispose() { this.hi.dispose(); this.lo.dispose(); }
