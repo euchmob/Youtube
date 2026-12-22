@@ -1,0 +1,19 @@
+// Fetches baked models when somebody needs them. Small ones travel in packs, so asking for one brings its neighbours along.
+import { parseModel } from './model.js';
+
+const BASE = new URL('../../assets/', import.meta.url).href, wait = (ms) => new Promise((r) => setTimeout(r, ms));
+async function get(url, kind) { // a phone in a lift: try a few times before giving up
+  for (let i = 0; ; i++) { try { const r = await fetch(url); if (!r.ok) throw new Error(url + ' ' + r.status); return await r[kind](); } catch (e) { if (i >= 3) throw e; await wait(300 * 3 ** i); } }
+}
+export class Assets {
+  constructor(engine) { this.e = engine; this.files = new Map(); this.busy = new Map(); this.index = null; }
+  async _index() { return (this.index ||= await (this._ix ||= get(BASE + 'index.json', 'json').catch((e) => { this._ix = null; throw e; }))); }
+  _file(f) { let p = this.files.get(f); if (!p) { p = get(BASE + f, 'arrayBuffer'); p.catch(() => this.files.delete(f)); this.files.set(f, p); } return p; }
+  one(id) {
+    if (this.e.models.has(id)) return Promise.resolve(this.e.models.get(id)); let p = this.busy.get(id); if (p) return p;
+    p = (async () => { const at = (await this._index())[id]; if (!at) throw new Error('no model called ' + id); const b = await this._file(at[0]), m = await parseModel(b.slice(at[1], at[1] + at[2])); this.e.models.set(id, m); if (at[0].endsWith('.bin')) this.files.delete(at[0]); return m; })(); this.busy.set(id, p); p.finally(() => this.busy.delete(id)).catch(() => {}); return p;
+  }
+  // step(done, all) moves a loading bar
+  async need(ids, step) { const L = [...new Set(ids)].filter((i) => !this.e.models.has(i)); let n = 0; await Promise.all(L.map((i) => this.one(i).then(() => step?.(++n, L.length)))); }
+  warm(files) { return files.reduce((p, f) => p.then(() => this._file(f)).catch(() => {}), Promise.resolve()); }
+}
