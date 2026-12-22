@@ -152,7 +152,7 @@ void main(){
   m.col=mix(m.col,vF1.rgb*(dot(m.col,vec3(.3,.6,.1))*.75+.35),vF1.a); 
   float g=dot(m.col,vec3(.3,.59,.11)); m.col=mix(m.col,vec3(g)*vec3(.92,.96,1.05),vF2.z);
   if(vF0.y>0.){float f=n3(vO*3.+N*.1).y,c=smoothstep(.04,.0,n3(vO*1.5).w); float u=clamp(N.y*.6+.5,0.,1.); m.col=mix(m.col,mix(vec3(.28,.62,.95),vec3(.86,.96,1.),u*.7+f*.4),vF0.y*.82); m.ro=mix(m.ro,.12,vF0.y); m.em+=vec3(.4,.75,1.)*(c*.5+pow(1.-abs(dot(N,V)),2.)*.4)*vF0.y;}
-  if(vF0.z>0.){float f=n3(vO*2.-vec3(0.,uTime*1.6,0.)).x; m.em+=mix(vec3(1.,.18,.02),vec3(1.,.75,.15),f)*smoothstep(.45,.8,f)*vF0.z*1.4; m.col*=1.-.35*vF0.z;}
+  if(vF0.z>0.){vec4 q=n3(vP*2.3-vec3(0.,uTime*1.9,0.)); float f=q.x*.7+n3(vP*5.1-vec3(0.,uTime*2.6,0.)).y*.45,k=smoothstep(.52,.86,f),e=pow(1.-abs(dot(N,V)),2.); m.em+=mix(vec3(1.,.10,.01),vec3(1.,.52,.08),smoothstep(.66,1.,f))*(k*1.15+e*.7)*vF0.z; m.col*=1.-.18*vF0.z*(1.-k);}
   if(vF0.w>0.){float f=n3(vO*1.7+vec3(0.,uTime*.4,0.)).x; m.col=mix(m.col,m.col*vec3(.55,1.05,.35)+vec3(.02,.12,.0),vF0.w*.7); m.em+=vec3(.25,.9,.12)*smoothstep(.6,.75,f)*vF0.w*.5;}
   if(vF3.y>0.){vec4 t=n3(vO*1.2+vec3(uTime*1.7,uTime*2.3,0.)); m.em+=vec3(.6,.85,1.)*smoothstep(.07,.0,t.w)*vF3.y*2.2;}
   if(vF3.z>0.){m.ro=mix(m.ro,.08,vF3.z*.8);m.col*=1.-.25*vF3.z;}
