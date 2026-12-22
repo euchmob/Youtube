@@ -42,8 +42,8 @@ export class Stage {
   // ---- the eye -----------------------------------------------------------------------------------------------
   frameView(pad, now) { this.pad = pad; this.R.frame(pad); if (!this.back && (now || !this.R.zoomed)) this.R.reset(now); }
   // comes close to a hero and keeps it in the part of the screen no panel covers
-  focus(h, pan = this.pan, dist = 5.4) { const R = this.R, e = this.e; if (!this.back) this.back = { x: R.to.x, y: R.to.y, z: R.to.z, yaw: R.to.yaw, pitch: R.to.pitch, dist: R.to.dist }; this.pan = pan; const t = Math.tan((e.camera.fov * Math.PI) / 360), k = (2 * dist * t) / e.h_, off = ((pan[1] - pan[0]) / 2) * k, up = ((pan[3] - pan[2]) / 2) * k, c = Math.cos(R.to.yaw), s = Math.sin(R.to.yaw), p = 0.5; R.set({ x: h.x + off * c + s * up * 0.6, z: h.z - off * s + c * up * 0.6, y: this.W.y(h.x, h.z) + 0.36, dist, pitch: p }); }
-  unfocus() { const b = this.back; if (!b) return; this.back = null; const R = this.R; R.set({ x: b.x, y: 0, z: b.z, pitch: b.pitch, dist: b.dist }); if (!R.zoomed) R.reset(); }
+  focus(h, pan = this.pan, dist = 5.4) { const R = this.R, e = this.e; if (!this.back) this.back = { x: R.to.x, y: R.to.y, z: R.to.z, pitch: R.to.pitch, dist: R.to.dist }; this.pan = pan; R.set({ x: h.x, z: h.z, y: this.W.y(h.x, h.z) + 0.36, dist, pitch: 0.5, sx: (pan[0] - pan[1]) / e.w, sy: (pan[3] - pan[2]) / e.h_ }); }
+  unfocus() { const b = this.back; if (!b) return; this.back = null; const R = this.R; R.set({ x: b.x, y: 0, z: b.z, pitch: b.pitch, dist: b.dist, sx: R.home.sx, sy: R.home.sy }); if (!R.zoomed) R.reset(); }
   home() { this.back = null; this.R.reset(); }
   _fling(dt) { const q = this.spin; if (!q || this.pts.size) return; this.R.turn(q[0] * dt, q[1] * dt); const k = Math.exp(-dt * 4.2); q[0] *= k; q[1] *= k; if (Math.hypot(q[0], q[1]) < 12) this.spin = null; }
 

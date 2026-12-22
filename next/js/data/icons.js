@@ -1,0 +1,2 @@
+// Made by art/pics.mjs: which picture sits where in img/icons.webp
+export const ICON_COLS = 9, ICON_IDS = ['chip', 'trophy', 'swords', 'loop', 'map', 'hat', 'book', 'gear', 'play', 'lock', 'heart', 'shield', 'target', 'skull', 'flame', 'snow', 'bolt', 'drop', 'magic', 'smash', 'sharp', 'up', 'bag', 'move', 'pals', 'link', 'check', 'cross', 'clover', 'dice', 'spy', 'hour', 'wand', 'flag', 'tag', 'home', 'back', 'again', 'cards', 'oven', 'coins', 'star', 'star0', 'warn', 'lg0', 'lg1', 'lg2', 'lg3', 'lg4', 'lg5', 'lg6', 'lg7'];
