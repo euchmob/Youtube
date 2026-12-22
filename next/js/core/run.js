@@ -1,6 +1,7 @@
 // One game from start to end: how it is set up from the progress, how it is kept, and what it gives back.
 import { Game } from '../sim/game.js';
-import { levelWaves, endlessWaves, DUELW, startGold, WAVES } from '../sim/waves.js';
+import { DuelGame } from '../sim/duel.js';
+import { levelWaves, endlessWaves, startGold, WAVES } from '../sim/waves.js';
 import { MAPS, ARENAS } from '../data/levels.js';
 import { HERO_IDS, HEROES, NODES } from '../data/heroes.js';
 import { MOBS } from '../data/mobs.js';
@@ -17,8 +18,9 @@ export function newRun(S, o) {
   run.rolls = S.perk('reroll') + (run.deck.includes('uni') && k.bake.uni[1] ? 1 : 0); return run;
 }
 export function gameOf(r) {
+  if (r.kind === 'duel') return new DuelGame({ map: ARENAS[r.arena], seed: r.seed, deck: r.deck, spells: r.mag, world: r.arena });
   const lvl = r.kind === 'level', hp = TIERS[r.tier].hp, g = new Game({
-    mode: r.kind, map: lvl ? MAPS[r.L] : ARENAS[r.arena], seed: r.seed, world: lvl ? r.L >> 2 : r.arena, waves: lvl ? levelWaves(r.L, hp, r.tier) : r.kind === 'duel' ? DUELW(r.seed) : endlessWaves(r.seed, r.heat), last: lvl ? WAVES[r.L] : 0,
+    mode: r.kind, map: lvl ? MAPS[r.L] : ARENAS[r.arena], seed: r.seed, world: lvl ? r.L >> 2 : r.arena, waves: lvl ? levelWaves(r.L, hp, r.tier) : endlessWaves(r.seed, r.heat), last: lvl ? WAVES[r.L] : 0,
     deck: r.deck, gold: lvl ? startGold(r.L) : 420, lives: lvl ? tierLives(r.tier) : 20, bake: r.bake, meta: r.meta, mast: r.mast, spells: r.mag, heat: r.heat, tier: r.tier,
   }); if (r.g) g.load(JSON.parse(JSON.stringify(r.g))); return g;
 }

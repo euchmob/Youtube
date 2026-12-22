@@ -121,7 +121,7 @@ export const newMods = () => ({
 const WEIGHT = [[70, 26, 4], [62, 31, 7], [54, 35, 11], [46, 39, 15]];
 export function drawCards(g, n, roll = 0) {
   const R = rng((g.seed * 131 + g.wave * 17 + roll * 7 + 5) >>> 0), luck = Math.min(3, g.meta?.luck || 0), W = WEIGHT[luck], had = {}, out = []; for (const id of g.cards) had[id] = (had[id] || 0) + 1;
-  const ok = (c) => (had[c.id] || 0) < c.max && !out.includes(c) && !(c.tag === 'magic' && !g.spells.length) && !(c.id === 'printer' && !g.cards.length) && !(c.id === 'plaster' && g.lives >= g.maxLives - 1) && !(c.id === 'third' && n > 3) && !(c.id === 'loan' && g.last && g.last - g.wave < 4);
+  const ok = (c) => (had[c.id] || 0) < c.max && !out.includes(c) && !(g.ban && g.ban.includes(c.id)) && !(c.tag === 'magic' && !g.spells.length) && !(c.id === 'printer' && !g.cards.length) && !(c.id === 'plaster' && g.lives >= g.maxLives - 1) && !(c.id === 'third' && n > 3) && !(c.id === 'loan' && g.last && g.last - g.wave < 4);
   for (let i = 0; i < n; i++) { let r = R() * 100, q = r < W[2] + Math.min(8, g.wave * 0.25) ? 2 : r < W[2] + W[1] + Math.min(14, g.wave * 0.4) ? 1 : 0; let pool = CARDS.filter((c) => c.r === q && ok(c)); if (!pool.length) pool = CARDS.filter(ok); if (!pool.length) break; let c = R.pick(pool); if (out.some((o) => o.tag === c.tag)) { const other = pool.filter((p) => !out.some((o) => o.tag === p.tag)); if (other.length) c = R.pick(other); } out.push(c); }
   return out.map((c) => c.id);
 }

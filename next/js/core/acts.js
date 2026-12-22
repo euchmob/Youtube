@@ -14,7 +14,7 @@ export function apply(g, a) {
     case 'c': return SPELLS[a[1]] ? g.cast(a[1], a[2], a[3]) : false;
     case 'd': g.takeCard(a[1]); return true;
     case 'w': return g.startWave(true);
-    case 'x': g.extra?.(a); return true; // things only a duel knows
+    case 'x': return g.extra ? g.extra(a) : false; // things only a duel knows
   }
   return false;
 }

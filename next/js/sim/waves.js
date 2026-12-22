@@ -80,10 +80,10 @@ export const ROADS_AT = [1, 11, 21];
 export function endlessWaves(seed, heat = 0, o = {}) {
   const memo = [], bossEvery = heat >= 4 ? 7 : 10, W0 = rng(seed * 17 + 3), order = W0.shuffle([0, 1, 2, 3, 4]).slice(); let bag = [];
   return (w, g) => {
-    if (memo[w]) return memo[w]; const R = rng((seed * 31 + w * 1009) >>> 0), roadsNow = g ? Math.min(g.board.paths.length, ROADS_AT.filter((x) => x <= w).length) : 1; void g;
+    if (memo[w]) return memo[w]; const R = rng((seed * 31 + w * 1009) >>> 0), roadsNow = g ? Math.min(g.board.paths.length, (o.roads || ROADS_AT).filter((x) => x <= w).length) : 1; void g;
     // the first eleven waves belong to the meadow and one more world, then the rest join one by one
     const worlds = w <= 4 ? [0] : w <= 10 ? [0, 1 + (order[0] % 5)] : w <= 16 ? [0, 1 + (order[0] % 5), 1 + (order[1] % 5)] : w <= 22 ? [1 + (order[0] % 5), 1 + (order[1] % 5), 1 + (order[2] % 5)] : [0, 1, 2, 3, 4, 5], pool = ALL.filter((k) => worlds.includes(MOBS[k].w) && !(w < 3 && ['mole', 'mosquito', 'hedgehog', 'snail'].includes(k)));
-    const E = endBase(w) * (heat >= 1 ? 1.25 : 1) * (o.hp || 1), gold = (62 + 21 * Math.min(w, 45)) * (o.gold || 1), k = heads(w, 6); let G = [], tag, boss = null;
+    const E = (o.base ? o.base(w) : endBase(w)) * (heat >= 1 ? 1.25 : 1) * (o.hp || 1), gold = (62 + 21 * Math.min(w, 45)) * (o.gold || 1), k = heads(w, 6); let G = [], tag, boss = null;
     const forms = () => { if (!bag.length) bag = []; let c = usable(pool).filter((f) => !bag.slice(-4).includes(f)); if (!c.length) c = usable(pool); const f = R.pick(c); bag.push(f); return f; };
     if (w % bossEvery === 0) { const i = Math.floor(w / bossEvery) - 1, b = i < 1 ? BOSS_OF[R.int(0, 1)] : i < 6 ? BOSS_OF[(i + (seed % 5)) % 6] : i % 3 === 0 ? 'milk' : BOSS_OF[R.int(0, 5)]; tag = 'boss'; G = team(forms(), 0.55, 6).concat(team(forms(), 0.55, 17)); const K = BOSSK[BOSS_OF.indexOf(b)]; boss = { type: b, n: 1, gap: 1, delay: 0, boss: 1, share: 0, hp: (E * 1.25 * K) / threat(MOBS[b]), bounty: gold * 0.8, path: 0 }; }
     else if (w % 5 === 4 && w > 3) { tag = 'giga'; const c = pool.filter((p) => GIGA.includes(p)); G = team(forms(), 0.5, 0); G.push({ type: R.pick(c), share: 0.6, gap: 3, delay: 3, giga: 1, max: 1 + Math.floor(w / 14) }); }
@@ -93,4 +93,3 @@ export function endlessWaves(seed, heat = 0, o = {}) {
     return (memo[w] = { w, groups: out, tag, purse: gold * 0.3, open: roadsNow, air: out.some((q) => MOBS[q.type].fly > 0.3) });
   };
 }
-export const DUELW = (seed) => endlessWaves(seed, 0, { hp: 1.1, gold: 1.15 });
