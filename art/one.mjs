@@ -1,0 +1,4 @@
+// quick look at one model: node one.mjs heroes/draky.mjs
+import { Model, bake } from './sculpt.mjs'; import { writeFileSync } from 'node:fs'; import { deflateRawSync } from 'node:zlib';
+const f = process.argv[2], id = f.replace(/^.*\//, '').replace('.mjs', ''), t0 = performance.now(), m = new Model(id, {}); (await import('./' + f)).default(m); const r = bake(m), h = Buffer.from(JSON.stringify(r.head)), n = Buffer.alloc(4); n.writeUInt32LE(h.length); const all = Buffer.concat([n, h, r.data]), z = deflateRawSync(all, { level: 9 });
+writeFileSync(process.argv[3] || `/tmp/claude-0/s/586864357343/scratchpad/lab/${id}.bin`, z); console.log(id, r.stats, 'raw', all.length, 'zip', z.length, 'ms', Math.round(performance.now() - t0)); for (const g of r.head.groups) console.log('  ', g.g, g.at || '', 'v', g.v, 't', g.i[0] / 3, g.i[1] / 3);
