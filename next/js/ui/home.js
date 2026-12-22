@@ -5,6 +5,7 @@ import { S as P } from '../gfx/fx.js';
 import { L, lang, num, tr } from '../core/lang.js';
 import { LEAGUES, WORLDS } from '../data/meta.js';
 import { HERO_IDS } from '../data/heroes.js';
+import { pointAt } from './tutor.js';
 
 const TITLE = { 0: ['העוגייה', 'האחרונה'], 1: ['THELAST', 'COOKIE'] };
 // widths of the letters in units of their height, so they stand close together like real type
@@ -20,7 +21,7 @@ export function logo(app, cls = '') {
 export const homeScreen = (o = {}) => (app) => {
   const S = app.save, d = S.d; let demo, chips, best, tro; const scr = { heavy: true, music: 'menu' };
   scr.load = async (step) => {
-    const T = app.stage, done = S.done, w = (d.homeW = ((d.homeW ?? -1) + 1) % 6); void done; demo = scr.demo = new Demo((Date.now() / 1000) | 0, w, S.heroes.filter((id) => d.hero[id]?.n)); await Promise.all([load('icons', L('logo-he', 'logo-en')), T.open({ game: demo.g, w, seed: demo.L + 1, heroes: demo.first, mobs: demo.mobs, mute: true }, step)]);
+    const T = app.stage, done = S.done, w = (d.homeW = ((d.homeW ?? -1) + 1) % 6); void done; demo = scr.demo = new Demo((Date.now() / 1000) | 0, w, S.heroes.filter((id) => d.hero[id]?.n)); await Promise.all([load('icons', 'cookie', L('logo-he', 'logo-en')), T.open({ game: demo.g, w, seed: demo.L + 1, heroes: demo.first, mobs: demo.mobs, mute: true }, step)]);
     T.on.frame = (dt, gdt) => { demo.tick(gdt); }; T.R.auto = 0.055; T.free = true; T.speed = 1; demo.warm(); app.options();
   };
   scr.enter = () => { const T = app.stage; scr.pad(); T.on.touch = () => { T.R.auto = 0; clearTimeout(scr.at); scr.at = setTimeout(() => { if (app.scr === scr) T.R.auto = 0.055; }, 6000); }; T.on.gold = () => { app.audio.play('coin'); }; T.on.mob = T.on.hero = T.on.poke = null; T.on.ground = null; void app.awards(); if (d.gift) { const v = d.gift; d.gift = 0; S.write(); app.tell('chip', L(`מתנה לוותיקים: ${v} שוקולד`, `A veteran's gift: ${v} chocolate`), L('תודה ששיחקתם בגרסה הראשונה!', 'Thanks for playing the first version!'), { time: 4 }); } };
@@ -31,10 +32,12 @@ export const homeScreen = (o = {}) => (app) => {
   best = h('small', d.best.w ? L(`השיא: גל ${d.best.w}`, `Best: wave ${d.best.w}`) : L('כמה גלים תחזיקו?', 'Can you hold on?')); tro = h('small', LEAGUES[S.league].ic + ' ', h('span.num', num(d.duel.tr)), ' ', L('גביעים', 'trophies'));
   const menu = h('div.menu', logo(app, o.first ? 'intro' : ''),
     h('div.tiles', big('endless', 'loop', L('אינסוף', 'Endless'), best, go('endless')), big('duel', 'swords', L('1 נגד 1', '1 v 1'), tro, go('duel'))),
-    h('div.tiles.small', big('levels', 'map', L('שלבים', 'Levels'), h('small', S.done < 24 ? L(`הבא: שלב ${nx + 1}`, `Next: level ${nx + 1}`) : L(`${S.stars} כוכבים`, `${S.stars} stars`)), go('levels')), big('bakery', 'hat', L('שיפורים', 'Upgrades'), h('small', S.shop ? L('יש מה לשפר!', 'Ready to upgrade!') : L('חוזרים חזקים', 'Get stronger')), go('bakery'), S.shop), big('album', 'book', L('אלבום', 'Album'), h('small', h('span.num', `${Object.keys(d.mobs).length + S.nodes}`), L(' תגליות', ' found')), go('album'), Object.keys(d.fresh).length || 0)));
+    h('div.tiles.small', big('levels', 'map', L('שלבים', 'Levels'), h('small', S.done < 24 ? L(`הבא: שלב ${nx + 1}`, `Next: level ${nx + 1}`) : L(`${S.stars} כוכבים`, `${S.stars} stars`)), go('levels')), big('bakery', 'hat', L('שיפורים', 'Upgrades'), h('small', S.shop ? L('יש מה לשפר!', 'Go upgrade!') : L('חוזרים חזקים', 'Get stronger')), go('bakery'), S.shop), big('album', 'book', L('אלבום', 'Album'), h('small', h('span.num', `${Object.keys(d.mobs).length + S.nodes}`), L(' תגליות', ' found')), go('album'), Object.keys(d.fresh).length || 0)));
   chips = h('span.num', num(d.chips)); const st = () => (S.safe === 2 ? ['save', L('ההתקדמות נשמרת גם בענן', 'Progress is saved in the cloud too')] : S.safe === 1 ? ['save', L('ההתקדמות נשמרת במכשיר', 'Progress is saved on this device')] : ['nosave', L('ההתקדמות לא נשמרת כאן!', 'Progress is not kept here!')]), sv = h('button.rb.cream.savest', { click: () => app.menu('settings', { tab: 'save' }) }), svUp = () => { const [k, t] = st(); sv.textContent = ''; sv.append(line(k)); sv.title = t; sv.classList.toggle('bad', k === 'nosave'); }; svUp(); S.on = svUp;
   scr.el = h('div.home' + (o.first ? '.intro' : ''), h('div.topbar', h('button.rb.cream', { click: go('settings'), 'aria-label': L('הגדרות', 'Settings') }, ic('gear')), sv, h('button.chip', { click: go('bakery') }, ic('chip'), chips), h('button.chip', { click: go('duel') }, ic('trophy'), h('span.num', num(d.duel.tr)))),
     runs ? h('button.btn.green.lg.resume', { click: () => app.resume?.() }, line('play', 'dir'), h('span', L('להמשיך', 'Continue'), h('small', runs.kind === 'level' ? tr(WORLDS[runs.L >> 2].l[runs.L % 4]) : L('אינסוף', 'Endless'), ' · ', L('גל', 'wave'), ' ', h('span.num', runs.g.wave + 1)))) : null, menu);
+  // the first time there is something to buy, the cookie shows where
+  scr.opened = () => { if (S.shop && !d.tut.bake && !runs) setTimeout(() => { if (app.scr !== scr || app.moving || app.panels.length) return; d.tut.bake = 1; S.write(); pointAt(app, scr, scr.el.querySelector('.tile.bakery'), 'happy', L('צברנו שוקולד! במאפייה הדמויות לומדות דברים חדשים, וחוזרים לכל קרב חזקים יותר.', 'We earned chocolate! Heroes learn new things in the bakery, and every battle starts stronger.'), '.athome'); }, 900); };
   scr.sync = () => { chips.textContent = num(d.chips); svUp(); };
   scr.back = () => {}; return scr;
 };

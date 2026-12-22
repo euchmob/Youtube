@@ -27,6 +27,7 @@ export const PATHS = ['', 'L', 'R', 'LL', 'LR', 'RL', 'RR', 'LLL', 'LLR', 'LRL',
 export const heroPic = (id, path = '', cls = '') => cell(h('i.pic' + (cls ? '.' + cls : '')), 'h-' + id, PATHS.indexOf(path), 5, 3);
 export const setHero = (e, id, path = '') => cell(e, 'h-' + id, PATHS.indexOf(path), 5, 3);
 export const mobPic = (id, cls = '') => { const p = MOB_PIC[id] || MOB_PIC.slime; return cell(h('i.pic' + (cls ? '.' + cls : '')), 'm-' + p[0], p[1], MOB_COLS, MOB_ROWS[p[0]]); };
+export const cookiePic = (face = 'happy', cls = '') => cell(h('i.pic' + (cls ? '.' + cls : '')), 'cookie', Math.max(0, ['happy', 'scared', 'calm', 'cry'].indexOf(face)), 4, 1);
 export const letterPic = (l, i, cls = '') => cell(h('i.let' + (cls ? '.' + cls : '')), 'logo-' + l, i, 7, 2);
 export const mapPic = (i, cls = '') => { const e = h('i.mp' + (cls ? '.' + cls : '')); e.style.backgroundImage = `url(${IMG}map-${i}.webp)`; return e; };
 // makes sure a picture is there before a screen opens. Never waits long

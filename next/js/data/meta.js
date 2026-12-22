@@ -11,21 +11,21 @@ export const SPELL_IDS = Object.keys(SPELLS);
 // The bakery: general recipes, paid with chocolate chips, kept forever
 const up = (id, ic, cost, n, d) => ({ id, ic, cost, max: cost.length, n, d });
 export const PERKS = [
-  up('gold', '💰', [40, 80, 140, 220, 340], ['מקדמה', 'Advance Payment'], ['מתחילים כל משחק עם 8% יותר זהב.', 'Start every game with 8% more gold.']),
+  up('gold', '💰', [40, 80, 140, 220, 340], ['מקדמה', 'Advance Payment'], ['מתחילים עם 8% יותר זהב.', 'Start with 8% more gold.']),
   up('lives', '🍪', [40, 80, 140, 220, 340], ['בצק עבה', 'Thick Dough'], ['לעוגייה יש עוד 2 חיים.', 'The cookie has 2 more lives.']),
   up('dmg', '⚔️', [60, 120, 200, 320, 480], ['שרירים', 'Muscles'], ['כל הדמויות עושות 4% יותר נזק.', 'All heroes deal 4% more damage.']),
   up('rate', '⚡', [60, 120, 200, 320, 480], ['קפאין', 'Caffeine'], ['כל הדמויות תוקפות 3% מהר יותר.', 'All heroes attack 3% faster.']),
   up('trade', '🔧', [70, 150, 260, 400], ['סדנת בית', 'Home Workshop'], ['שדרוגים בקרב עולים 3% פחות.', 'Upgrades in battle cost 3% less.']),
   up('spell', '🪄', [50, 100, 170, 260, 380], ['קוסמות', 'Wizardry'], ['כישופים נטענים 6% מהר יותר.', 'Spells recharge 6% faster.']),
   up('spellpow', '🔮', [60, 130, 220, 340], ['מילות קסם', 'Magic Words'], ['הכישופים חזקים יותר ב־10%.', 'Spells are 10% stronger.']),
-  up('calm', '🧘', [60, 130, 220, 340], ['עצבים מברזל', 'Nerves of Steel'], ['דמויות מתעוררות משיתוק 10% מהר יותר.', 'Heroes recover from stuns 10% faster.']),
+  up('calm', '🧘', [60, 130, 220, 340], ['עצבים מברזל', 'Nerves of Steel'], ['שיתוק עובר לדמויות 10% מהר יותר.', 'Stuns wear off 10% faster.']),
   up('luck', '🍀', [90, 200, 380], ['מזל', 'Luck'], ['יותר קלפים נדירים ואגדיים.', 'More rare and legendary cards.']),
-  up('reroll', '🎰', [70, 160, 300], ['ערבוב מחדש', 'Reroll'], ['אפשר להחליף קלפים עוד פעם אחת בכל משחק.', 'Swap your card choices one more time per game.']),
-  up('sell', '🤝', [40, 90, 160], ['יד שנייה', 'Second Hand'], ['מקבלים יותר זהב כשמוכרים דמות.', 'Get more gold back when you sell a hero.']),
+  up('reroll', '🎰', [70, 160, 300], ['ערבוב מחדש', 'Reroll'], ['עוד החלפת קלפים אחת בכל משחק.', 'One more card swap in every game.']),
+  up('sell', '🤝', [40, 90, 160], ['יד שנייה', 'Second Hand'], ['מכירת דמות מחזירה יותר זהב.', 'Selling a hero pays more.']),
   up('start', '🃏', [150, 400, 900], ['פתיחה חזקה', 'Strong Opening'], ['בוחרים קלף עוד לפני הגל הראשון.', 'Choose a card before the first wave.']),
   up('scout', '🔭', [80, 180], ['משקפת', 'Binoculars'], ['רואים עוד גל אחד קדימה.', 'See one more wave ahead.']),
-  up('chips', '🍫', [100, 220, 400, 700], ['כף גדולה', 'Bigger Spoon'], ['כל משחק נותן 10% יותר שוקולד.', 'Every game gives 10% more chocolate.']),
-  up('second', '🫀', [600], ['לב רזרבי', 'Spare Heart'], ['פעם אחת בכל משחק העוגייה ניצלת עם 5 חיים.', 'Once per game the cookie is saved with 5 lives.']),
+  up('chips', '🍫', [100, 220, 400, 700], ['כף גדולה', 'Bigger Spoon'], ['10% יותר שוקולד מכל משחק.', '10% more chocolate per game.']),
+  up('second', '🫀', [600], ['לב רזרבי', 'Spare Heart'], ['פעם במשחק העוגייה ניצלת, עם 5 חיים.', 'Once per game the cookie survives, with 5 lives.']),
 ];
 export const PERK = Object.fromEntries(PERKS.map((p) => [p.id, p]));
 // what a lesson costs: the four lessons of one hero, in order

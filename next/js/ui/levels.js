@@ -68,7 +68,7 @@ export const prepScreen = (o) => (app) => {
   const start = () => { if (!d.deck.length) { edit(); return; } app.audio.play('siren', { vol: 0.3 }); app.play({ ...base(), ready: 1 }); };
   // ---- the monsters
   const foeBox = scroller(h('div.foes'), 'y'), weak = h('div.wks'), draw = () => {
-    clear(foeBox); foeBox.append(...foes.map((f) => h('button.foe' + (f.boss ? '.boss' : '') + (d.mobs[f.id] ? '' : '.new'), { click: () => mobSheet(app, f.id) }, mobPic(f.id), h('span.wk', weakTo(f.id).slice(0, 2).map((k) => ic(KIC[k]))), d.mobs[f.id] ? null : h('i.newb', L('חדש', 'New'))))); clear(weak).append(h('small', L('הכי יעיל כאן', 'Works best here')), ...kindsFor(foes).slice(0, 3).map(([k]) => h('span', ic(KIC[k]), tr(KINDS[k].n))));
+    clear(foeBox); foeBox.classList.toggle('few', foes.length <= 6); foeBox.append(...foes.map((f) => h('button.foe' + (f.boss ? '.boss' : '') + (d.mobs[f.id] ? '' : '.new'), { click: () => mobSheet(app, f.id) }, mobPic(f.id), foes.length <= 6 ? h('b', tr(MOBS[f.id].n)) : null, h('span.wk', weakTo(f.id).slice(0, 2).map((k) => ic(KIC[k]))), d.mobs[f.id] ? null : h('i.newb', L('חדש', 'New'))))); clear(weak).append(h('small', L('הכי יעיל כאן', 'Works best here')), ...kindsFor(foes).slice(0, 3).map(([k]) => h('span', ic(KIC[k]), tr(KINDS[k].n))));
   };
   // ---- the team
   const tray = h('div.team'), warn = h('div.warn'), team = () => {
