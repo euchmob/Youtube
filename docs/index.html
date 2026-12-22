@@ -3,16 +3,65 @@
 <head>
 <meta charset="utf-8">
 <title>העוגייה האחרונה</title>
+<meta name="description" content="מפלצות משישה עולמות באות לאכול את העוגייה האחרונה ביקום. משחק הגנת מגדלים בתלת־ממד: 20 גיבורים, 6 בוסים, ומצב טירוף אחד. חינם, בלי פרסומות, עובד גם בלי אינטרנט.">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
-<meta name="theme-color" content="#2b1636">
+<meta name="theme-color" content="#7c4ee2">
+<!-- installable: icons, full screen, offline -->
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" sizes="48x48" href="icons/icon-48.png">
+<link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
+<link rel="apple-touch-icon" sizes="180x180" href="icons/icon-180.png">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="העוגייה">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="format-detection" content="telephone=no">
+<!--START-->
+<link rel="apple-touch-startup-image" media="screen and (device-width: 440px) and (device-height: 956px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="icons/start-440x956@3.png">
+<link rel="apple-touch-startup-image" media="screen and (device-width: 430px) and (device-height: 932px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="icons/start-430x932@3.png">
+<link rel="apple-touch-startup-image" media="screen and (device-width: 428px) and (device-height: 926px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="icons/start-428x926@3.png">
+<link rel="apple-touch-startup-image" media="screen and (device-width: 420px) and (device-height: 912px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="icons/start-420x912@3.png">
+<link rel="apple-touch-startup-image" media="screen and (device-width: 414px) and (device-height: 896px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="icons/start-414x896@3.png">
+<link rel="apple-touch-startup-image" media="screen and (device-width: 414px) and (device-height: 896px) and (-webkit-device-pixel-ratio: 2) and (orientation: portrait)" href="icons/start-414x896@2.png">
+<link rel="apple-touch-startup-image" media="screen and (device-width: 626px) and (device-height: 890px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="icons/start-626x890@3.png">
+<link rel="apple-touch-startup-image" media="screen and (device-width: 402px) and (device-height: 874px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="icons/start-402x874@3.png">
+<link rel="apple-touch-startup-image" media="screen and (device-width: 393px) and (device-height: 852px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="icons/start-393x852@3.png">
+<link rel="apple-touch-startup-image" media="screen and (device-width: 390px) and (device-height: 844px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="icons/start-390x844@3.png">
+<link rel="apple-touch-startup-image" media="screen and (device-width: 375px) and (device-height: 812px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="icons/start-375x812@3.png">
+<link rel="apple-touch-startup-image" media="screen and (device-width: 414px) and (device-height: 736px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="icons/start-414x736@3.png">
+<link rel="apple-touch-startup-image" media="screen and (device-width: 466px) and (device-height: 678px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="icons/start-466x678@3.png">
+<link rel="apple-touch-startup-image" media="screen and (device-width: 375px) and (device-height: 667px) and (-webkit-device-pixel-ratio: 2) and (orientation: portrait)" href="icons/start-375x667@2.png">
+<!-- link preview -->
+<meta property="og:type" content="website">
+<meta property="og:title" content="העוגייה האחרונה">
+<meta property="og:description" content="מפלצות משישה עולמות באות לאכול את העוגייה האחרונה ביקום. תגנו עליה!">
+<meta property="og:url" content="https://euchmob.github.io/Youtube/">
+<meta property="og:image" content="https://euchmob.github.io/Youtube/icons/share.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:locale" content="he_IL">
+<meta property="og:locale:alternate" content="en_US">
+<meta name="twitter:card" content="summary_large_image">
 <link rel="stylesheet" href="css/style.css">
+<script>
+// Screen size and text size, before the first paint. The whole interface is measured in rem: 1rem = 10 design pixels.
+(function (d) {
+  var mq = function (q) { return matchMedia(q).matches; }, a = screen.width, b = screen.height, cl = function (v, lo, hi) { return Math.min(hi, Math.max(lo, v)); }, app = navigator.standalone === true || mq('(display-mode: standalone)') || mq('(display-mode: fullscreen)');
+  if (app) { d.classList.add('app'); if (/iPhone/.test(navigator.userAgent) && Math.max(a, b) / Math.min(a, b) > 2) d.classList.add('notch'); }
+  window.fit = function () { var r = d.getBoundingClientRect(), w = Math.round(r.width || innerWidth), H = Math.round(r.height || innerHeight), land = w > H * 1.05, k = land ? cl(Math.min(H / 390, w / 760), 0.8, 1.7) : cl(Math.min(w / 390, H / 690), 0.78, 1.75); d.style.fontSize = (10 * k).toFixed(3) + 'px'; return { w: w, H: H, land: land, k: k }; };
+  fit(); if (!app) return;
+  // Installed on iOS 26 and later, the page can open one status bar shorter than the screen. A page of 100vh makes iOS stretch it to the full screen (see style.css). If that did not happen, settle for the real height, so nothing at the bottom is cut off.
+  var check = function () { var p = document.createElement('i'); p.style.cssText = 'position:absolute;top:0;width:0;height:100vh;visibility:hidden'; document.body.appendChild(p); var s = innerHeight < p.offsetHeight - 12; p.remove(); if (s !== d.classList.contains('short')) { d.classList.toggle('short', s); dispatchEvent(new Event('resize')); } };
+  setTimeout(check, 3000); addEventListener('orientationchange', function () { setTimeout(check, 1000); });
+})(document.documentElement);
+</script>
 </head>
 <body>
 <canvas id="c" tabindex="-1"></canvas>
 <div id="ui"></div>
 <div id="iris"></div>
 <div id="toasts"></div>
-<div id="boot"><svg class="bc" viewBox="0 0 100 100" aria-hidden="true"><g stroke="#2b1636" stroke-width="4" stroke-linejoin="round"><path d="M91 50a41 41 0 1 1-43-41c-1 9 4 16 13 16 0 10 8 16 17 14 2 7 6 11 13 11z" fill="#eaaa5c"/><g fill="#5a2c22" stroke="none"><circle cx="28" cy="30" r="6"/><circle cx="22" cy="58" r="5"/><circle cx="42" cy="78" r="6"/><circle cx="70" cy="74" r="5.500"/><circle cx="52" cy="22" r="4"/></g><g stroke-width="0"><ellipse cx="40" cy="50" rx="8" ry="10" fill="#fff"/><ellipse cx="62" cy="50" rx="8" ry="10" fill="#fff"/><circle cx="42" cy="52" r="4.500" fill="#2b1636"/><circle cx="60" cy="52" r="4.500" fill="#2b1636"/></g><ellipse cx="51" cy="67" rx="5" ry="4" fill="#7a2436" stroke-width="2.500"/></g></svg><div class="bar"><i></i></div><div class="msg"></div></div>
+<div id="boot"><img class="bc" src="icons/cookie.png" alt="" width="220" height="220"><div class="bar"><i></i></div><div class="msg"></div></div>
 <noscript>צריך JavaScript כדי לשחק. / This game needs JavaScript.</noscript>
 <script type="module" src="js/main.js"></script>
 </body>

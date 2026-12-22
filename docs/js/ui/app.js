@@ -31,7 +31,7 @@ export class App {
 
   // ---- size --------------------------------------------------------------------
   layout() {
-    const r = document.documentElement.getBoundingClientRect(), w = Math.round(r.width || innerWidth), H = Math.round(r.height || innerHeight); this.w = w; this.hh = H; this.land = w > H * 1.05; const k = (this.k = this.land ? clamp(Math.min(H / 390, w / 760), 0.8, 1.7) : clamp(Math.min(w / 390, H / 690), 0.78, 1.75)); document.documentElement.style.fontSize = (10 * k).toFixed(3) + 'px'; document.body.classList.toggle('land', this.land);
+    const { w, H, land, k } = window.fit(); this.w = w; this.hh = H; this.land = land; this.k = k; document.body.classList.toggle('land', land); document.body.classList.toggle('port', !land); document.body.classList.toggle('squat', !land && H < w * 1.8); document.body.classList.toggle('stub', !land && H < w * 1.6); document.body.style.setProperty('--wr', (w / k / 10).toFixed(2));
     if (this.eng) { this.eng.resize(w, H); this.scr?.resize?.(); }
   }
   // ---- screens -----------------------------------------------------------------
