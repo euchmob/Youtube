@@ -38,7 +38,7 @@ export class Group {
   constructor(m, name, o) { this.m = m; this.name = name; this.o = { res: 0, k: 0.03, ...o }; this.P = []; this.raw = []; this.node = o.node || ''; }
   _push(type, bone, c, inv, prm, R, slot, o) {
     const add = (mir) => {
-      const cc = mir ? [-c[0], c[1], c[2]] : c, iv = !inv ? null : mir ? [-inv[0], inv[1], inv[2], -inv[3], inv[4], inv[5], -inv[6], inv[7], inv[8]] : inv, mb = (b) => (mir && /L$/.test(b) ? b.slice(0, -1) + 'R' : b);
+      const cc = mir ? [-c[0], c[1], c[2]] : c, iv = !inv ? (mir && (type === POLY || type === FN) ? [-1, 0, 0, 0, 1, 0, 0, 0, 1] : null) : mir ? [-inv[0], inv[1], inv[2], -inv[3], inv[4], inv[5], -inv[6], inv[7], inv[8]] : inv, mb = (b) => (mir && /L$/.test(b) ? b.slice(0, -1) + 'R' : b);
       const p = { type, bone: this.m.b(this._bn(mb(bone))), bone2: o.b2 ? this.m.b(this._bn(mb(o.b2))) : -1, c: cc, inv: iv, prm: mir && type === CONE ? [-prm[0], prm[1], prm[2], -prm[3], prm[4], prm[5], prm[6], prm[7]] : prm, R, slot: slot === undefined || slot === null ? -1 : this.m.s(slot), op: o.sub ? SUB : o.paint ? PAINT : o.cut ? CUT : ADD, k: o.k ?? this.o.k, kc: o.kc ?? -1, nz: o.nz || null, poly: o.poly || null, fn: o.fn || null, mir, w: o.w ?? 0.006, sh: o.sh || 0 };
       this.P.push(this._tf(p));
     };

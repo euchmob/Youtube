@@ -145,7 +145,7 @@ void main(){
   if(vF3.x>0.){float d=n3(vO*2.2).x*.7+n3(vO*5.).y*.3; float e=d-vF3.x*1.05; if(e<0.)discard;}
   Mat m; m.col=a0.rgb*(1.-.72*min(1.,b0.y)); m.ro=a0.a; m.me=b0.x; m.em=a0.rgb*b0.y; m.tr=b0.z; m.fz=b0.w; m.ao=vTA.y; m.th=vTA.z;
   vec3 q=vO*vPs; float fw=length(fwidth(q)),k=c0.z*fade*(1.-smoothstep(.10,.42,fw)); 
-  if(vPid>0&&k>.004){ float h=skin(vPid,q,N,k,m,V); vec3 dx=dFdx(vP),dy=dFdy(vP),r1=cross(dy,N),r2=cross(N,dx); float det=dot(dx,r1); float s=.12*k/max(vPs,.5); vec3 gr=sign(det)*(dFdx(h)*r1+dFdy(h)*r2)*s; vec3 b=abs(det)*N-gr; N=normalize(mix(N,normalize(b),clamp(1.-fw*2.4,0.,1.))); }
+  if(vPid>0&&k>.004){ float h=skin(vPid,q,N,k,m,V); vec3 dx=dFdx(vP),dy=dFdy(vP),r1=cross(dy,N),r2=cross(N,dx); float det=dot(dx,r1); float s=.12*k/max(vPs,.5); vec3 gr=sign(det)*(clamp(dFdx(h),-.3,.3)*r1+clamp(dFdy(h),-.3,.3)*r2)*s; vec3 b=abs(det)*N-gr; N=normalize(mix(N,normalize(b),clamp(1.-fw*2.4,0.,1.))); }
 #ifdef SHELL
   m.col*=.72+.5*vShell; m.ao=max(m.ao,.6);
 #endif
