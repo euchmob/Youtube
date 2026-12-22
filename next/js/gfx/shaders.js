@@ -186,14 +186,14 @@ float coc(float d){float z=d*50.; float a=(z-uDof.x)/uDof.y; return clamp(abs(a)
 void main(){vec4 s=vec4(0.); for(int i=0;i<4;i++){vec2 o=vec2(float(i&1)-.5,float(i>>1)-.5)*uPx; vec4 c=texture(tMap,vUv+o); float k=coc(c.a); s+=vec4(min(c.rgb,vec3(6.))*(.05+k),0.); s.a+=(.05+k);} oC=vec4(s.rgb/s.a,clamp(s.a/4.-.05,0.,1.));}`;
 export const blurFS = `in vec2 vUv; uniform sampler2D tMap; uniform vec2 uPx; layout(location=0) out vec4 oC;
 void main(){vec4 a=texture(tMap,vUv); vec3 s=a.rgb*(a.a+.1); float w=a.a+.1,m=a.a; for(int i=0;i<16;i++){float f=float(i)*2.399963,r=sqrt(float(i)+.8)/4.; vec2 o=vec2(cos(f),sin(f))*r*uPx*5.; vec4 c=texture(tMap,vUv+o); float k=c.a+.02; s+=c.rgb*k; w+=k; m+=c.a;} oC=vec4(s/w,max(a.a,m/17.));}`;
-export const compositeFS = `in vec2 vUv; uniform sampler2D tScene,tBloom,tBlur; uniform float uBloom,uVig,uTime,uAspect,uSat,uExp,uDofK,uAb,uLift; uniform vec3 uVigCol,uTintLo,uTintHi; uniform vec4 uFlash,uWave[4],uDof; layout(location=0) out vec4 oC;
+export const compositeFS = `in vec2 vUv; uniform sampler2D tScene,tBloom,tBlur; uniform float uBloom,uVig,uTime,uAspect,uSat,uExp,uDofK,uAb,uLift; uniform vec3 uVigCol,uTintLo,uTintHi; uniform vec4 uFlash,uDim,uWave[4],uDof; layout(location=0) out vec4 oC;
 vec3 neutral(vec3 c){ // keeps strong colours strong
   float x=min(c.r,min(c.g,c.b)),o=x<.08?x-6.25*x*x:.04; c-=o; float p=max(c.r,max(c.g,c.b)),st=.76; if(p<st)return c; float d=1.-st,n=1.-d*d/(p+d-st); c*=n/p; float g=1.-1./(.10*(p-n)+1.); return mix(c,vec3(n),g);}
 void main(){ vec2 u=vUv; for(int i=0;i<4;i++){vec4 w=uWave[i]; if(w.w<=0.)continue; vec2 d=(u-w.xy)*vec2(uAspect,1.); float l=length(d),q=l-w.z; if(abs(q)<.06)u-=normalize(d+1e-5)*w.w*(1.-abs(q)/.06)*sign(q)*-1./vec2(uAspect,1.);}
   vec4 s=texture(tScene,u); vec3 c=s.rgb; if(uAb>0.){vec2 e=(u-.5)*uAb; c.r=texture(tScene,u+e).r;c.b=texture(tScene,u-e).b;}
   if(uDofK>0.){vec4 b=texture(tBlur,u); float z=s.a*50.,k=clamp(abs(z-uDof.x)/uDof.y,0.,1.); k=max(k,b.a*.6); c=mix(c,b.rgb,smoothstep(.12,.6,k)*uDofK);}
   c+=texture(tBloom,u).rgb*uBloom; c*=uExp; float l=dot(c,vec3(.25,.6,.15)); c=max(vec3(0.),mix(vec3(l),c,uSat)); c*=mix(uTintLo,uTintHi,smoothstep(0.,.8,l)); c=neutral(c);
-  vec2 q=vUv-.5; float v=smoothstep(.32,.92,length(q*vec2(1.,.92))); c=mix(c,c*uVigCol,v*uVig); c=mix(c,uFlash.rgb,uFlash.a);
+  vec2 q=vUv-.5; float v=smoothstep(.32,.92,length(q*vec2(1.,.92))); c=mix(c,c*uVigCol,v*uVig); c*=mix(vec3(1.),uDim.rgb,uDim.a); c=mix(c,uFlash.rgb,uFlash.a);
   c=pow(max(c,vec3(0.)),vec3(1./2.2)); c+=uLift*(1.-c); float n=fract(sin(dot(gl_FragCoord.xy+fract(uTime)*61.,vec2(12.9898,78.233)))*43758.5453); c+=(n-.5)/255.; oC=vec4(c,1.);
 }`;
 export const copyFS = `in vec2 vUv; uniform sampler2D tMap; layout(location=0) out vec4 oC; void main(){oC=texture(tMap,vUv);}`;

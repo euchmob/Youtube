@@ -15,5 +15,7 @@ export class Assets {
   }
   // step(done, all) moves a loading bar
   async need(ids, step) { const L = [...new Set(ids)].filter((i) => !this.e.models.has(i)); let n = 0; await Promise.all(L.map((i) => this.one(i).then(() => step?.(++n, L.length)))); }
+  // every model of these packs, one after another, without holding up the game
+  async all(packs, rest = 0) { const ix = await this._index(); for (const id in ix) if (packs.includes(ix[id][0]) && !this.e.models.has(id)) { try { await this.one(id); } catch (e) { void e; } if (rest) await wait(rest); } }
   warm(files) { return files.reduce((p, f) => p.then(() => this._file(f)).catch(() => {}), Promise.resolve()); }
 }
