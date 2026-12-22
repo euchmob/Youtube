@@ -4,7 +4,7 @@ import { clamp, damp, angDiff, lerp, smooth, noise2, TAU } from '../core/util.js
 export class Rig {
   constructor(eng) { this.e = eng; this.x = this.z = this.y = 0; this.yaw = 0; this.pitch = 0.95; this.dist = 17; this.sx = this.sy = 0; this.to = { x: 0, y: 0, z: 0, yaw: 0, pitch: 0.95, dist: 17, sx: 0, sy: 0 }; this.vy = this.vp = 0; this.trauma = 0; this.t = 0; this.min = 1.5; this.max = 27; this.home = { ...this.to }; this.soft = 9; this.bx = 9.4; this.bz = 6; this.pad = [0, 0, 0, 0]; this.auto = 0; this.floor = null; }
   // the farthest view that still shows the whole board between the panels. pad: free space at left, right, top, bottom in pixels
-  frame(pad = this.pad, pitch = 0.94, yaw = 0, bw = 8.35, bd = 4.75) {
+  frame(pad = this.pad, pitch = 0.96, yaw = 0, bw = 8.0, bd = 4.6) {
     this.pad = pad; const e = this.e, H = e.h_, W = e.w, t = Math.tan((e.camera.fov * Math.PI) / 360), aw = Math.max(80, W - pad[0] - pad[1]), ah = Math.max(80, H - pad[2] - pad[3]); let lo = 6, hi = 40;
     for (let i = 0; i < 22; i++) { const d = (lo + hi) / 2, s = Math.sin(pitch), c = Math.cos(pitch); let ok = true; let x0 = 9, x1 = -9, y0 = 9, y1 = -9; for (const [x, z] of [[-bw, -bd], [bw, -bd], [-bw, bd], [bw, bd]]) for (const y of [0, z < 0 ? 0.9 : 0.1]) { const vz = d - (z * c + y * s), vy = -z * s + y * c, px = x / (vz * t), py = vy / (vz * t); x0 = Math.min(x0, px); x1 = Math.max(x1, px); y0 = Math.min(y0, py); y1 = Math.max(y1, py); } if ((x1 - x0) * H > 2 * aw || (y1 - y0) * H > 2 * ah) ok = false; if (ok) hi = d; else lo = d; }
     // the picture is slid between the panels instead of moving the camera, so turning always goes round the middle of the island

@@ -37,12 +37,12 @@ export const masteryDmg = (xp) => 0.025 * (masteryOf(xp) - 1);
 
 // how hot the oven is: harder Endless games that pay more. Every degree adds its own rule to the ones before
 export const HEAT = [
-  { n: ['פושר', 'Lukewarm'], d: ['משחק רגיל.', 'A normal game.'], pay: 1 },
-  { n: ['חמים', 'Warm'], d: ['למובים יש 25% יותר חיים.', 'Mobs have 25% more health.'], pay: 1.35 },
-  { n: ['חם', 'Hot'], d: ['מובים מיוחדים מגיעים בכל גל.', 'Elite mobs come in every wave.'], pay: 1.75 },
-  { n: ['רותח', 'Boiling'], d: ['המובים מהירים יותר ב־12%.', 'Mobs are 12% faster.'], pay: 2.2 },
-  { n: ['בוער', 'Burning'], d: ['בוסים מגיעים כל 7 גלים.', 'Bosses come every 7 waves.'], pay: 2.8 },
-  { n: ['גיהינום', 'Inferno'], d: ['לעוגייה יש רק חצי מהחיים.', 'The cookie has only half its lives.'], pay: 3.6 },
+  { ic: '🥛', n: ['פושר', 'Lukewarm'], d: ['משחק רגיל.', 'A normal game.'], pay: 1 },
+  { ic: '☕', n: ['חמים', 'Warm'], d: ['למובים יש 25% יותר חיים.', 'Mobs have 25% more health.'], pay: 1.35 },
+  { ic: '🌶️', n: ['חם', 'Hot'], d: ['מובים מיוחדים מגיעים בכל גל.', 'Elite mobs come in every wave.'], pay: 1.75 },
+  { ic: '♨️', n: ['רותח', 'Boiling'], d: ['המובים מהירים יותר ב־12%.', 'Mobs are 12% faster.'], pay: 2.2 },
+  { ic: '🔥', n: ['בוער', 'Burning'], d: ['בוסים מגיעים כל 7 גלים.', 'Bosses come every 7 waves.'], pay: 2.8 },
+  { ic: '🌋', n: ['גיהינום', 'Inferno'], d: ['לעוגייה יש רק חצי מהחיים.', 'The cookie has only half its lives.'], pay: 3.6 },
 ];
 // three ways to play a level, each worth a star
 export const TIERS = [

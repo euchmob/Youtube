@@ -1,0 +1,15 @@
+<!doctype html><meta charset="utf-8"><title>maps</title><style>body{margin:0}canvas{display:block}</style><canvas id="c"></canvas>
+<script type="module">
+// Photographs whole islands without their sky, for the menus. Used by art/pics.mjs only.
+import * as T from '../next/js/vendor/three.js'; import { Engine } from '../next/js/gfx/engine.js'; import { Assets } from '../next/js/gfx/assets.js'; import { Stage } from '../next/js/view/stage.js'; import { Game } from '../next/js/sim/game.js'; import { MAPS, ARENAS } from '../next/js/data/levels.js';
+const W = innerWidth, H = innerHeight, c = document.querySelector('#c'); c.style.width = W + 'px'; c.style.height = H + 'px'; const e = new Engine(c); e.setQuality(2); e.resize(W, H); const A = new Assets(e), S = new Stage({ eng: e, assets: A }); S.numbers = false;
+window.shoot = async (i, o = {}) => { // i: 0..23 the levels, 24..29 the arenas
+  const arena = i > 23, w = arena ? i - 24 : i >> 2, g = new Game({ mode: 'demo', map: arena ? ARENAS[i - 24] : MAPS[i], seed: 1, world: w, deck: ['foxy'], gold: 0, lives: 20, waves: (n) => ({ w: n, groups: [], purse: 0 }) }); await S.open({ game: g, w, seed: arena ? 61 + i - 24 : i + 1, heroes: [], mobs: [], mute: true, quiet: true }); S.air = { update() {}, draw() {}, react() {}, folk() {} }; S.W.d.live = S.W.d.live.filter((q) => !q.isle);
+  const m = new T.ShaderMaterial({ glslVersion: '300 es', depthWrite: false, uniforms: { k: { value: 0 } }, vertexShader: 'void main(){ gl_Position = vec4(position.xy, 1., 1.); }', fragmentShader: 'precision highp float; uniform float k; layout(location=0) out vec4 oC; void main(){ oC = vec4(vec3(k), 1.); }' }); const sky = S.W.objs.find((q) => q.renderOrder === 9); sky.material = m;
+  const R = S.R; R.set({ x: 0, y: -0.62, z: 0.2, yaw: o.yaw ?? -0.26, pitch: o.pitch ?? 0.7, dist: o.dist ?? 27.6, sx: 0, sy: 0 }, true); R.home.dist = 31; for (let k = 0; k < 24; k++) S.frame(1 / 30, false); e.bloomK = 0; const cu = e.P.comp.uniforms; cu.uVig.value = 0; R.dof = 0; R.update(0.0001); e.dofAmt = 0;
+  const grab = (k) => { m.uniforms.k.value = k; e.render(0); const q = document.createElement('canvas'); q.width = c.width; q.height = c.height; const x = q.getContext('2d', { willReadFrequently: true }); x.drawImage(c, 0, 0); return x.getImageData(0, 0, c.width, c.height); }, a = grab(0), b = grab(1), n = c.width * c.height, top = b.data[1], low = a.data[1];
+  for (let p = 0; p < n; p++) { const j = p * 4, d = ((b.data[j] - a.data[j]) + (b.data[j + 1] - a.data[j + 1]) + (b.data[j + 2] - a.data[j + 2])) / 3, al = Math.max(0, Math.min(1, 1 - d / (top - low))); if (al < 0.02) { a.data[j + 3] = 0; continue; } for (let t = 0; t < 3; t++) a.data[j + t] = Math.min(255, a.data[j + t] / al); a.data[j + 3] = al * 255; }
+  const big = document.createElement('canvas'); big.width = c.width; big.height = c.height; big.getContext('2d').putImageData(a, 0, 0); const out = document.createElement('canvas'); out.width = W; out.height = H; const x = out.getContext('2d'); x.imageSmoothingQuality = 'high'; x.drawImage(big, 0, 0, W, H); return out.toDataURL('image/webp', o.q ?? 0.82);
+};
+window.ready = true;
+</script>

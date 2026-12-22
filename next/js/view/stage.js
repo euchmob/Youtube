@@ -26,6 +26,7 @@ export class Stage {
   }
   // shows another game on the same island (the rival's, in a duel)
   bind(g) { this.g = g; this.V.bind(g); this.F.clear(); this.aim = null; for (let r = 0; r < ROWS; r++) for (let c = 0; c < COLS; c++) this.W.stand(c, r, !!g.heroAt(c, r)); this.W.unmark(); for (let i = 0; i < g.paths.length - g.board.open; i++) { this.W.openRoad(i, true); const b = this.W.d?.bars?.[g.board.open + i]; if (b) b.gone = 9; } this.V.t += 3; for (const h of g.heroes) { const M = this.V.st(h); M.t0 = -9; M.land = 1; } }
+  mute(on) { if (this.X) this.X.a = on ? null : this.audio; }
   shut() { this.W?.dispose(); this.W = this.V = this.X = this.air = null; }
 
   // ---- one frame ---------------------------------------------------------------------------------------------

@@ -34,10 +34,11 @@ export class App {
   get safe() { const s = getComputedStyle(this.ui), f = (k) => parseFloat(s.getPropertyValue(k)) || 0; return [f('padding-left'), f('padding-right'), f('padding-top'), f('padding-bottom')]; }
 
   // ---- screens ------------------------------------------------------------------------------------------------
-  // make(app) -> { el, enter?, leave?, frame?, resize?, event?, music?, back?, load?(step) }. With load, the icing comes down while the screen gets ready.
+  // make(app) -> { el, enter?, leave?, frame?, resize?, event?, music?, back?, load?(step), soft?() }. With load, the icing comes down while the
+  // screen gets ready; soft() only waits a moment for pictures. o.soft: no icing, the island is already there.
   async go(make, o = {}) {
     if (this.moving) return false; this.moving = true; const cur = this.curtain; let s; try {
-      s = make(this); const heavy = s.load && !o.cut; if (heavy) await this.drop(s.tip); else if (this.scr?.el && !o.cut) { this.scr.el.classList.add('bye'); await wait(0.13); }
+      s = make(this); const heavy = s.load && !o.cut && !o.soft; if (s.soft) await Promise.race([s.soft(), wait(1.6)]); if (heavy) await this.drop(s.tip); else if (this.scr?.el && !o.cut) { this.scr.el.classList.add('bye'); await wait(0.13); }
       this.scr?.leave?.(s); this.scr?.el?.remove(); while (this.panels.length) this.panels.pop().el.remove(); this.scr = null; this.stage.on.frame = null; this.tells.length = 0; this.cover = false; if (s.load) await s.load((f) => this.progress(f)); this.scr = s; if (s.el) this.ui.prepend(s.el); s.enter?.(); s.resize?.(); if (s.music !== undefined) this.audio.music(s.music); this.cover = !!s.cover;
       if (heavy) { this.frame(1 / 60, true); this.frame(1 / 60, true); await wait(0.05); await this.lift(); }
     } catch (e) { console.error(e); this.moving = false; cur.className = ''; if (o.again) throw e; this.toast('warn', L('משהו נתקע', 'Something got stuck'), L('חוזרים למסך הבית', 'Back to the home screen')); return this.home?.({ again: 1 }); }

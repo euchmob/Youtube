@@ -19,13 +19,13 @@ const SP = { meteor: 'flame', freeze: 'snow' };
 export const spellPic = (id, cls = '') => h('i.ic.em' + (cls ? '.' + cls : ''), SPELLS[id].ic);
 
 export const battleScreen = (run, o = {}) => (app) => {
-  const S = app.save, d = S.d, T = app.stage, duel = o.duel || null, g = o.game || gameOf(run), w = worldOf(run), scr = { heavy: true, music: 'w' + w, g, run }, ui = {}, was = {}; let sel = null, tree = null, over = false, asked = -1, cardTm = null; scr.tip = o.tip;
+  const S = app.save, d = S.d, T = app.stage, duel = o.duel || null, g = o.game || gameOf(run), w = worldOf(run), scr = { heavy: true, music: 'w' + w, g, run, ready: o.ready ? 1 : 0 }, ui = {}, was = {}; let sel = null, tree = null, over = false, asked = -1, cardTm = null; scr.tip = o.tip;
   const act = (scr.act = (a) => { const r = apply(g, a); if (r !== false && r !== null) duel?.sent(a, g.tick); return r; });
 
   // ---- setting up ---------------------------------------------------------------------------------------------
   scr.load = async (step) => {
     const ready = o.ready && T.W && T.landOf === landSeed(run) + '/' + w; app.audio.prepare('w' + w); app.audio.prepare('boss'); load(...run.deck.map((id) => 'h-' + id));
-    if (ready) { T.bind(g); T.shutIdle?.(); step(1); } else { await T.open({ game: g, w, seed: landSeed(run), heroes: run.deck, mobs: whoComes(g, Math.max(g.wave + 2, 3)) }, step); T.landOf = landSeed(run) + '/' + w; }
+    if (ready) { T.bind(g); T.mute(false); step(1); } else { await T.open({ game: g, w, seed: landSeed(run), heroes: run.deck, mobs: whoComes(g, Math.max(g.wave + 2, 3)) }, step); T.landOf = landSeed(run) + '/' + w; }
     T.speed = duel ? 1 : d.set.speed || 1; T.R.auto = 0; T.free = true; T.paused = false; T.slow = T.slowT = 1; app.options(); g.auto = d.set.auto !== 0 || !!duel;
   };
   // the pictures of what comes later arrive while playing
@@ -113,7 +113,7 @@ export const battleScreen = (run, o = {}) => (app) => {
   ui.ops = h('div.ops', h('div.top', h('button.rb.pau', { click: () => menu() }, line('pause')), duel ? null : ui.speed), h('div.spells', spells.map((q) => q.e)), ui.go);
   scr.el = h('div.hud' + (duel ? '.duel' : ''), ui.red, h('div.stats', ui.lives, ui.gold, ui.wave, ui.adapt, ui.cards), ui.next, ui.boss, ui.mid, ui.mob, ui.tip, ui.hint, ui.home, ui.ops, ui.hand); spd();
 
-  scr.pad = () => { const a = app.box(ui.ops), b = app.box(ui.hand), k = app.k; return [a[0] + a[2] + 4 * k, app.W - b[0] + 4 * k, 34 * k, 10 * k + app.safe[3] * 0.5]; };
+  scr.pad = () => { const a = app.box(ui.ops), b = app.box(ui.hand), k = app.k; return [a[0] + 72 * k, app.W - b[0] - 2 * k, 36 * k, 6 * k + app.safe[3] * 0.4]; }; // the big round button may stand on the corner of the island
   scr.resize = () => { T.frameView(scr.pad(), !scr.ready); scr.ready = 1; tree?.resize?.(); };
   scr.enter = () => {
     T.on.drop = (A) => { if (!A.ok) { if (A.kind !== 'spell') hint(A.c < 0 ? L('מחוץ לאי', 'Off the island') : L('אי אפשר לעמוד כאן', 'Nobody can stand here')); app.audio.play('error', { vol: 0.4 }); if (A.c < 0) { unselect(); T.endAim(); scr.el.classList.remove('armed'); } return; } if (A.kind === 'hero' && g.price(A.id) > g.gold) { can(A, sel || { e: ui.gold }); return; } drop(A); unselect(); T.endAim(); scr.el.classList.remove('armed'); };
@@ -130,7 +130,7 @@ export const battleScreen = (run, o = {}) => (app) => {
   scr.frame = (dt) => {
     if (!T.paused) run.t += dt; const gold = Math.floor(g.gold), lives = Math.max(0, Math.ceil(g.lives)); if (gold !== was.gold) { txt(ui.gold.lastChild, num(gold)); if (gold > was.gold + 60) kick(ui.gold, 'bump'); was.gold = gold; } if (lives !== was.lives) { txt(ui.lives.lastChild, String(lives)); ui.lives.classList.toggle('low', lives <= 5); was.lives = lives; } if (g.wave !== was.wave) { txt(ui.wave.lastChild, g.last ? `${g.wave}/${g.last}` : String(g.wave)); was.wave = g.wave; }
     for (const q of hand) { const p = g.price(q.id); if (p !== q.p) { txt(q.price, p ? num(p) : L('חינם', 'Free')); q.p = p; } const f = p <= g.gold ? 1 : g.gold / p, z = Math.round(f * 40); if (z !== q.z) { q.z = z; q.e.classList.toggle('poor', f < 1); q.e.style.setProperty('--f', f.toFixed(3)); if (f >= 1 && was.warm) kick(q.e, 'rich'); } }
-    for (const q of spells) { const c = g.spellCd[q.id], v = c > 0 ? Math.ceil(c) : 0, full = SPELLS[q.id].cd * g.mods.spell, z = Math.round((c > 0 ? 1 - c / full : 1) * 60); if (z !== q.z) { q.z = z; q.e.style.setProperty('--f', clamp(z / 60)); } if (v !== q.v) { txt(q.cd, v ? String(v) : ''); q.e.classList.toggle('cool', !!v); if (!v && q.v > 0) { kick(q.e, 'rich'); app.audio.play('spellup', { vol: 0.5 }); } q.v = v; } }
+    for (const q of spells) { const c = g.spellCd[q.id], v = c > 0 ? Math.ceil(c) : 0, full = SPELLS[q.id].cd * g.mods.spell, z = Math.round((c > 0 ? 1 - c / full : 1) * 60); if (z !== q.z) { q.z = z; q.e.style.setProperty('--f', clamp(z / 60)); } if (v !== q.v) { txt(q.cd, v ? String(v) : ''); q.e.classList.toggle('cool', !!v); if (!v && q.v > 0) { kick(q.e, 'rich'); app.audio.play('twinkle', { vol: 0.45 }); } q.v = v; } }
     const B = g.phase === 'build', c = B ? (g.wait > 0 ? Math.ceil(g.wait) : 0) : g.queue.length + g.mobs.length, key = (B ? 'b' : 'w') + c; if (key !== was.go) { was.go = key; ui.go.classList.toggle('run', !B); ui.go.classList.toggle('idle', B && !c); txt(cnt, c ? String(c) : ''); const x = B && g.wait > 0 && g.wave ? Math.round(g.wait * EARLY * (1 + (g.wave + 1) * 0.04) * g.mods.early) : 0; txt(bonus, String(x)); ui.go.classList.toggle('bon', x > 0); } { const f = B ? (g.wait > 0 ? g.wait / (g.restT || 22) : 1) : 0, z = Math.round(f * 90); if (z !== was.ring) { was.ring = z; ui.go.style.setProperty('--f', f.toFixed(3)); } }
     if (g.phase === 'build' && was.next !== g.next) preview(); was.warm = 1; let b = null; for (const m of g.mobs) if (!m.dead && (m.boss || m.giga) && (!b || m.max > b.max)) b = m; if (b !== was.boss) { was.boss = b; clear(ui.boss); if (b) ui.boss.append(mobPic(b.id), h('div', h('b', b.giga ? L('ענק: ', 'Giant: ') + tr(b.def.n) : tr(b.def.n)), h('span.bar', h('i')))); ui.boss.classList.toggle('show', !!b); } if (b) { const f = clamp(b.hp / b.max), z = Math.round(f * 200); if (z !== was.bz) { was.bz = z; ui.boss.querySelector('.bar i').style.transform = `scaleX(${f})`; } }
     const zm = T.R.zoomed || Math.abs(Math.sin(T.R.to.yaw / 2)) > 0.32; if (zm !== was.zm) { was.zm = zm; ui.home.classList.toggle('hide', !zm); } tree?.frame?.(dt); if (cardTm && !duel) T.slowT = 0; scr.each?.(dt);
