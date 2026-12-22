@@ -107,33 +107,35 @@ export const actorVS = VS_ACTOR_HEAD + `
 uniform float uShell;
 out float vShell;
 #endif
-out vec4 vCol,vMat,vPat; out vec3 vN,vP,vO; flat out int vPid; flat out float vPs,vSee; flat out vec4 vF0,vF1,vF2,vF3,vF4;
+out vec3 vN,vP,vO,vTA; flat out ivec3 vS; flat out vec4 vF0,vF1,vF2,vF3,vF4;
 void main(){
-  vec3 o=uBox0+aPos.xyz*uBoxS,n=deoct(aNrm); int s0=int(aId.x+.5)*3,s1=int(aId.y+.5)*3; vF0=hd(0);vF1=hd(1);vF2=hd(2);vF3=hd(3);vF4=hd(4); vec4 h5=hd(5); int row=int(vF2.w+.5);
-  vec4 a0=texelFetch(uPal,ivec2(s0,row),0),b0=texelFetch(uPal,ivec2(s0+1,row),0),c0=texelFetch(uPal,ivec2(s0+2,row),0); vec4 a1=texelFetch(uPal,ivec2(s1,row),0),b1=texelFetch(uPal,ivec2(s1+1,row),0),c1=texelFetch(uPal,ivec2(s1+2,row),0);
-  float t=aW.x; vCol=mix(a0,a1,t); vMat=mix(b0,b1,t); vec4 c=t<.5?c0:c1; vSee=max(0.,-c.w); vPid=int(c.x+.5); vPs=c.y; vPat=vec4(1.,c.z*(1.-smoothstep(.0,.42,min(t,1.-t))),aW.z,aW.w);
+  vec3 o=uBox0+aPos.xyz*uBoxS,n=deoct(aNrm); vF0=hd(0);vF1=hd(1);vF2=hd(2);vF3=hd(3);vF4=hd(4); vec4 h5=hd(5); vS=ivec3(int(aId.x+.5)*3,int(aId.y+.5)*3,int(vF2.w+.5)); vTA=aW.xzw;
   mat4 M=bone(int(aId.z+.5)); if(aW.y<.999)M=M*aW.y+bone(int(aId.w+.5))*(1.-aW.y);
   o+=n*h5.y;
 #ifdef SHELL
-  float fz=t<.5?c0.w:c1.w; vShell=uShell; o+=n*uShell*fz*.045; o.y-=uShell*uShell*fz*.012; if(fz<.01)o=vec3(0.);
+  float fz=max(0.,texelFetch(uPal,ivec2(vS.x+2,vS.z),0).w); vShell=uShell; o+=n*uShell*fz*.045; o.y-=uShell*uShell*fz*.012; if(fz<.01)o=vec3(0.);
 #endif
   vO=o; vec4 w=M*vec4(o,1.); vP=w.xyz; vN=normalize(mat3(M)*n); gl_Position=projectionMatrix*viewMatrix*w;
 }`;
 export const actorFS = LIGHT + SKINS + `
-in vec4 vCol,vMat,vPat; in vec3 vN,vP,vO; flat in int vPid; flat in float vPs,vSee; flat in vec4 vF0,vF1,vF2,vF3,vF4; layout(location=0) out vec4 oC;
+in vec3 vN,vP,vO,vTA; flat in ivec3 vS; flat in vec4 vF0,vF1,vF2,vF3,vF4; uniform highp sampler2D uPal; layout(location=0) out vec4 oC;
 uniform float uPortrait;
 #ifdef SHELL
 in float vShell;
 #endif
 void main(){
+  vec4 a0=texelFetch(uPal,vS.xz,0),b0=texelFetch(uPal,ivec2(vS.x+1,vS.z),0),c0=texelFetch(uPal,ivec2(vS.x+2,vS.z),0); float fade=1.;
+  if(vS.y!=vS.x&&vTA.x>0.){ vec4 a1=texelFetch(uPal,vS.yz,0),b1=texelFetch(uPal,ivec2(vS.y+1,vS.z),0),c1=texelFetch(uPal,ivec2(vS.y+2,vS.z),0); float t=vTA.x; if(!((b0.w>0.&&b1.w>0.)||(a0.a<.1&&a1.a<.1))){float w=max(fwidth(vTA.x)*.75,.015); t=smoothstep(.5-w,.5+w,t);}
+    fade=smoothstep(.0,.35,abs(vTA.x-.5)); if(t>.5)c0=c1; a0=mix(a0,a1,t); b0=mix(b0,b1,t); }
+  float vSee=max(0.,-c0.w),vPs=c0.y; int vPid=int(c0.x+.5);
   vec3 N=normalize(vN),V=normalize(uCam-vP); float al=vF2.x; if(vSee>0.){float f=1.-abs(dot(N,V)); al*=min(1.,(1.-vSee)+f*f*f*.8+pow(max(dot(reflect(-V,N),uSun),0.),24.));}
 #ifdef SHELL
   { vec3 g=vO; float s=n3(g*vec3(3.1,3.1,3.1)*1.6).y*.6+n3(g*5.3).x*.4; if(s<.38+vShell*.42)discard; }
 #endif
   if(al<.999){float b=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715)))); if(b>al)discard;}
   if(vF3.x>0.){float d=n3(vO*2.2).x*.7+n3(vO*5.).y*.3; float e=d-vF3.x*1.05; if(e<0.)discard;}
-  Mat m; m.col=vCol.rgb; m.ro=vCol.a; m.me=vMat.x; m.em=vCol.rgb*vMat.y; m.tr=vMat.z; m.fz=vMat.w; m.ao=vPat.z; m.th=vPat.w;
-  vec3 q=vO*vPs; float fw=length(fwidth(q)),k=vPat.y*(1.-smoothstep(.10,.42,fw)); 
+  Mat m; m.col=a0.rgb; m.ro=a0.a; m.me=b0.x; m.em=a0.rgb*b0.y; m.tr=b0.z; m.fz=b0.w; m.ao=vTA.y; m.th=vTA.z;
+  vec3 q=vO*vPs; float fw=length(fwidth(q)),k=c0.z*fade*(1.-smoothstep(.10,.42,fw)); 
   if(vPid>0&&k>.004){ float h=skin(vPid,q,N,k,m,V); vec3 dx=dFdx(vP),dy=dFdy(vP),r1=cross(dy,N),r2=cross(N,dx); float det=dot(dx,r1); float s=.12*k/max(vPs,.5); vec3 gr=sign(det)*(dFdx(h)*r1+dFdy(h)*r2)*s; vec3 b=abs(det)*N-gr; N=normalize(mix(N,normalize(b),clamp(1.-fw*2.4,0.,1.))); }
 #ifdef SHELL
   m.col*=.72+.5*vShell; m.ao=max(m.ao,.6);

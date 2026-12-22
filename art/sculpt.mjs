@@ -33,6 +33,7 @@ function toInv(d, tw = 0) {
   return [...x, ...y, ...z];
 }
 
+let clusters = 0;
 export class Group {
   constructor(m, name, o) { this.m = m; this.name = name; this.o = { res: 0, k: 0.03, ...o }; this.P = []; this.raw = []; this.node = o.node || ''; }
   _push(type, bone, c, inv, prm, R, slot, o) {
@@ -50,7 +51,7 @@ export class Group {
       // forward matrix = transpose of R, then mirror, then scale
       let F = [R[0] * s, R[3] * s, R[6] * s, R[1] * s, R[4] * s, R[7] * s, R[2] * s, R[5] * s, R[8] * s], P = p.slice(); if (mir) { F = F.map((v, i) => (i < 3 ? -v : v)); P[0] = -P[0]; } let S = s, flip = mir ? 1 : 0;
       if (up) { const G = up.F, q = []; for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) q.push(G[i * 3] * F[j] + G[i * 3 + 1] * F[3 + j] + G[i * 3 + 2] * F[6 + j]); P = [0, 1, 2].map((i) => G[i * 3] * P[0] + G[i * 3 + 1] * P[1] + G[i * 3 + 2] * P[2] + up.P[i]); F = q; S *= up.S; flip ^= up.flip; }
-      this.T = { F, P, S, flip, bone: bn }; fn(this); this.T = up;
+      const n0 = this.P.length; this.T = { F, P, S, flip, bone: bn }; fn(this); this.T = up; const nw = this.P.slice(n0); if (nw.some((q) => q.op === SUB || q.op === PAINT)) { const id = ++clusters; for (const q of nw) q.cl ||= id; } // cuts and paint stay inside their own cluster
     };
     run(false); if (t.m) run(true); return this;
   }
@@ -178,10 +179,10 @@ export class Model {
   // copy bones to another place: heads, arms, wings. eyeL + '2' -> eye2L
   clone(names, sfx, t, parent) { const s = t.s ?? 1, R = t.r ? rotInv(t.r) : [1, 0, 0, 0, 1, 0, 0, 0, 1], p = t.p || [0, 0, 0], nm = (n) => (/[LR]$/.test(n) ? n.slice(0, -1) + sfx + n.slice(-1) : n + sfx); for (const n of names) { const b = this.bones[this.b(n)], v = b.p, q = [0, 1, 2].map((i) => (R[i] * v[0] + R[3 + i] * v[1] + R[6 + i] * v[2]) * s + p[i]), pn = this.bones[b.parent]?.name; this.bone(nm(n), names.includes(pn) ? nm(pn) : parent || pn, ...q); } return (n) => (names.includes(n) ? nm(n) : n); }
   constructor(id, o = {}) { this.id = id; this.o = o; this.bones = []; this.bi = {}; this.si = {}; this.slots = []; this.groups = []; this.meta = {}; this.bone('root', null, 0, 0, 0); this.pal({ eyeW: ['#ffffff', { r: 0.12, g: 1 }], iris: ['#4a7bd0', { r: 0.1 }], pupil: ['#0c0a14', { r: 0.05 }], shine: ['#ffffff', { r: 0.2, e: 0.9 }] }); }
-  bone(name, parent, x, y, z) { if (this.bi[name] !== undefined) throw Error('bone twice: ' + name); this.bi[name] = this.bones.length; this.bones.push({ name, parent: parent === null ? -1 : this.b(parent), p: [x, y, z] }); return this; }
+  bone(name, parent, x, y, z) { let i = this.bi[name]; if (i === undefined) { i = this.bi[name] = this.bones.length; this.bones.push({ name }); } else if (this.bones[i].p) throw Error('bone twice: ' + name); const p = parent === null ? -1 : this.b(parent); Object.assign(this.bones[i], { parent: p, p: [x, y, z] }); return this; }
   // { name: [parent, x, y, z], armL: [...] } - names ending in L are mirrored to R when asked
   rig(o) { for (const k in o) { const [p, x, y, z, m] = o[k]; this.bone(k, p, x, y, z); if (m) this.bone(k.slice(0, -1) + 'R', /L$/.test(p) ? p.slice(0, -1) + 'R' : p, -x, y, z); } return this; }
-  b(name) { const i = this.bi[name]; if (i === undefined) throw Error(`${this.id}: no bone ${name}`); return i; }
+  b(name) { let i = this.bi[name]; if (i === undefined) { i = this.bi[name] = this.bones.length; this.bones.push({ name }); } return i; } // may be placed later
   s(name) { if (this.si[name] === undefined && COMMON[name]) this.pal({ [name]: COMMON[name] }); if (this.si[name] === undefined) { this.si[name] = this.slots.length; this.slots.push({ name }); } return this.si[name]; }
   // name: ['#colour', {r rough, m metal, e glow, t translucent, z fuzz, p pattern, ps scale, pk strength, c2 second colour}]
   pal(o) { for (const k in o) { if (this.si[k] === undefined) { this.si[k] = this.slots.length; this.slots.push({ name: k }); } const v = o[k]; Object.assign(this.slots[this.si[k]], { c: Array.isArray(v) ? v[0] : v }, Array.isArray(v) ? v[1] || {} : {}); } return this; }
@@ -213,34 +214,38 @@ class Field {
     if (p.nz) d += p.nz[0] * fbm3((x + 7.3) * p.nz[1], (y + 1.7) * p.nz[1], (z - 3.1) * p.nz[1], p.nz[2] || 3);
     return d;
   }
-  // total distance using only the shapes in list
+  // total distance using only the shapes in list. A cluster is worked out by itself and then joined to the rest
   at(x, y, z, list) {
-    let d = 1e9;
+    let d = 1e9, o = 1e9, cl = 0, K = 0; const join = (a, b, k) => { const h = k > 0 ? max(k - abs(a - b), 0) / k : 0; return min(a, b) - h * h * k * 0.25; };
     for (let j = 0; j < list.length; j++) {
-      const i = list[j], p = this.L[i]; if (p.op === PAINT) continue; const e = this.one(i, x, y, z), k = p.k;
+      const i = list[j], p = this.L[i]; if (p.op === PAINT) continue; const c = p.cl || 0; if (c !== cl) { if (cl) d = join(o, d, K); if (c) { o = d; d = 1e9; K = p.k; } cl = c; }
+      const e = this.one(i, x, y, z), k = p.k;
       if (p.op === ADD) { const h = k > 0 ? max(k - abs(d - e), 0) / k : 0; d = min(d, e) - h * h * k * 0.25; }
       else if (p.op === SUB) { const f = -e, h = k > 0 ? max(k - abs(d - f), 0) / k : 0; d = max(d, f) + h * h * k * 0.25; }
       else d = max(d, e);
     }
-    return d;
+    return cl ? join(o, d, K) : d;
   }
   grad(x, y, z, list, out, e = 0.0012) {
     const a = this.at(x + e, y - e, z - e, list), b = this.at(x - e, y - e, z + e, list), c = this.at(x - e, y + e, z - e, list), d = this.at(x + e, y + e, z + e, list);
     const nx = a - b - c + d, ny = -a - b + c + d, nz = -a + b - c + d, l = sqrt(nx * nx + ny * ny + nz * nz) || 1; out[0] = nx / l; out[1] = ny / l; out[2] = nz / l; return l / (4 * e);
   }
   // paint and bones at a point on the surface
-  skin(x, y, z, list, ws, wb) {
-    ws.fill(0); wb.fill(0); let d = 1e9;
-    const mix = (w, i, t) => { for (let q = 0; q < w.length; q++) w[q] *= 1 - t; w[i] += t; };
+  skin(x, y, z, list, WS, WB) {
+    let ws = WS, wb = WB, d = 1e9, o = 1e9, cl = 0, K = 0, KC = 0; ws.fill(0); wb.fill(0); const rw = this.res * 1.15; // wide enough that a border never falls between two points
+    const mix = (w, i, t) => { for (let q = 0; q < w.length; q++) w[q] *= 1 - t; w[i] += t; }, ts = (this.ts ||= new Float64Array(ws.length)), tb = (this.tb ||= new Float64Array(wb.length));
+    const leave = () => { const t = o > 1e8 ? 1 : d > 1e8 ? 0 : clamp(0.5 + (0.5 * (o - d)) / max(KC, rw)), u = o > 1e8 ? 1 : d > 1e8 ? 0 : clamp(0.5 + (0.5 * (o - d)) / max(K * 1.4, 0.02)); for (let q = 0; q < WS.length; q++) WS[q] = WS[q] * (1 - t) + ts[q] * t; for (let q = 0; q < WB.length; q++) WB[q] = WB[q] * (1 - u) + tb[q] * u; const h = K > 0 ? max(K - abs(o - d), 0) / K : 0; d = min(o, d) - h * h * K * 0.25; ws = WS; wb = WB; };
     for (const i of list) {
-      const p = this.L[i], e = this.one(i, x, y, z), k = p.k;
+      const p = this.L[i], c = p.cl || 0; if (c !== cl) { if (cl) leave(); if (c) { o = d; d = 1e9; K = p.k; KC = p.kc >= 0 ? p.kc : p.k * 0.4; ws = ts; wb = tb; ws.fill(0); wb.fill(0); } cl = c; }
+      const e = this.one(i, x, y, z), k = p.k;
       if (p.op === ADD) {
-        const kc = max(p.kc >= 0 ? p.kc : k * 0.4, 0.0015), kb = max(k * 1.4, 0.02), t = clamp(0.5 + (0.5 * (d - e)) / kc), u = clamp(0.5 + (0.5 * (d - e)) / kb); if (d > 1e8) { if (p.slot >= 0) ws[p.slot] = 1; wb[p.bone] = 1; if (p.bone2 >= 0) this.two(p, i, x, y, z, wb, 1); } else { if (p.slot >= 0) mix(ws, p.slot, t); if (p.bone2 >= 0) { for (let q = 0; q < wb.length; q++) wb[q] *= 1 - u; this.two(p, i, x, y, z, wb, u); } else mix(wb, p.bone, u); }
+        const kc = max(p.kc >= 0 ? p.kc : k * 0.4, rw), kb = max(k * 1.4, 0.02), t = clamp(0.5 + (0.5 * (d - e)) / kc), u = clamp(0.5 + (0.5 * (d - e)) / kb); if (d > 1e8) { if (p.slot >= 0) ws[p.slot] = 1; wb[p.bone] = 1; if (p.bone2 >= 0) { wb[p.bone] = 0; this.two(p, i, x, y, z, wb, 1); } } else { if (p.slot >= 0) mix(ws, p.slot, t); if (p.bone2 >= 0) { for (let q = 0; q < wb.length; q++) wb[q] *= 1 - u; this.two(p, i, x, y, z, wb, u); } else mix(wb, p.bone, u); }
         const h = k > 0 ? max(k - abs(d - e), 0) / k : 0; d = min(d, e) - h * h * k * 0.25;
-      } else if (p.op === SUB) { const f = -e, kc = max(p.kc >= 0 ? p.kc : k * 0.4, 0.002); if (p.slot >= 0) mix(ws, p.slot, clamp(0.5 + (0.5 * (f - d)) / kc)); const h = k > 0 ? max(k - abs(d - f), 0) / k : 0; d = max(d, f) + h * h * k * 0.25; }
-      else if (p.op === PAINT) { const w = p.w; mix(ws, p.slot, clamp(0.5 - e / (2 * w))); }
+      } else if (p.op === SUB) { const f = -e, kc = max(p.kc >= 0 ? p.kc : k * 0.4, rw); if (p.slot >= 0) mix(ws, p.slot, clamp(0.5 + (0.5 * (f - d)) / kc)); const h = k > 0 ? max(k - abs(d - f), 0) / k : 0; d = max(d, f) + h * h * k * 0.25; }
+      else if (p.op === PAINT) { const w = max(p.w, rw); mix(ws, p.slot, clamp(0.5 - e / (2 * w))); }
       else { if (p.slot >= 0 && e > d) mix(ws, p.slot, 1); d = max(d, e); }
     }
+    if (cl) leave();
   }
   // a shape that bends between two bones along its own length
   two(p, i, x, y, z, wb, k) { const D = this.D, o = i * ST; let t = 0.5; if (p.type === CONE) { const q = o + 13, bx = D[q + 3] - D[q], by = D[q + 4] - D[q + 1], bz = D[q + 5] - D[q + 2], px = x - D[o] - D[q], py = y - D[o + 1] - D[q + 1], pz = z - D[o + 2] - D[q + 2]; t = clamp((px * bx + py * by + pz * bz) / (bx * bx + by * by + bz * bz)); t = t * t * (3 - 2 * t); } wb[p.bone] += k * (1 - t); wb[p.bone2] += k * t; }
@@ -305,19 +310,23 @@ function bakeGroup(m, g, occ, o) {
   const put = (x, y, z, nx, ny, nz, s0, s1, t, b0, b1, w) => { V.p.push(x, y, z); V.n.push(nx, ny, nz); V.s.push(s0, s1, t); V.b.push(b0, b1, w); return V.n0++; };
   // parts that touch are one mesh: split the clay into islands of shapes only if asked
   if (g.P.length) {
-    const res = g.o.res || o.res || 0.012, M = mesh(g.P, res), nv = M.pos.length / 3, nrm = new Float32Array(nv * 3), at = new Float32Array(nv * 6), ws = new Float64Array(nS), wb = new Float64Array(nB), G = [0, 0, 0], info = [], q = [0, 0, 0];
+    const res = g.o.res || o.res || 0.012, M = mesh(g.P, res), nv = M.pos.length / 3 || (() => { throw Error(`${m.id}/${g.name}: nothing to show`); })(), nrm = new Float32Array(nv * 3), at = new Float32Array(nv * 6), ws = new Float64Array(nS), wb = new Float64Array(nB), G = [0, 0, 0], info = [], q = [0, 0, 0];
     for (let i = 0; i < nv; i++) {
       const x = M.pos[i * 3], y = M.pos[i * 3 + 1], z = M.pos[i * 3 + 2]; M.F.grad(x, y, z, M.vl[i], G, res * (g.o.ne || 0.3)); nrm.set(G, i * 3); M.F.skin(x, y, z, M.vl[i], ws, wb); const s = [...top2(ws, q)], b = [...top2(wb, q)]; info.push([s, b]);
       // a fake colour per paint, so that borders between paints survive the diet
       let c0 = 0, c1 = 0, c2 = 0; for (let k = 0; k < nS; k++) if (ws[k]) { c0 += ws[k] * ((k * 37) % 11) / 11; c1 += ws[k] * ((k * 53) % 13) / 13; c2 += ws[k] * ((k * 71) % 7) / 7; } at.set([G[0], G[1], G[2], c0, c1, c2], i * 6);
     }
-    const err = (g.o.err ?? o.err ?? 0.0026) * (g.o.es || 1), tc = g.o.nl ?? 0.016, cw = g.o.cw ?? 0.03, A = [tc, tc, tc, cw, cw, cw];
+    const err = (g.o.err ?? o.err ?? 0.0026) * (g.o.es || 1), tc = g.o.nl ?? 0.016, cw = g.o.cw ?? 0.3, A = [tc, tc, tc, cw, cw, cw];
     const [i0] = MeshoptSimplifier.simplifyWithAttributes(M.tri, M.pos, 3, at, 6, A, null, 60, err, ['ErrorAbsolute', 'Prune']);
     const [i1] = MeshoptSimplifier.simplifyWithAttributes(i0, M.pos, 3, at, 6, A.map((v) => v * 1.0), null, max(24, floor((i0.length * lod) / 3) * 3), err * 9, ['ErrorAbsolute', 'Prune']);
     const map = new Map(), use = (ix, L) => { for (const v of ix) { let t = map.get(v); if (t === undefined) { const [s, b] = info[v]; t = put(M.pos[v * 3], M.pos[v * 3 + 1], M.pos[v * 3 + 2], nrm[v * 3], nrm[v * 3 + 1], nrm[v * 3 + 2], s[0], s[1], s[2], b[0], b[1], 1 - b[2]); map.set(v, t); } L.push(t); } };
     use(i0, idx[0]); use(i1, idx[1]);
   }
   for (const f of g.raw) f({ get n() { return V.n0; }, v: put, t: (a, b, c) => { idx[0].push(a, b, c); idx[1].push(a, b, c); } });
+  // every triangle gets one pair of paints, so the border between them can be drawn razor sharp
+  { const N0 = V.n0, memo = new Map(), W = new Map(); const pair = (ix) => { for (let i = 0; i < ix.length; i += 3) { W.clear(); for (let k = 0; k < 3; k++) { const o = ix[i + k] * 3, a = V.s[o], b = V.s[o + 1], t = V.s[o + 2]; W.set(a, (W.get(a) || 0) + 1 - t); if (t > 0) W.set(b, (W.get(b) || 0) + t); } const q = [...W].filter((e) => e[1] > 0.02).sort((x, y) => y[1] - x[1]); let A = q[0][0], B = q.length > 1 ? q[1][0] : A; if (A > B) [A, B] = [B, A];
+      for (let k = 0; k < 3; k++) { const v = ix[i + k], o = v * 3, a = V.s[o], b = V.s[o + 1], t = V.s[o + 2], wa = (a === A ? 1 - t : 0) + (b === A ? t : 0), wb = (a === B ? 1 - t : 0) + (b === B ? t : 0), nt = A === B ? 0 : wa + wb < 0.01 ? 0.5 : Math.round((wb / (wa + wb)) * 32) / 32, key = v + '_' + A + '_' + B + '_' + nt; let n = memo.get(key); if (n === undefined) { n = V.n0; put(V.p[o], V.p[o + 1], V.p[o + 2], V.n[o], V.n[o + 1], V.n[o + 2], A, B, nt, V.b[o], V.b[o + 1], V.b[o + 2]); memo.set(key, n); } ix[i + k] = n; } } }; pair(idx[0]); pair(idx[1]);
+    for (const k of ['p', 'n', 's', 'b']) V[k] = V[k].slice(N0 * 3); V.n0 -= N0; for (const L of idx) for (let i = 0; i < L.length; i++) L[i] -= N0; }
   // soft shadow in the folds and how thin the clay is
   const ao = new Float32Array(V.n0), th = new Float32Array(V.n0);
   for (let i = 0; i < V.n0; i++) {
@@ -340,17 +349,19 @@ export function bake(m, o = {}) {
     let occ = cache.get(key); if (!occ) { const P = m.groups.filter((h) => anc(g, h) && !hid.has(h.name) && !h.o.noOcc).flatMap((h) => h.P); occ = P.length ? new Coarse(P) : { at: () => 1 }; cache.set(key, occ); }
     const q = bakeGroup(m, g, occ, o); if (!q.V.n0) continue; for (let i = 0; i < q.V.n0; i++) for (let k = 0; k < 3; k++) { box[k] = min(box[k], q.V.p[i * 3 + k]); box[k + 3] = max(box[k + 3], q.V.p[i * 3 + k]); } G.push(q);
   }
+  for (const b of m.bones) if (!b.p) throw Error(`${m.id}: bone ${b.name} was never placed`);
+  const order = [], seen = new Set(), visit = (i) => { if (i < 0 || seen.has(i)) return; visit(m.bones[i].parent); seen.add(i); order.push(i); }; m.bones.forEach((_, i) => visit(i)); const bmap = []; order.forEach((o, i) => (bmap[o] = i)); // parents first
   const ext = [0, 1, 2].map((k) => box[k + 3] - box[k] || 1), chunks = [], groups = []; let at = 0;
   const add = (u8) => { const a = at; chunks.push(u8); at += u8.length; return [a, u8.length]; };
   for (const g of G) {
     // order for the vertex cache, then squeeze
     const A = Uint32Array.from(g.idx[0]), [remap, uniq] = MeshoptEncoder.reorderMesh(A, true, true), n = remap.length, B = Uint32Array.from(g.idx[1], (v) => remap[v]), P = new Uint16Array(uniq * 4), N = new Int16Array(uniq * 2), I = new Uint8Array(uniq * 4), W = new Uint8Array(uniq * 4);
-    for (let i = 0; i < n; i++) { const t = remap[i]; if (t === 0xffffffff) continue; for (let k = 0; k < 3; k++) P[t * 4 + k] = enc16((g.V.p[i * 3 + k] - box[k]) / ext[k]); const q = oct(g.V.n[i * 3], g.V.n[i * 3 + 1], g.V.n[i * 3 + 2]); N[t * 2] = q[0]; N[t * 2 + 1] = q[1]; I[t * 4] = g.V.s[i * 3]; I[t * 4 + 1] = g.V.s[i * 3 + 1]; I[t * 4 + 2] = g.V.b[i * 3]; I[t * 4 + 3] = g.V.b[i * 3 + 1]; W[t * 4] = Math.round(g.V.s[i * 3 + 2] * 255); W[t * 4 + 1] = Math.round(g.V.b[i * 3 + 2] * 255); W[t * 4 + 2] = Math.round(g.ao[i] * 255); W[t * 4 + 3] = Math.round(g.th[i] * 255); }
+    for (let i = 0; i < n; i++) { const t = remap[i]; if (t === 0xffffffff) continue; for (let k = 0; k < 3; k++) P[t * 4 + k] = enc16((g.V.p[i * 3 + k] - box[k]) / ext[k]); const q = oct(g.V.n[i * 3], g.V.n[i * 3 + 1], g.V.n[i * 3 + 2]); N[t * 2] = q[0]; N[t * 2 + 1] = q[1]; I[t * 4] = g.V.s[i * 3]; I[t * 4 + 1] = g.V.s[i * 3 + 1]; I[t * 4 + 2] = bmap[g.V.b[i * 3]]; I[t * 4 + 3] = bmap[g.V.b[i * 3 + 1]]; W[t * 4] = Math.round(g.V.s[i * 3 + 2] * 255); W[t * 4 + 1] = Math.round(g.V.b[i * 3 + 2] * 255); W[t * 4 + 2] = Math.round(g.ao[i] * 255); W[t * 4 + 3] = Math.round(g.th[i] * 255); }
     const u8 = (a) => new Uint8Array(a.buffer, a.byteOffset, a.byteLength), e = (a, sz) => add(MeshoptEncoder.encodeVertexBuffer(u8(a), uniq, sz)), ix = (a) => { const c = Uint32Array.from(a); return a.length ? add(MeshoptEncoder.encodeIndexBuffer(u8(c), c.length, 4)) : [0, 0]; };
     groups.push({ g: g.name, ...(g.node ? { at: g.node } : {}), ...(g.hide ? { hide: g.hide } : {}), v: uniq, i: [A.length, B.length], d: [e(P, 8), e(N, 4), e(I, 4), e(W, 4), ix(A), ix(B)] });
   }
   for (const q of m.slots) if (!q.c) throw Error(`${m.id}: no colour for paint ${q.name}`); if (m.slots.length > 64) throw Error(m.id + ': too many paints'); if (m.bones.length > 96) throw Error(m.id + ': too many bones');
-  const head = { id: m.id, box: box.map((v) => +v.toFixed(5)), bones: m.bones.map((b) => [b.name, b.parent, ...b.p.map((v) => +v.toFixed(4))]), slots: m.slots, groups, ...m.meta };
+  const head = { id: m.id, box: box.map((v) => +v.toFixed(5)), bones: order.map((o) => { const b = m.bones[o]; return [b.name, b.parent < 0 ? -1 : bmap[b.parent], ...b.p.map((v) => +v.toFixed(4))]; }), slots: m.slots, groups, ...m.meta };
   const data = new Uint8Array(at); let q = 0; for (const c of chunks) { data.set(c, q); q += c.length; }
   return { head, data, stats: { v: groups.reduce((s, g) => s + g.v, 0), t0: groups.reduce((s, g) => s + g.i[0] / 3, 0), t1: groups.reduce((s, g) => s + g.i[1] / 3, 0) } };
 }
