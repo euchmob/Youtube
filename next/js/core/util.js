@@ -43,6 +43,7 @@ export function rng(seed) {
     t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
     return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
   };
+  f.state = () => a; f.seed = (v) => { a = v >>> 0; };
   f.range = (lo, hi) => lo + (hi - lo) * f();
   f.int = (lo, hi) => Math.floor(lo + (hi - lo + 1) * f());
   f.pick = (arr) => arr[Math.floor(f() * arr.length)];

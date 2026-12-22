@@ -143,7 +143,7 @@ export const HEROES = {
   },
   meownja: {
     cost: 170, k: 'sharp', air: 1, ground: 1, dmg: 27, rate: 0.95, range: 3, col: '#ff4a5e', sees: 1, role: ['חושף נסתרים', 'Reveals the hidden'], good: ['hidden', 'line'], bad: ['armor'],
-    n: ["מיאונינג'ה", 'Meownja'], d: ['שוריקן שעובר דרך כולם. היחידה שרואה מובים נסתרים.', 'A shuriken that cuts through everyone. The only one who sees hidden mobs.'],
+    n: ["מיאונינג'ה", 'Meownja'], d: ['שוריקן שעובר דרך כולם. היחידה שרואה נסתרים מרחוק.', 'A shuriken that cuts through everyone. The only one who sees hidden mobs from afar.'],
     q: [['מיאו. זהו.', 'Meow. That is all.'], ['לא ראית כלום', 'You saw nothing'], ['נחתתי על הרגליים', 'Landed on my feet']],
     t: {
       L: ['🌀', ['שוריקן ענק', 'Giant Shuriken'], ['יוצא, חוזר, וחותך פעמיים.', 'Goes out, comes back, and cuts twice.']],
