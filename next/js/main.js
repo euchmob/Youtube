@@ -3,6 +3,9 @@ import { App } from './ui/app.js';
 import { homeScreen } from './ui/home.js';
 import { $, h, wait, load } from './ui/dom.js';
 import { L } from './core/lang.js';
+import { newRun, worldOf } from './core/run.js';
+import { battleScreen } from './ui/battle.js';
+import { resultScreen } from './ui/result.js';
 
 const LOAD = [['מחממים את התנור', 'Preheating the oven'], ['סופרים שוקולד צ׳יפס', 'Counting chocolate chips'], ['מעירים את הדמויות', 'Waking up the heroes'], ['מותחים את השבילים', 'Rolling out the roads'], ['מחביאים פירורי זהב', 'Hiding golden crumbs'], ['מזהירים את הסליימים', 'Warning the slimes'], ['מנפחים את הברווז הענק', 'Inflating the giant duck'], ['מורחים לדרקון קרם לחות', 'Moisturising the dragon']];
 const fail = (e) => { console.error(e); const m = $('#boot .msg'); if (m) m.textContent = document.documentElement.dir === 'rtl' ? 'משהו נשבר. רעננו את הדף.' : 'Something broke. Please reload.'; };
@@ -13,7 +16,9 @@ async function boot() {
   // sound starts with the first tap, and the browser is asked to keep our storage
   let kept = false; const unlock = () => { app.audio.unlock(); if (!kept) { kept = true; try { navigator.storage?.persist?.()?.catch?.(() => {}); } catch { /* fine without it */ } } }; for (const e of ['pointerup', 'touchend', 'click', 'keydown']) addEventListener(e, unlock, { passive: true }); document.addEventListener('pointerdown', (e) => { const b = e.target.closest?.('button'); if (b && !b.dataset.quiet) app.audio.play('tap', { vol: 0.6 }); }, { passive: true });
   const re = () => { app.layout(); clearTimeout(re.t); re.t = setTimeout(() => app.layout(), 260); }; new ResizeObserver(re).observe(document.documentElement); addEventListener('resize', re); addEventListener('orientationchange', () => setTimeout(re, 80));
-  app.home = (o) => app.go(homeScreen(o), { cut: o?.cut, again: o?.again }); app.menu ||= (n) => app.toast('gear', n); app.progress = ((p) => (f) => { p.call(app, f); if ($('#boot')) step(0.2 + 0.78 * f); })(app.progress); await app.go(homeScreen({ first: 1 }), { cut: true, again: 1 }); app.run(); step(1); await wait(0.12); const B = $('#boot'); B.classList.add('bye'); setTimeout(() => B.remove(), 600);
+  app.home = (o) => app.go(homeScreen(o), { cut: o?.cut, again: o?.again }); // a game: { kind: 'level' | 'endless', L, tier, heat, arena } or { run } to go on with a kept one
+  app.play = (o) => { const run = o.run || newRun(app.save, o); return app.go(battleScreen(run, o), {}); }; app.resume = () => { const r = app.save.d.run; if (r) app.play({ run: r }); }; app.result = (run, g, out) => app.go(resultScreen(run, g, out)); void worldOf;
+  app.menu = (n, o) => { if (n === 'endless') app.play({ kind: 'endless', heat: 0, arena: (Math.random() * 6) | 0 }); else if (n === 'levels') app.play({ kind: 'level', L: o?.L ?? app.save.next, tier: 0 }); else app.toast('gear', n); }; app.progress = ((p) => (f) => { p.call(app, f); if ($('#boot')) step(0.2 + 0.78 * f); })(app.progress); await app.go(homeScreen({ first: 1 }), { cut: true, again: 1 }); app.run(); step(1); await wait(0.12); const B = $('#boot'); B.classList.add('bye'); setTimeout(() => B.remove(), 600);
   // leaving and coming back
   const keep = () => { app.scr?.pause?.(); app.save.flush(); }; document.addEventListener('visibilitychange', () => { app.audio.sleep(document.hidden); if (document.hidden) keep(); else app.awake?.(); }); addEventListener('pagehide', keep);
   // the page itself never scrolls, zooms or selects

@@ -47,7 +47,7 @@ export class Land {
   side(a, d) { const q = ((a % 1) + 1) % 1 * 4, s = Math.floor(q), f = (q - s) * 2 - 1, [u, v] = [[f, -1], [1, f], [-f, 1], [-1, -f]][s], [x, z] = this.rim(u, v), g = 1 / Math.hypot(x / HX / HX, z / HZ / HZ), n = (x / HX / HX) * g, m = (z / HZ / HZ) * g, l = Math.hypot(n, m), w = this._bulge(x, z, d); return [x + (n / l) * w, this.y(x, z) - 0.05 - d, z + (m / l) * w, n / l, m / l]; }
   _bulge(x, z, d) { return (noise2(x * 1.7 + z * 1.3 + 40, d * 1.6 + this.off[0]) - 0.5) * 0.24 * smooth(0, 0.3, d) + 0.05 * smooth(0, 0.06, d) * smooth(0.5, 0.1, d) - d * 0.13 - smooth(1.8, DEEP, d) * 0.35; }
   // is this point on solid ground, and how far from the border (0..1 of the way out)
-  inland(x, z) { const q = Math.max(Math.abs(x) / HX, Math.abs(z) / HZ) || 1e-3, [a, b] = this.rim(x / HX / q, z / HZ / q); return Math.hypot(a, b) - Math.hypot(x, z); }
+  inland(x, z) { if (x * x + z * z < 1e-8) x = 1e-4; const q = Math.max(Math.abs(x) / HX, Math.abs(z) / HZ) || 1e-3, [a, b] = this.rim(x / HX / q, z / HZ / q); return Math.hypot(a, b) - Math.hypot(x, z); }
 
   // mesh of the top (regular squares that bend towards the border), the cut sides and the belly
   mesh(step = 0.115) {

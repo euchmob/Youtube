@@ -24,7 +24,7 @@
   if (app) d.classList.add('app');
   window.fit = function () {
     var r = d.getBoundingClientRect(), w = Math.round(r.width || innerWidth), h = Math.round(r.height || innerHeight), turn = h > w * 1.02 ? (window.flipped ? -1 : 1) : 0, W = turn ? h : w, H = turn ? w : h, k = Math.min(2.1, Math.max(0.6, Math.min(H / 390, W / 760))), s = d.style;
-    s.fontSize = (10 * k).toFixed(3) + 'px'; s.setProperty('--W', W + 'px'); s.setProperty('--H', H + 'px'); s.setProperty('--wr', (W / k / 10).toFixed(2)); s.setProperty('--hr', (H / k / 10).toFixed(2));
+    s.fontSize = (10 * k).toFixed(3) + 'px'; s.setProperty('--k', k.toFixed(3)); s.setProperty('--W', W + 'px'); s.setProperty('--H', H + 'px'); s.setProperty('--wr', (W / k / 10).toFixed(2)); s.setProperty('--hr', (H / k / 10).toFixed(2));
     s.setProperty('--turn', turn === 1 ? 'translate(' + w + 'px,0) rotate(90deg)' : turn === -1 ? 'translate(0,' + h + 'px) rotate(-90deg)' : 'none'); d.classList.toggle('t1', turn === 1); d.classList.toggle('t2', turn === -1);
     return { w: w, h: h, W: W, H: H, k: k, turn: turn };
   };

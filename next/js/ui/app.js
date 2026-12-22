@@ -24,7 +24,9 @@ export class App {
   options() { const s = this.save.d.set; this.stage.numbers = !!s.num; if (this.stage.V) this.stage.V.numbers = !!s.num; this.stage.R.shaky = s.shake ? 1 : 0; this.audio.solo = !!s.solo; this.audio.setVol('sfx', s.sfx); this.audio.setVol('music', s.music); }
 
   // ---- size, and which way is up ------------------------------------------------------------------------------
-  layout() { const f = window.fit(); Object.assign(this, { k: f.k, turn: f.turn, W: f.W, H: f.H, sw: f.w, sh: f.h }); if (this.eng) { this.eng.resize(f.W, f.H); this.stage.R.frame(this.stage.pad || [0, 0, 0, 0]); } this.scr?.resize?.(); for (const p of this.panels) p.resize?.(); }
+  layout() { const f = window.fit(); Object.assign(this, { k: f.k, turn: f.turn, W: f.W, H: f.H, sw: f.w, sh: f.h }); this.notch(); if (this.eng) { this.eng.resize(f.W, f.H); this.stage.R.frame(this.stage.pad || [0, 0, 0, 0]); } this.scr?.resize?.(); for (const p of this.panels) p.resize?.(); }
+  // iPhones report the same margin on both long sides, but the camera is only on one: the other side may use its space
+  notch() { const s = this.ui.style; s.setProperty('--el', ''); s.setProperty('--er', ''); const c = getComputedStyle(this.ui), l = parseFloat(c.paddingLeft) || 0, r = parseFloat(c.paddingRight) || 0, o = this.turn ? (this.turn === 1 ? 90 : -90) : window.orientation ?? screen.orientation?.angle ?? 0, left = o === 90, right = o === -90 || o === 270, k = 0.86; s.setProperty('--el', (right && !left ? Math.min(l, 20) : l * k) + 'px'); s.setProperty('--er', (left ? Math.min(r, 20) : r * k) + 'px'); }
   // where a finger is on the game's own screen
   map(e) { return this.turn === 1 ? [e.clientY, this.sw - e.clientX] : this.turn === -1 ? [this.sh - e.clientY, e.clientX] : [e.clientX, e.clientY]; }
   // the same for an element's box: [x, y, w, h]
@@ -46,8 +48,8 @@ export class App {
   async lift() { const c = this.curtain; c.className = 'gone'; this.audio.play('whoosh', { vol: 0.45, rate: 1.2 }); await wait(0.42); c.className = ''; }
 
   // ---- panels over the screen ----------------------------------------------------------------------------------
-  // p: { el, close?(), dim, cls }. Tapping beside it closes it unless `stay`
-  open(p) { const shade = h('div.shade' + (p.dim === false ? '.clear' : ''), { click: (e) => { if (e.target === shade && !p.stay) this.close(p); } }, p.el); p.host = p.el; p.el = shade; this.panels.push(p); this.ui.append(shade); p.resize?.(); return p; }
+  // p: { el, close?(), dim, cls ('.dark') }. Tapping beside it closes it unless `stay`
+  open(p) { const shade = h('div.shade' + (p.dim === false ? '.clear' : '') + (p.cls || ''), { click: (e) => { if (e.target === shade && !p.stay) this.close(p); } }, p.el); p.host = p.el; p.el = shade; this.panels.push(p); this.ui.append(shade); p.resize?.(); return p; }
   close(p = this.panels[this.panels.length - 1]) { const i = this.panels.indexOf(p); if (i < 0) return; this.panels.splice(i, 1); p.el.classList.add('bye'); p.el.style.pointerEvents = 'none'; setTimeout(() => p.el.remove(), 220); p.close?.(); }
   // a yes / no question. Resolves to true or false
   ask(title, text, yes, no = L('לא עכשיו', 'Not now'), o = {}) { return new Promise((r) => { let done = 0; const end = (v) => { if (done) return; done = 1; this.close(p); r(v); }, p = this.open({ el: h('div.paper.askbox', o.icon ? ic(o.icon, 'big') : null, h('h2', title), text ? h('p', text) : null, h('div.row.mid', h('button.btn.plain', { click: () => end(false) }, no), h('button.btn' + (o.red ? '.red' : '.green'), { click: () => end(true) }, yes))), close: () => end(false) }); }); }
