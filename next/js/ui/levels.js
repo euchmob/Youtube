@@ -8,7 +8,7 @@ import { MOB_PIC } from '../data/mobpics.js';
 import { MAPS, ARENAS } from '../data/levels.js';
 import { Game } from '../sim/game.js';
 import { WAVES, levelWaves, endlessWaves } from '../sim/waves.js';
-import { landSeed, seedNow } from '../core/run.js';
+import { landSeed, seedNow, PEP, pepKey } from '../core/run.js';
 import { KIC, weakTo, toughTo, spellPic } from './battle.js';
 
 // strengths that are not about one kind of mob
@@ -73,7 +73,7 @@ export const prepScreen = (o) => (app) => {
   // ---- the team
   const tray = h('div.team'), warn = h('div.warn'), team = () => {
     clear(tray); for (let i = 0; i < 6; i++) { const id = d.deck[i], f = id && fit(id, foes); tray.append(h('button.slot' + (id ? '' : '.none'), { style: { '--c': id ? HEROES[id].col : '#fff' }, click: () => edit(id) }, id ? [heroPic(id), h('i.kd', ic(KIC[HEROES[id].k])), f.score > 0.25 ? h('i.th', '👍') : f.score < -0.25 ? h('i.th.bad', '👎') : null] : h('b', '+'))); } tray.append(h('span.sep')); for (let i = 0; i < 3; i++) { const id = d.mag[i]; if (id || S.magic.length > i) tray.append(h('button.slot.sp' + (id ? '' : '.none'), { style: { '--c': id ? SPELLS[id].col : '#fff' }, click: () => edit(null, id) }, id ? spellPic(id) : h('b', '+'))); }
-    const a = advice(S, foes); clear(warn).append(...a.map(([i, t]) => h('span', i, ' ', t))); warn.classList.toggle('show', a.length > 0);
+    const a = advice(S, foes), pep = lvl ? d.pep[pepKey(o.L, tier)] || 0 : 0; clear(warn).append(pep ? h('span.pep', '🥛 ', L('סבתא מעודדת: ', 'Grandma cheers: '), h('b.num', `+${Math.round(pep * PEP * 100)}%`), L(' כוח בשלב הזה', ' power on this level')) : '', ...a.map(([i, t]) => h('span', i, ' ', t))); warn.classList.toggle('show', a.length > 0 || pep > 0);
   }, edit = (id, sp) => deckPanel(app, { foes, id, sp, done: () => { S.write(); team(); } });
   // ---- how hard
   const side = h('div.pside'), sideUp = () => {

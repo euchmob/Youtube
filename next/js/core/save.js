@@ -6,7 +6,7 @@ import { SPELL_IDS, SPELLS, LEAGUES, masteryDmg, leagueOf, LESSON, PERK } from '
 
 const KEY = 'the-last-cookie-2', OLD = 'the-last-cookie', N = 24;
 const fresh = () => ({
-  v: 2, n: 0, at: 0, chips: 0, earned: 0, spent: 0, star: Array(N).fill(0), best: { w: 0, maps: {}, heat: {} }, heat: 0, deck: ['foxy', 'boom', 'pengwiz', 'falafel'], mag: ['meteor'], hero: {}, perks: {}, mobs: {}, cards: {}, duos: {}, react: {}, boss: {}, ach: {}, crumbs: {}, fresh: {},
+  v: 2, n: 0, at: 0, chips: 0, earned: 0, spent: 0, star: Array(N).fill(0), best: { w: 0, maps: {}, heat: {} }, heat: 0, deck: ['foxy', 'boom', 'pengwiz', 'falafel'], mag: ['meteor'], hero: {}, perks: {}, mobs: {}, cards: {}, duos: {}, react: {}, boss: {}, ach: {}, crumbs: {}, fresh: {}, pep: {},
   duel: { tr: 0, top: 0, win: 0, loss: 0, row: 0, bestRow: 0, name: [], face: 'foxy', id: '', key: '', link: '', pals: {}, prize: 0, seen: 0 }, stats: { wins: 0, losses: 0, runs: 0, kills: 0, bosses: 0, perfect: 0, combo: 0, chickens: 0, pigs: 0, time: 0, secrets: 0, ults: 0, duelWins: 0, duels: 0 },
   run: null, tut: {}, last: 0, set: { lang: -1, sfx: 1, music: 0.7, solo: 1, num: 1, shake: 1, q: -1, flip: 0, left: 0 },
 });
@@ -16,7 +16,7 @@ const most = (a, b) => { for (const k in b) if (obj(b[k])) a[k] = most(obj(a[k])
 export function merge(a, b) { // a and b are saves; the one that was written later decides about money, deck and settings
   if (!b) return a; if (!a) return b; let x = a, y = b; if ((b.n || 0) > (a.n || 0) || ((b.n || 0) === (a.n || 0) && (b.at || 0) > (a.at || 0))) { x = b; y = a; } if ((x.wiped || 0) > (y.at || 0)) return x; if ((y.wiped || 0) > (x.at || 0)) return y;
   x = fill(JSON.parse(JSON.stringify(x)), fresh()); y = fill(JSON.parse(JSON.stringify(y)), fresh()); const gain = Math.max(0, y.earned - x.earned);
-  x.star = x.star.map((v, i) => Math.max(v, y.star[i] || 0)); for (const k of ['best', 'perks', 'mobs', 'cards', 'duos', 'react', 'boss', 'ach', 'stats', 'tut']) most(x[k], y[k]); x.heat = Math.max(x.heat, y.heat); for (const k in y.crumbs) x.crumbs[k] = (x.crumbs[k] || 0) | y.crumbs[k];
+  x.star = Array.from({ length: Math.max(N, x.star.length, y.star.length) }, (_, i) => Math.max(+x.star[i] || 0, +y.star[i] || 0)); for (const k of ['best', 'perks', 'mobs', 'cards', 'duos', 'react', 'boss', 'ach', 'stats', 'tut']) most(x[k], y[k]); x.heat = Math.max(x.heat, y.heat); for (const k in y.crumbs) x.crumbs[k] = (x.crumbs[k] || 0) | y.crumbs[k];
   for (const id in y.hero) { const p = (x.hero[id] ||= { xp: 0, les: 0, seen: 0, n: 0 }), q = y.hero[id]; p.xp = Math.max(p.xp, q.xp || 0); p.les |= q.les || 0; p.seen |= q.seen || 0; p.n = Math.max(p.n, q.n || 0); } if (gain > 0) { x.earned += gain; x.chips += gain; } if (!x.duel.key && y.duel.key) for (const k of ['key', 'id', 'link', 'name', 'face', 'tr', 'top', 'win', 'loss', 'row']) x.duel[k] = y.duel[k]; for (const k of ['bestRow', 'prize', 'seen']) x.duel[k] = Math.max(x.duel[k] || 0, y.duel[k] || 0); x.duel.pals = { ...y.duel.pals, ...x.duel.pals }; return x;
 }
 

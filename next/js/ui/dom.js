@@ -20,7 +20,7 @@ export const txt = (e, s) => { if (e.textContent !== s) e.textContent = s; };
 const IMG = new URL('../../img/', import.meta.url).href, ROWS = Math.ceil(ICON_IDS.length / ICON_COLS), at = Object.fromEntries(ICON_IDS.map((k, i) => [k, i]));
 const cell = (e, file, i, c, r) => { const s = e.style; s.backgroundImage = `url(${IMG}${file}.webp)`; s.backgroundSize = `${c * 100}% ${r * 100}%`; s.backgroundPosition = `${c > 1 ? ((i % c) / (c - 1)) * 100 : 0}% ${r > 1 ? (((i / c) | 0) / (r - 1)) * 100 : 0}%`; return e; };
 // a sculpted icon
-export const ic = (k, cls = '') => (at[k] === undefined ? h('i.ic.em' + (cls ? '.' + cls : ''), k) : cell(h('i.ic' + (cls ? '.' + cls : '')), 'icons', at[k], ICON_COLS, ROWS));
+export const ic = (k, cls = '') => (at[k] === undefined ? (/^[a-z]{2,}$/.test(k) && LINE[k] ? line(k, cls) : h('i.ic.em' + (cls ? '.' + cls : ''), k)) : cell(h('i.ic' + (cls ? '.' + cls : '')), 'icons', at[k], ICON_COLS, ROWS));
 export const setIc = (e, k) => cell(e, 'icons', at[k], ICON_COLS, ROWS);
 // a hero in one of its fifteen forms
 export const PATHS = ['', 'L', 'R', 'LL', 'LR', 'RL', 'RR', 'LLL', 'LLR', 'LRL', 'LRR', 'RLL', 'RLR', 'RRL', 'RRR'];
