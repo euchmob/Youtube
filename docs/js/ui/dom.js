@@ -32,7 +32,8 @@ export const letterPic = (l, i, cls = '') => cell(h('i.let' + (cls ? '.' + cls :
 export const mapPic = (i, cls = '') => { const e = h('i.mp' + (cls ? '.' + cls : '')); e.style.backgroundImage = `url(${IMG}map-${i}.webp)`; return e; };
 // makes sure a picture is there before a screen opens. Never waits long
 const seen = new Map();
-export const load = (...files) => Promise.race([Promise.all(files.map((f) => { let p = seen.get(f); if (!p) { const i = new Image(); i.src = IMG + f + '.webp'; p = (i.decode ? i.decode() : new Promise((r) => { i.onload = i.onerror = r; })).catch(() => seen.delete(f)); seen.set(f, p); } return p; })), wait(4)]);
+const alive = new Set(); // as long as somebody holds the picture, the styles that use it do not ask the network again
+export const load = (...files) => Promise.race([Promise.all(files.map((f) => { let p = seen.get(f); if (!p) { const i = new Image(); alive.add(i); i.src = IMG + f + '.webp'; p = (i.decode ? i.decode() : new Promise((r) => { i.onload = i.onerror = r; })).catch(() => seen.delete(f)); seen.set(f, p); } return p; })), wait(4)]);
 
 // line drawings for plain controls
 const s = (b, w = 2.6) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${w}" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true">${b}</svg>`;

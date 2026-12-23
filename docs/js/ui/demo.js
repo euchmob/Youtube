@@ -10,9 +10,10 @@ import { rng } from '../core/util.js';
 export function spots(g, range = 2.6) { const out = [], b = [0, 0, 0, 0, 0]; for (let r = 0; r < 9; r++) for (let c = 0; c < 16; c++) { if (!g.canPlace(c, r)) continue; let n = 0; for (const P of g.paths) for (let d = 2; d < P.len - 1; d += 0.5) { P.at(d, b); const q = Math.hypot(b[0] - tx(c), b[1] - tz(r)); if (q < range) n += 1; if (q < 0.8) n -= 0.5; } out.push([c, r, n]); } return out.sort((x, y) => y[2] - x[2]); }
 
 export class Demo {
+  // loved: heroes this player has used. Somebody new sees the four that the first level brings anyway, so nothing is fetched twice
   constructor(seed, w, loved = []) {
     const R = (this.R = rng(seed)), L = w * 4 + R.int(0, 2), pool = MOB_IDS.filter((id) => MOBS[id].w === w && !MOBS[id].boss && !['digger', 'fisher', 'cotton', 'captcha', 'incognito', 'cupcake'].includes(id)); this.hp = 5; this.w = w; this.L = L; this.seed = seed;
-    const team = [...R.shuffle(loved.slice()).slice(0, 3), ...R.shuffle(HERO_IDS.filter((id) => !loved.includes(id)))]; const show = ['draky', 'uni', 'tako', 'blorp', 'viking', 'panda', 'robo', 'chompy']; if (!team.slice(0, 7).some((id) => show.includes(id))) team.splice(1, 0, R.pick(show)); this.team = [...new Set(team)].filter((id) => id !== 'bzzz' || w !== 4);
+    const team = [...(loved.length ? R.shuffle(loved.slice()).slice(0, 3) : HERO_IDS.slice(0, 4)), ...R.shuffle(HERO_IDS.filter((id, i) => !loved.includes(id) && (loved.length || i > 3)))]; const show = ['draky', 'uni', 'tako', 'blorp', 'viking', 'panda', 'robo', 'chompy']; if (!team.slice(0, 7).some((id) => show.includes(id))) team.splice(loved.length ? 1 : 4, 0, R.pick(show)); this.team = [...new Set(team)].filter((id) => id !== 'bzzz' || w !== 4);
     this.g = new Game({ mode: 'demo', map: MAPS[L], seed, world: w, deck: HERO_IDS, gold: 1e9, lives: 999, wait: 0, waves: (n) => { const a = R.pick(pool), b = R.pick(pool), k = this.hp; return { w: n, groups: [{ type: a, n: MOBS[a].t.includes('big') ? 5 : 9, gap: MOBS[a].t.includes('big') ? 1.9 : 1, hp: k, delay: 0, bounty: 0 }, { type: b, n: MOBS[b].t.includes('big') ? 4 : 7, gap: MOBS[b].t.includes('big') ? 2 : 1.1, hp: k, delay: 6, bounty: 0 }], purse: 0 }; } });
     this.mobs = [...new Set(pool)].slice(0, 9); this.t = 0; this.next = 0.5; this.sp = spots(this.g); this.used = []; this.first = this.team.slice(0, 4);
   }

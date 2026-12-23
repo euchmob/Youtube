@@ -65,7 +65,7 @@ export const HEROES = {
       RL: ['📉', ['כפור עמוק', 'Bitter Cold'], ['הקור מוריד גם אחוז מהחיים המלאים. מעולה נגד גדולים.', 'The cold also takes a share of full health. Great against big ones.']],
       RR: ['🪞', ['קרח מחזיר', 'Bouncing Ice'], ['הרומח קופץ ממוב קפוא למוב הבא.', 'The lance bounces from one frozen mob to the next.']],
       LLL: ['💎', ['רסיסים', 'Shatter'], ['קפואים שמתים מתנפצים לרסיסים שפוגעים מסביב.', 'Frozen mobs that die burst into shards.']],
-      LLR: ['🌍', ['עידן הקרח', 'Ice Age'], ['כל 12 שניות כל המפה קופאת לשנייה וחצי.', 'Every 12 seconds the whole map freezes for a second and a half.']],
+      LLR: ['🌍', ['עידן הקרח', 'Ice Age'], ['כל 16 שניות כל המפה קופאת לשנייה וחצי.', 'Every 16 seconds the whole map freezes for a second and a half.']],
       LRL: ['☃️', ['צבא שלג', 'Snow Army'], ['אנשי השלג זורקים כדורי שלג.', 'The snowmen throw snowballs.']],
       LRR: ['🌕', ['כדור שלג ענק', 'Giant Snowball'], ['כדור ענק מתגלגל אחורה בשביל ואוסף את כולם.', 'A giant ball rolls back up the road and gathers everyone.']],
       RLL: ['⚰️', ['דום לב', 'Cold Heart'], ['מי שנשאר לו פחות מ־20% חיים נגמר במקום.', 'Anyone under 20% health is finished on the spot.']],
