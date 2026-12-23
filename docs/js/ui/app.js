@@ -68,7 +68,7 @@ export class App {
   // steps the quality down when frames are slow, but not when the phone is only saving power (30 frames cap)
   watch(ms) {
     if (!this.autoQ || !this.scr?.heavy || this.cover || ms > 200) { this.ft.length = 0; return; } this.ft.push(ms); if (this.ft.length < 100) return; const S = this.ft.slice().sort((a, b) => a - b), m = S[50]; this.ft.length = 0; const e = this.eng;
-    if (this.tried) { if (m > this.tried.ms * 0.87) { e.setQuality(this.tried.q); this.autoQ = false; } this.tried = null; return; } if (m > 21.5 && e.q > 0) { if (++this.slowN < 2) return; this.slowN = 0; this.tried = { ms: m, q: e.q }; e.setQuality(e.q - 1); } else this.slowN = 0;
+    if (this.tried) { if (m > this.tried.ms * 0.87) { if (e.q > 0) { e.setQuality(e.q - 1); return; } e.setQuality(this.tried.q); this.autoQ = false; } this.tried = null; return; } if (m > 21.5 && e.q > 0) { if (++this.slowN < 2) return; this.slowN = 0; this.tried = { ms: m, q: e.q }; e.setQuality(e.q - 1); } else this.slowN = 0;
   }
   // numbers that count up when they change
   count(el, to, o = {}) { const from = o.from ?? (+el.dataset.v || 0); el.dataset.v = to; if (from === to || !el.isConnected) { el.textContent = (o.f || String)(to); return; } const t0 = performance.now(), T = (o.t || 0.7) * 1000, f = (now) => { if (+el.dataset.v !== to) return; const u = clamp((now - t0) / T), e = 1 - (1 - u) ** 3; el.textContent = (o.f || String)(Math.round(from + (to - from) * e)); if (u < 1) requestAnimationFrame(f); }; requestAnimationFrame(f); kick(el, 'bump'); }
