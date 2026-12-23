@@ -1,0 +1,28 @@
+<!doctype html><meta charset="utf-8"><title>brand</title><style>body{margin:0;background:#667}canvas{display:block}#c{display:none}</style><canvas id="c"></canvas><div id="s" style="display:flex;flex-wrap:wrap;gap:8px"></div>
+<script type="module">
+// Draws the app icon, the loading cookie and the picture that links show. Used by art/brand.mjs only.
+import { Engine } from '../next/js/gfx/engine.js'; import { Assets } from '../next/js/gfx/assets.js'; import { heroPose, bodyPose, eyes } from '../next/js/view/anim.js'; import { auto } from '../next/js/gfx/auto.js';
+const e = new Engine(document.querySelector('#c')); e.resize(64, 64); const A = new Assets(e), TAU = Math.PI * 2;
+const canvas = (w, h) => Object.assign(document.createElement('canvas'), { width: Math.round(w), height: Math.round(h) }), FACES = ['happy', 'scared', 'calm', 'cry'], BITES = ['s1', 's2', 's3', 's4'];
+const img = (src) => new Promise((r, j) => { const i = new Image(); i.onload = () => r(i); i.onerror = j; i.src = src; });
+const pose = { cookie: (o) => (p, b, v) => { const f = o.face; if (f === 'happy') p.rot(b.armL, 0, 0, 1.7).rot(b.armR, 0, 0, -1.5); else if (f === 'scared') p.rot(b.armL, -1.8, 0, -0.4).rot(b.armR, -1.8, 0, 0.4); auto(p, v, 1.1, 1); eyes(p, b, 1.1, 0.4); },
+  hero: (o) => (p, b, v) => heroPose(p, v, o.id, o.path || '', { t: o.t ?? 1.15, s: 0.4, a: o.a ?? 9, w: 0, on: o.on ?? 0, n: 0, cast: 1, full: 0, wide: 0.4 }), mob: (o) => (p, b, v) => bodyPose(p, v, v.model.h, { ph: o.ph ?? 1.1, t: 1.15, s: 0.4 }, o.mv ?? 0.5, o.opt) };
+// one figure, cut out: { id, path, kind, face, bites, yaw, el, w, h, … }
+const figure = async (o) => { await A.one(o.id); const c = canvas(o.w, o.h || o.w), k = o.kind || (o.id === 'cookie' ? 'cookie' : 'mob'); e.portrait(o.id, { yaw: 0.25, el: 0.08, ...o, size: [c.width, c.height], ss: 2, canvas: c, hide: o.id === 'cookie' ? [...FACES.filter((f) => f !== (o.face || 'calm')), ...BITES.filter((_, i) => i >= (o.bites || 0) || i < (o.bites || 0) - 1)] : o.hide, pose: pose[k](o) }); return c; };
+const put = (x, c, px, py, s = 1, r = 0, sh = 0) => { x.save(); x.translate(px, py); x.rotate(r); x.scale(s, Math.abs(s)); if (sh) { x.shadowColor = 'rgba(40,0,60,.55)'; x.shadowBlur = sh; x.shadowOffsetY = sh * 0.5; } x.drawImage(c, -c.width / 2, -c.height / 2); x.restore(); };
+const rays = (x, cx, cy, R, n, col, a0 = 0) => { x.fillStyle = col; for (let i = 0; i < n; i++) { const a = a0 + (i / n) * TAU, b = a + TAU / n / 2; x.beginPath(); x.moveTo(cx, cy); x.lineTo(cx + Math.cos(a) * R, cy + Math.sin(a) * R); x.lineTo(cx + Math.cos(b) * R, cy + Math.sin(b) * R); x.fill(); } };
+const glow = (x, cx, cy, r, c0, c1) => { const g = x.createRadialGradient(cx, cy, 0, cx, cy, r); g.addColorStop(0, c0); g.addColorStop(1, c1); x.fillStyle = g; x.fillRect(cx - r, cy - r, r * 2, r * 2); };
+window.make = {
+  // zoom < 1 leaves the wider border that round Android icons need
+  async icon(S, zoom = 1, small = 0) {
+    const c = canvas(S, S), x = c.getContext('2d'), k = S / 1024, g = x.createRadialGradient(S * 0.5, S * 0.4, 0, S * 0.5, S * 0.5, S * 0.78); g.addColorStop(0, '#ffb0dc'); g.addColorStop(0.42, '#d94cc0'); g.addColorStop(1, '#4a1a96'); x.fillStyle = g; x.fillRect(0, 0, S, S); rays(x, S / 2, S * 0.5, S, 12, 'rgba(255,255,255,.13)', 0.13); glow(x, S / 2, S * 0.46, S * 0.5, 'rgba(255,244,200,.75)', 'rgba(255,220,180,0)');
+    x.save(); x.translate(S / 2, S / 2); x.scale(zoom, zoom); x.translate(-S / 2, -S / 2);
+    const ck = await figure({ id: 'cookie', face: 'scared', bites: small ? 0 : 1, w: 1500 * k, h: 1500 * k, yaw: 0.12, el: 0.1, zoom: 1.12 }); put(x, ck, S * 0.5, S * 0.47, 0.78, -0.05, 46 * k);
+    if (!small) { const gb = await figure({ id: 'goblin', w: 900 * k, h: 900 * k, yaw: 0.95, el: 0.02, zoom: 1.0 }), sl = await figure({ id: 'slime', w: 700 * k, h: 700 * k, yaw: -0.75, el: 0.04 }); put(x, gb, S * 0.17, S * 0.93, 0.66, 0.12, 30 * k); put(x, sl, S * 0.85, S * 0.93, 0.60, -0.08, 30 * k); }
+    x.restore(); return c;
+  },
+  async boot(S) { return figure({ id: 'cookie', face: 'happy', w: S, h: S, yaw: 0.22, el: 0.08 }); },
+  async sheet() { const c = canvas(1500, 900), x = c.getContext('2d'); x.fillStyle = '#7a8ad0'; x.fillRect(0, 0, 1500, 900); const L = [{ id: 'cookie', face: 'scared', bites: 1 }, { id: 'cookie', face: 'scared', bites: 2 }, { id: 'goblin' }, { id: 'slime' }, { id: 'draky', kind: 'hero', path: 'LL' }]; for (let i = 0; i < L.length; i++) put(x, await figure({ ...L[i], w: 300, h: 300 }), 150 + i * 300, 150); const a = await make.icon(512), b = await make.icon(512, 0.8), s = await make.icon(96, 1.15, 1); put(x, a, 270, 600); put(x, b, 800, 600); put(x, await make.icon(120), 1130, 420); put(x, await make.icon(60), 1240, 420); put(x, s, 1340, 420); return c; },
+};
+window.data = (c, t, q) => c.toDataURL(t, q); window.ready = true;
+</script>

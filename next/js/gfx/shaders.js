@@ -89,6 +89,8 @@ float skin(int id,vec3 p,vec3 n,float k,inout Mat m,vec3 V){
     float f=pow(1.-abs(dot(n,V)),1.5); vec3 ir=.5+.5*cos(6.283*(vec3(.0,.33,.67)+f*1.1+n.y*.15)); m.col=mix(m.col,m.col*.6+ir*m.col*.9+ir*.08,k*.6); h=n3(p*.8).y*.4;
   }else if(id==21){ // paper, comic dots
     vec2 u=domUV(p,n)*1.4; float d=length(fract(u)-.5); h=.5; m.col*=mix(1.,.88+.14*smoothstep(.26,.3,d),k); m.ro=1.;
+  }else if(id==22){ // mirror ball: little square mirrors, each throws back another bit of the room
+    vec2 u=domUV(p,n),c=floor(u),f=abs(fract(u)-.5); float g=smoothstep(.5,.42,max(f.x,f.y)); vec4 r=n3(vec3(c*.137,.31)); vec4 r2=n3(vec3(c*.291+.4,.77)); float a=fract(r.y*5.+r2.y*3.+dot(V,vec3(.7,.4,.5))*1.4+uTime*.10); float gl=smoothstep(.80,.97,a); h=g; vec3 room=.5+.5*cos(6.283*(vec3(0.,.33,.67)+r2.x*3.+a*.5)); m.col=mix(m.col,mix(vec3(.10,.09,.16),m.col*(.22+.75*a)*mix(vec3(1.),room*1.4,.45),g),k); m.em=mix(m.em,(vec3(1.)*.5+room*.7)*gl*g*1.5,k); m.ro=mix(m.ro,.12,k);
   }
   return h;
 }
@@ -186,9 +188,11 @@ float coc(float d){float z=d*50.; float a=(z-uDof.x)/uDof.y; return clamp(abs(a)
 void main(){vec4 s=vec4(0.); for(int i=0;i<4;i++){vec2 o=vec2(float(i&1)-.5,float(i>>1)-.5)*uPx; vec4 c=texture(tMap,vUv+o); float k=coc(c.a); s+=vec4(min(c.rgb,vec3(6.))*(.05+k),0.); s.a+=(.05+k);} oC=vec4(s.rgb/s.a,clamp(s.a/4.-.05,0.,1.));}`;
 export const blurFS = `in vec2 vUv; uniform sampler2D tMap; uniform vec2 uPx; layout(location=0) out vec4 oC;
 void main(){vec4 a=texture(tMap,vUv); vec3 s=a.rgb*(a.a+.1); float w=a.a+.1,m=a.a; for(int i=0;i<16;i++){float f=float(i)*2.399963,r=sqrt(float(i)+.8)/4.; vec2 o=vec2(cos(f),sin(f))*r*uPx*5.; vec4 c=texture(tMap,vUv+o); float k=c.a+.02; s+=c.rgb*k; w+=k; m+=c.a;} oC=vec4(s/w,max(a.a,m/17.));}`;
+export const NEUTRAL = `vec3 neutral(vec3 c){ // keeps strong colours strong
+  float x=min(c.r,min(c.g,c.b)),o=x<.08?x-6.25*x*x:.04; c-=o; float p=max(c.r,max(c.g,c.b)),st=.76; if(p<st)return c; float d=1.-st,n=1.-d*d/(p+d-st); c*=n/p; float g=1.-1./(.10*(p-n)+1.),w=clamp((c.r-c.b)/max(c.r,1e-4),0.,1.); return mix(c,n*mix(vec3(1.),vec3(1.,.84,.38),w*w),g*(1.+w*.8));} // hot reds turn orange and yellow, never pink
+`;
 export const compositeFS = `in vec2 vUv; uniform sampler2D tScene,tBloom,tBlur; uniform float uBloom,uVig,uTime,uAspect,uSat,uExp,uDofK,uAb,uLift; uniform vec3 uVigCol,uTintLo,uTintHi; uniform vec4 uFlash,uDim,uWave[4],uDof; layout(location=0) out vec4 oC;
-vec3 neutral(vec3 c){ // keeps strong colours strong
-  float x=min(c.r,min(c.g,c.b)),o=x<.08?x-6.25*x*x:.04; c-=o; float p=max(c.r,max(c.g,c.b)),st=.76; if(p<st)return c; float d=1.-st,n=1.-d*d/(p+d-st); c*=n/p; float g=1.-1./(.10*(p-n)+1.); return mix(c,vec3(n),g);}
+${NEUTRAL}
 void main(){ vec2 u=vUv; for(int i=0;i<4;i++){vec4 w=uWave[i]; if(w.w<=0.)continue; vec2 d=(u-w.xy)*vec2(uAspect,1.); float l=length(d),q=l-w.z; if(abs(q)<.06)u-=normalize(d+1e-5)*w.w*(1.-abs(q)/.06)*sign(q)*-1./vec2(uAspect,1.);}
   vec4 s=texture(tScene,u); vec3 c=s.rgb; if(uAb>0.){vec2 e=(u-.5)*uAb; c.r=texture(tScene,u+e).r;c.b=texture(tScene,u-e).b;}
   if(uDofK>0.){vec4 b=texture(tBlur,u); float z=s.a*50.,k=clamp(abs(z-uDof.x)/uDof.y,0.,1.); k=max(k,b.a*.6); c=mix(c,b.rgb,smoothstep(.12,.6,k)*uDofK);}

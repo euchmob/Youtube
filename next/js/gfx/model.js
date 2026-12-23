@@ -4,7 +4,7 @@ import { MeshoptDecoder } from '../vendor/meshopt.js';
 import { hex } from '../core/util.js';
 import { inflateRaw } from '../core/inflate.js';
 
-export const SKIN = { none: 0, fur: 1, scale: 2, plate: 3, grain: 4, wood: 5, vein: 6, cloth: 7, knit: 8, leather: 9, metal: 10, stone: 11, dough: 12, sugar: 13, jelly: 14, ice: 15, lava: 16, circuit: 17, feather: 18, moss: 19, chitin: 20, paper: 21 };
+export const SKIN = { none: 0, fur: 1, scale: 2, plate: 3, grain: 4, wood: 5, vein: 6, cloth: 7, knit: 8, leather: 9, metal: 10, stone: 11, dough: 12, sugar: 13, jelly: 14, ice: 15, lava: 16, circuit: 17, feather: 18, moss: 19, chitin: 20, paper: 21, disco: 22 };
 export const lin = (c) => hex(c).map((v) => Math.pow(v, 2.2));
 
 export async function parseModel(buf) {
