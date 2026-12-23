@@ -1,6 +1,7 @@
 // The same game as a page inside claude.ai:   node server/claude.mjs <empty folder>
-// There it is not an app of its own (no service worker, no launch pictures), and it keeps the progress in the page's private database.
-import { cp, mkdir, readFile, readdir, stat, writeFile } from 'node:fs/promises';
+// There it is not an app of its own (no service worker, no launch pictures), it has a picture for its card, it keeps the progress in the page's private database,
+// and the models travel as text, because not everybody who may open a page there also gets its binary files.
+import { cp, mkdir, readFile, readdir, rm, stat, writeFile } from 'node:fs/promises';
 import { dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 const docs = resolve(dirname(fileURLToPath(import.meta.url)), '../docs'), out = resolve(process.argv[2] || ''); if (!process.argv[2] || out.startsWith(docs)) { console.error('where to?'); process.exit(1); }
@@ -8,5 +9,6 @@ const ABOUT = 'A 3D tower defence game for the phone, played with the screen on 
 const skip = (p) => /^(sw\.js|manifest\.webmanifest|\.nojekyll|icons\/(start-|share|icon-mask|icon-512|icon-180).*)$/.test(p); await mkdir(out, { recursive: true }); if ((await readdir(out)).length) { console.error('the folder is not empty'); process.exit(1); }
 await cp(docs, out, { recursive: true, filter: (f) => !skip(relative(docs, f)) });
 let s = await readFile(join(docs, 'index.html'), 'utf8'); const cut = (re) => { if (!re.test(s)) throw new Error('not found: ' + re); s = s.replace(re, ''); };
-cut(/<!-- installable[^\n]*\n<link rel="manifest"[^\n]*\n/); cut(/<link rel="apple-touch-icon"[^\n]*\n/); cut(/<!--START-->\n(<link rel="apple-touch-startup-image"[^\n]*\n)+/); cut(/<!-- link preview -->\n(<meta (property|name)="(og|twitter):[^\n]*\n)+/); if (ABOUT.length > 595) throw new Error('too long: ' + ABOUT.length); s = s.replace(/(<title>[^<]*<\/title>\n)/, `$1<meta name="claude:search" content="${ABOUT}">\n`); await writeFile(join(out, 'index.html'), s);
+cut(/<!-- installable[^\n]*\n<link rel="manifest"[^\n]*\n/); cut(/<link rel="apple-touch-icon"[^\n]*\n/); cut(/<!--START-->\n(<link rel="apple-touch-startup-image"[^\n]*\n)+/); cut(/<!-- link preview -->\n(<meta (property|name)="(og|twitter):[^\n]*\n)+/); if (ABOUT.length > 595) throw new Error('too long: ' + ABOUT.length); s = s.replace(/(<title>[^<]*<\/title>\n)/, `$1<meta name="claude:search" content="${ABOUT}">\n<link rel="artifact-thumbnail" href="card.jpg">\n`); await cp(join(docs, 'icons/share.jpg'), join(out, 'card.jpg')); if (!s.includes('<html lang="he" dir="rtl">')) throw new Error('no <html>'); s = s.replace('<html lang="he" dir="rtl">', '<html lang="he" dir="rtl" data-text>'); await writeFile(join(out, 'index.html'), s);
+for (const f of await readdir(join(out, 'assets'))) if (/\.(bin|pak)$/.test(f)) { const p = join(out, 'assets', f); await writeFile(p + '.json', JSON.stringify({ base64: (await readFile(p)).toString('base64') })); await rm(p); }
 const all = []; const walk = async (d) => { for (const e of await readdir(d, { withFileTypes: true })) { const f = join(d, e.name); if (e.isDirectory()) await walk(f); else all.push([relative(out, f), (await stat(f)).size]); } }; await walk(out); console.log(all.length, 'files,', (all.reduce((n, a) => n + a[1], 0) / 1048576).toFixed(1), 'MB'); if (all.length > 256) throw new Error('too many files'); await writeFile(out + '.json', JSON.stringify(all.map(([as]) => ({ as, path: join(out, as) }))));
