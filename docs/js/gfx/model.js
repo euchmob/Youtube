@@ -3,12 +3,13 @@ import * as T from '../vendor/three.js';
 import { mesh, ready } from './unpack.js';
 import { hex } from '../core/util.js';
 import { inflateRaw } from '../core/inflate.js';
+import { PixelModel } from './sprites.js';
 
 export const SKIN = { none: 0, fur: 1, scale: 2, plate: 3, grain: 4, wood: 5, vein: 6, cloth: 7, knit: 8, leather: 9, metal: 10, stone: 11, dough: 12, sugar: 13, jelly: 14, ice: 15, lava: 16, circuit: 17, feather: 18, moss: 19, chitin: 20, paper: 21, disco: 22 };
 export const lin = (c) => hex(c).map((v) => Math.pow(v, 2.2));
 
 export async function parseModel(buf) {
-  await ready; const raw = await inflateRaw(new Uint8Array(buf)), n = new DataView(raw.buffer, raw.byteOffset).getUint32(0, true), head = JSON.parse(new TextDecoder().decode(raw.subarray(4, 4 + n))), base = 4 + n; return new ClayModel(head, raw.subarray(base));
+  await ready; const raw = await inflateRaw(new Uint8Array(buf)), n = new DataView(raw.buffer, raw.byteOffset).getUint32(0, true), head = JSON.parse(new TextDecoder().decode(raw.subarray(4, 4 + n))), base = 4 + n; return head.px ? new PixelModel(head, raw.subarray(base)) : new ClayModel(head, raw.subarray(base));
 }
 
 export class ClayModel {

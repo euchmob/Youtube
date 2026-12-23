@@ -6,6 +6,7 @@ const { sin, cos, abs, max, min, PI, exp, floor } = Math, H = PI / 2;
 const EYES = [['eyeL', 'eyeR', 'lidL', 'lidR'], ['eye2L', 'eye2R', 'lid2L', 'lid2R'], ['eye3L', 'eye3R', 'lid3L', 'lid3R'], ['eye4L', 'eye4R', 'lid4L', 'lid4R'], ['eye5L', 'eye5R', 'lid5L', 'lid5R'], ['eye6L', 'eye6R', 'lid6L', 'lid6R']];
 // blinking and looking about. shut 0..1, wide 0..1, lx ly where to look
 export function eyes(p, b, t, s, { shut = 0, wide = 0, lx = null, ly = 0 } = {}) {
+  if (p.flat) return;
   for (let i = 0; i < 6; i++) { const [a, c, d, e] = EYES[i]; if (b[a] === undefined) { if (i) break; continue; } const q = (t * 0.26 + s * 3.77 + i * 0.37) % 1, z = q > 0.955 ? sin(((q - 0.955) / 0.045) * PI) : q > 0.88 && q < 0.915 && (s * 7) % 1 > 0.5 ? sin(((q - 0.88) / 0.035) * PI) : 0, k = max(shut, z), x = lx ?? Math.tanh(4 * sin(t * 0.61 + s * 9 + i)) * 0.3 * smooth(-0.2, 0.5, sin(t * 0.23 + s * 4)), y = ly + Math.tanh(3 * sin(t * 0.47 + s * 5 + i * 2)) * 0.09; p.rot(b[a], -y, x).rot(b[c], -y, x); if (b[d] !== undefined) { const r = k * 1.38 - wide * 0.45 * (1 - k); p.rot(b[d], r).rot(b[e], r); } else if (k > 0) p.scl(b[a], 1, 1 - k * 0.9, 1).scl(b[c], 1, 1 - k * 0.9, 1); }
 }
 const TAILS = ['tail1', 'tail2', 'tail3'], tail = (p, b, t, s, a = 0.25, sp = 2.2, up = 0) => { for (let i = 0; i < 3; i++) p.rot(b[TAILS[i]], up * 0.3 + sin(t * sp * 0.7 + s - i * 0.6) * a * 0.3, sin(t * sp + s - i * 0.75) * a); };
@@ -68,6 +69,7 @@ const WAY = {
 export const wayOf = (id, path) => WAY[id](path);
 // S: t, s seed, a, w, on, n, cast 0..1 (progress of a big trick, 1 = none), full, fly, shut, sad
 export function heroPose(p, v, id, path, S) {
+  if (v.px) return heroFrame(p, id, path, S);
   const b = v.b, { t, s } = S, br = sin(t * 2.2 + s), sad = S.sad || 0, live = 1 - (S.off || 0); if (live > 0) {
     p.scl(b.body, 1 - br * 0.008, 1 + br * 0.018, 1 - br * 0.008).rot(b.body, sad * 0.25, sin(t * 0.8 + s) * 0.05, sin(t * 1.1 + s) * 0.02).rot(b.head, sad * 0.3 + sin(t * 1.1 + s) * 0.04, sin(t * 0.55 + s) * 0.14 * (1 - S.on), sin(t * 0.9 + s) * 0.03).rot(b.armL, sin(t * 2.2 + s) * 0.04, 0, 0.03 + br * 0.02).rot(b.armR, -sin(t * 2.2 + s + 0.5) * 0.04, 0, -0.03 - br * 0.02).rot(b.hat, sin(t * 1.4 + s) * 0.03, 0, sin(t * 1.1 + s) * 0.03);
     const [g, x, y] = wayOf(id, path); if (!S.off) { S.G = x; S.G2 = y; GEST[g](p, b, S); }
@@ -82,5 +84,20 @@ export function heroPose(p, v, id, path, S) {
 
 // ---- monsters and helpers. M: ph distance phase, t own time, s seed, hit 0..1, mood
 export function bodyPose(p, v, mv, M, a, o = {}) {
+  if (v.px) return bodyFrame(p, mv, M, a, o);
   const b = v.b, { t, s } = M; (MOVE[mv.mv] || MOVE.still)(p, b, M.ph, a, t, s, { ...mv, ...o, v }); auto(p, v, t, s, 1, 1); ears(p, b, t, s, 0); if (mv.mv !== 'glide') cape(p, b, t, s, a * 0.4); if (mv.mv === 'walk') tail(p, b, t, s, 0.25, 2.4);
+}
+
+// ---- figures made of dots: which picture to show. Heroes: 0-7 breathing, 8 eyes shut, 9-11 getting ready, 12-14 letting go
+export function heroFrame(p, id, path, S) {
+  const { t, s, a } = S; let f; p.who = S; if (!(a < 0.05)) S.hot = t; const run = t - (S.hot ?? t) > 0.14; // run: it never stops, like a ray
+  if (S.shut > 0) f = 8; else if (S.off) f = 0; else if (S.cast < 1) { f = S.cast < 0.4 ? 9 + floor(S.cast / 0.14) : S.cast < 0.75 ? 12 : 13; const k = sin(S.cast * PI); p.mov(0, 0, k * 0.14, 0).scl(0, 1 - k * 0.04, 1 + k * 0.09, 1 - k * 0.04); } else if (run) { f = 12 + (floor(t * 11) & 1); p.mov(0, sin(t * 43) * 0.006, 0, 0); } else if (a < 0.24) { f = a < 0.08 ? 12 : a < 0.16 ? 13 : 14; const k = exp(-a * 12); p.scl(0, 1 + k * 0.05, 1 - k * 0.05, 1 + k * 0.05); } else if (S.w > 0.12) f = 9 + min(2, floor(S.w * 3.2)); else if (id === 'panda' && S.on > 0.3) f = floor(t * 16.8) % 8; else { const b = (t * 1 + s * 1.7) % 3.7; f = b < 0.12 || (s % 1 > 0.6 && b > 0.24 && b < 0.34) ? 8 : floor(t * 7 + s * 3) % 8; }
+  p.f = f;
+}
+// Everybody else: 0-7 a step, 8 it hurts, 9-10 something special, 11 eyes shut
+const AIR = { fly: 1, glide: 0.75, float: 0.6, dragon: 0.8, spin: 2, plant: 0.8, still: 0.8, tentacle: 0.9, hand: 0.7, boat: 0.5, wave: 1.2, machine: 1.6 }, PACE = { walk: 1, hop: 1.6, blob: 0.62, crawl: 1, quad: 0.9, slide: 1, chomp: 0.9 };
+export function bodyFrame(p, mv, M, a, o) {
+  const { t, s } = M, k = AIR[mv.mv], n = (mv.wheel ? 1 / (9 * mv.wheel) : (PACE[mv.mv] || 1) * (mv.heavy ? 0.82 : 1) * (o.step || mv.step || 1)) / TAU; let f; p.who = M; if (M.hit > 0.5 && t - (M.hurt ?? -9) > 0.5) M.hurt = t;
+  if (o.dead || t - (M.hurt ?? -9) < 0.12) f = 8; else if (M.act > 0) f = M.act > 0.8 || M.act < 0.2 ? 9 : 10; else if (o.busy) f = 9 + (floor(t * 7) & 1); else if (o.shut) f = 11; else if (o.bite > 0) f = o.bite > 0.7 || o.bite < 0.25 ? 9 : 10; else if (k) f = floor(t * (mv.mv === 'fly' ? min(16, 7 + (mv.flap || 8) * 0.4) : 9 * k) + s * 3) % 8; else if (a > 0.07 || mv.wheel) f = floor(M.ph * n * 8 + s * 3) % 8; else { f = (t + s) % 3.3 < 0.13 ? 11 : 0; const q = sin(t * 2.6 + s) * 0.012; p.scl(0, 1 - q, 1 + q, 1 - q); }
+  if (mv.mv === 'fly' || mv.mv === 'float' || mv.mv === 'glide') p.mov(0, 0, sin(t * 2.3 + s) * 0.03, 0); p.f = f;
 }

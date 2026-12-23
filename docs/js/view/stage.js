@@ -23,7 +23,7 @@ export class Stage {
     const W = new World(e, { w, board: g.board, seed: o.seed ?? 1 }), D = W.dress(this.A, { quiet: !!o.quiet }, (a, b) => step(0.05 + (0.55 * a) / b)); await D; if (my !== this.job) return false;
     const ids = [...new Set([...FIRST, ...(o.heroes || []), ...(o.mobs || [])])]; await this.A.need(ids, (a, b) => step(0.6 + (0.3 * a) / b)); if (my !== this.job) return false;
     this.shut(); W.bake(); e.setTheme(W.theme); this.W = W; this.F.clear(); this.F.floor = (x, z) => W.y(x, z); this.R.floor = (x, z) => W.y(x, z); const V = (this.V = new Show(e, W, this.F)); V.assets = this.A; V.numbers = this.numbers; this.X = new Events(V, { audio: o.mute ? null : this.audio, lang: this.lang }); this.X.ui = (q) => this.on.event?.(q); this.air = new Air(this); W.d.onsplash = (x) => this.X.s('plop', x, 0.25, 1.6); W.un.uGrid.value = 0;
-    e.fresh = 2; if (!this.spare) { const k = e.models.get('cookie'); if (k) this.spare = new Spare(e, k.variant()); }
+    e.fresh = 2; if (!this.spare) { const k = e.models.get('cakestand'); if (k) this.spare = new Spare(e, k.variant()); }
     this.bind(g); step(0.93); this.A.all(PACKS, 3).catch(() => {}); this.R.back = null; this.back = null; this.aim = null; this.slow = this.slowT = 1; this.speed = 1; this.paused = false; this.acc = 0; step(1); return true;
   }
   // shows another game on the same island (the rival's, in a duel)
