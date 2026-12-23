@@ -1,6 +1,6 @@
 // Reads baked clay files and turns them into geometry. A model is a set of parts; an upgrade path decides which parts are worn.
 import * as T from '../vendor/three.js';
-import { MeshoptDecoder } from '../vendor/meshopt.js';
+import { mesh, ready } from './unpack.js';
 import { hex } from '../core/util.js';
 import { inflateRaw } from '../core/inflate.js';
 
@@ -8,7 +8,7 @@ export const SKIN = { none: 0, fur: 1, scale: 2, plate: 3, grain: 4, wood: 5, ve
 export const lin = (c) => hex(c).map((v) => Math.pow(v, 2.2));
 
 export async function parseModel(buf) {
-  await MeshoptDecoder.ready; const raw = await inflateRaw(new Uint8Array(buf)), n = new DataView(raw.buffer, raw.byteOffset).getUint32(0, true), head = JSON.parse(new TextDecoder().decode(raw.subarray(4, 4 + n))), base = 4 + n; return new ClayModel(head, raw.subarray(base));
+  await ready; const raw = await inflateRaw(new Uint8Array(buf)), n = new DataView(raw.buffer, raw.byteOffset).getUint32(0, true), head = JSON.parse(new TextDecoder().decode(raw.subarray(4, 4 + n))), base = 4 + n; return new ClayModel(head, raw.subarray(base));
 }
 
 export class ClayModel {
@@ -18,7 +18,7 @@ export class ClayModel {
   }
   // unpack one part the first time somebody wears it
   part(i) {
-    let p = this.dec.get(i); if (p) return p; const g = this.h.groups[i], [a, b, c, d, e, f] = g.d, u = (r, sz) => { const o = new Uint8Array(g.v * sz); MeshoptDecoder.decodeVertexBuffer(o, g.v, sz, this.data.subarray(r[0], r[0] + r[1])); return o; }, ix = (r, n) => { const o = new Uint8Array(n * 4); if (n) MeshoptDecoder.decodeIndexBuffer(o, n, 4, this.data.subarray(r[0], r[0] + r[1])); return new Uint32Array(o.buffer); };
+    let p = this.dec.get(i); if (p) return p; const g = this.h.groups[i], [a, b, c, d, e, f] = g.d, u = (r, sz) => { const o = new Uint8Array(g.v * sz); mesh.decodeVertexBuffer(o, g.v, sz, this.data.subarray(r[0], r[0] + r[1])); return o; }, ix = (r, n) => { const o = new Uint8Array(n * 4); if (n) mesh.decodeIndexBuffer(o, n, 4, this.data.subarray(r[0], r[0] + r[1])); return new Uint32Array(o.buffer); };
     const ps = u(a, 8), ns = u(b, 4); p = { pos: new Uint16Array(ps.buffer), nrm: new Int16Array(ns.buffer), id: u(c, 4), w: u(d, 4), i0: ix(e, g.i[0]), i1: ix(f, g.i[1]) }; this.dec.set(i, p); return p;
   }
   // which parts belong to upgrade path 'LRL'
