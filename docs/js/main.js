@@ -19,7 +19,7 @@ const LOAD = [['מחממים את התנור', 'Preheating the oven'], ['סופ�
 const fail = (e) => { console.error(e); const m = $('#boot .msg'); if (m) m.textContent = document.documentElement.dir === 'rtl' ? 'משהו נשבר. רעננו את הדף.' : 'Something broke. Please reload.'; };
 async function boot() {
   const off = new Offline(() => { const a = window.app; return !!a?.scr?.title && !a.moving && !a.panels.length && !a.duel; }); if (await off.first()) return;
-  const app = new App(), bar = $('#boot .bar i'), msg = $('#boot .msg'); window.app = app; let li = (Math.random() * LOAD.length) | 0, lt = 0; const step = (f) => { bar.style.transform = `scaleX(${f})`; if (performance.now() - lt > 900) { lt = performance.now(); const q = LOAD[li++ % LOAD.length]; msg.textContent = L(q[0], q[1]) + '…'; } };
+  const app = new App(), bar = $('#boot .lbar i'), msg = $('#boot .msg'); window.app = app; let li = (Math.random() * LOAD.length) | 0, lt = 0; const step = (f) => { bar.style.transform = `scaleX(${f})`; if (performance.now() - lt > 900) { lt = performance.now(); const q = LOAD[li++ % LOAD.length]; msg.textContent = L(q[0], q[1]) + '…'; } };
   const job = errand(); await app.save.load(); app.language(); step(0.05); const fonts = Promise.race([Promise.all([document.fonts.load('700 60px Fredoka', 'אב'), document.fonts.load('700 60px Fredoka', 'Ab1')]).catch(() => {}), wait(5)]);
   try { app.init3d(); } catch (e) { console.error(e); msg.textContent = L('הדפדפן הזה לא מצליח לצייר תלת־ממד (WebGL 2). נסו לעדכן אותו.', 'This browser cannot draw 3D (WebGL 2). Try updating it.'); return; } app.layout(); step(0.1); await Promise.all([fonts, load('icons', L('logo-he', 'logo-en'))]); step(0.2);
   // sound starts with the first tap, and the browser is asked to keep our storage
