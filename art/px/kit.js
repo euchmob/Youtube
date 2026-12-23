@@ -43,6 +43,8 @@ export class Px {
   shine(...L) { for (const c of L) this.bare.add(this.map ? this.map(c) : c); return L[0]; }
   at(x, y, a, f, sx = 1, sy = sx) { const c = this.c; c.save(); c.translate(x, y); if (a) c.rotate(a); if (sx !== 1 || sy !== 1) c.scale(sx, sy); f(); c.restore(); }
   mv(x, y, f) { this.at(x, y, 0, f); }
+  // bite a hole out of what is already painted
+  cut(L) { const c = this.c; c.save(); c.globalCompositeOperation = 'destination-out'; c.fillStyle = '#000'; c.fill(path(L)); c.restore(); }
   // a closed shape. o: s shade, l light (0 = none), w weight of the line (0 = none), m mirrored half, h straight edges, x(c) more paint inside, d [x, y] reach of the shade
   s(P, col, o = {}) {
     const c = this.c, u = this.u, dn = this.dn; P = read(P); if (o.m) P = mirror(P); const C = o.h ? P : curve(P), p = path(C); c.save(); c.save(); c.clip(p); c.fillStyle = this.col(col); c.fill(p);
