@@ -57,6 +57,14 @@ class Rows {
   end(touch = true) { const on = this.n > 0; this.geo.instanceCount = this.sgeo.instanceCount = this.n; this.main.visible = on; if (this.glass) { this.ggeo.instanceCount = this.n; this.glass.visible = this.veil.visible = on; } this.shad.visible = on && !this.noShadow; if (on && touch) this.tex.needsUpdate = true; }
   dispose() { if (this.glass) { this.eng.scene.remove(this.glass, this.veil); this.ggeo.dispose(); this.glass.material.dispose(); this.veil.material.dispose(); } this.eng.scene.remove(this.main); this.eng.shadowScene.remove(this.shad); this.geo.dispose(); if (this.sgeo !== this.geo) this.sgeo.dispose(); this.tex.dispose(); this.main.material.dispose(); this.shad.material.dispose(); }
 }
+// One empty copy of the milky skins, drawn for a moment behind the curtain, so that the first ghost of a fight costs nothing.
+export class Spare {
+  constructor(eng, v) {
+    const w = HEAD + v.n * 3, tex = new T.DataTexture(new Float32Array(w * 4), w, 1, T.RGBAFormat, T.FloatType), g = geometry(v, 1), un = { ...eng.U, uBones: { value: tex }, uPal: { value: eng.pal.tex }, uBox0: { value: new T.Vector3() }, uBoxS: { value: new T.Vector3(1, 1, 1) } }; tex.needsUpdate = true; g.instanceCount = 1;
+    this.m = [['glass', glassy(false), 6], ['veil', veil(), 5.9]].map(([n, o, z]) => { const m = new T.Mesh(g, eng.mat(n, S.actorVS, S.actorFS, un, o)); m.frustumCulled = false; m.matrixAutoUpdate = false; m.visible = false; m.renderOrder = z; eng.scene.add(m); return m; });
+  }
+  show(on) { for (const m of this.m) m.visible = on; }
+}
 export class Batch {
   constructor(eng, v, o = {}) { this.eng = eng; this.v = v; this.b = v.b; this.pose = new Pose(v.n); this.fx = new Fx(); this.hi = new Rows(eng, v, 0, o.cap || 2); this.lo = new Rows(eng, v, 1, o.cap || 4); if (o.noShadow) this.hi.noShadow = this.lo.noShadow = true; this.still = !!o.still; this.h = v.hi[1]; this.age = 0; this.lk = Math.min(1, Math.max(0.3, v.tris / 9000)); }
   begin() { if (this.still) return; this.hi.n = this.lo.n = 0; }

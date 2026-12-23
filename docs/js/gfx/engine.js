@@ -29,8 +29,11 @@ export class Engine {
     this.black = new T.DataTexture(new Uint8Array([0, 0, 0, 255]), 1, 1); this.black.needsUpdate = true; this.waves = []; this.flash = 0; this.flashCol = [1, 1, 1]; this.dim = 0; this.dimCol = [0.3, 0.3, 0.6]; this.ab = 0; this.boundsR = 9; this.boundsC = v3(); this.dofAmt = 0; this.focus = 20; this.focusR = 8; this.mats = new Map(); this.lodPx = 230;
     this.setTheme(STUDIO); this.setQuality(2); this.lost = false; canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); this.lost = true; }); canvas.addEventListener('webglcontextrestored', () => { this.lost = false; this.setQuality(this.q); this.onRestore?.(); });
   }
-  // three keeps one compiled program per source text, so making many materials is cheap
-  mat(name, vs, fs, un, o = {}) { return new T.ShaderMaterial({ name, glslVersion: '300 es', vertexShader: vs, fragmentShader: fs, uniforms: un, ...o }); }
+  // three keeps one compiled program per source text, so making many materials is cheap. It throws a program away with the last material that used it,
+  // and making it again is a hiccup on a phone, so the first material of every kind is never let go
+  mat(name, vs, fs, un, o = {}) {
+    const m = new T.ShaderMaterial({ name, glslVersion: '300 es', vertexShader: vs, fragmentShader: fs, uniforms: un, ...o }), K = (this.kept ||= new Map()), key = [Object.keys(o.defines || {}), o.side || 0, o.transparent ? 1 : 0, vs, fs].join('|'); if (!K.has(key)) { K.set(key, m); m.dispose = () => {}; } return m;
+  }
   setTheme(t) {
     this.theme = t = { ...STUDIO, ...t }; const U = this.U, set = (q, c, k = 1) => { const v = lin(c); q.value.set(v[0] * k, v[1] * k, v[2] * k); };
     U.uSun.value.set(...t.sun).normalize(); set(U.uSunCol, t.sunCol, t.sunK); set(U.uSky, t.sky, t.skyK); set(U.uGnd, t.gnd, t.gndK); set(U.uTop, t.top, t.skyK); set(U.uRim, t.rim, t.rimK); set(U.uFogCol, t.fog, t.fogK ?? 1); U.uFog.value.set(...t.fogR); U.uClouds.value = t.clouds; U.uWind.value = t.wind ?? 1;
@@ -38,7 +41,7 @@ export class Engine {
   }
   setQuality(q) {
     this.q = q = clamp(q, 0, 2); const Q = (this.Q = QUALITY[q]); if (this.sm) { this.sm.depthTexture.dispose(); this.sm.dispose(); } const n = Q.shadow, dt = new T.DepthTexture(n, n, T.UnsignedIntType); dt.compareFunction = T.LessEqualCompare; dt.minFilter = dt.magFilter = T.LinearFilter;
-    this.sm = new T.WebGLRenderTarget(n, n, { depthTexture: dt, depthBuffer: true, generateMipmaps: false, minFilter: T.NearestFilter, magFilter: T.NearestFilter }); this.r.initRenderTarget(this.sm); this.U.uSM.value = dt; this.U.uSMTexel.value = 1 / n; this.lodPx = Q.lod; this.resize(this.w, this.h_);
+    this.sm = new T.WebGLRenderTarget(n, n, { depthTexture: dt, depthBuffer: true, generateMipmaps: false, minFilter: T.NearestFilter, magFilter: T.NearestFilter }); this.r.initRenderTarget(this.sm); this.U.uSM.value = dt; this.U.uSMTexel.value = 1 / n; this.lodPx = Q.lod; this.resize(this.w, this.h_); this.fresh = 2; // for two frames one empty copy of everything that may come is drawn
   }
   resize(w, h) {
     this.w = Math.max(1, w); this.h_ = Math.max(1, h); const dpr = Math.min(this.dprMax, window.devicePixelRatio || 1, this.Q.dpr); this.r.setPixelRatio(dpr); this.r.setSize(this.w, this.h_, false); const W = Math.max(2, Math.floor(this.w * dpr)), H = Math.max(2, Math.floor(this.h_ * dpr)); this.pw = W; this.ph = H;
@@ -80,9 +83,9 @@ export class Engine {
       for (let i = 1; i < L; i++) { const s = M[(i - 1) * 2]; dn.uniforms.tMap.value = s.texture; dn.uniforms.uPx.value.set(1 / s.width, 1 / s.height); this._pass(dn, M[i * 2]); }
       let cur = M[(L - 1) * 2]; for (let i = L - 2; i >= 0; i--) { up.uniforms.tMap.value = cur.texture; up.uniforms.tAdd.value = M[i * 2].texture; up.uniforms.uK.value = 0.85; up.uniforms.uPx.value.set(1 / cur.width, 1 / cur.height); this._pass(up, M[i * 2 + 1]); cur = M[i * 2 + 1]; } bloomTex = cur.texture;
     }
-    C.uDofK.value = 0; if (this.rtB && this.dofAmt > 0.02) { const D = C.uDof.value; D.set(this.focus, this.focusR, 0, 0); const a = this.P.coc, b = this.P.blur; a.uniforms.tMap.value = this.rt.texture; a.uniforms.uPx.value.set(1 / this.rt.width, 1 / this.rt.height); this._pass(a, this.rtB[0]); b.uniforms.tMap.value = this.rtB[0].texture; b.uniforms.uPx.value.set(1 / this.rtB[0].width, 1 / this.rtB[0].height).multiplyScalar(this.rtB[0].height / 240); this._pass(b, this.rtB[1]); C.tBlur.value = this.rtB[1].texture; C.uDofK.value = this.dofAmt; }
+    C.uDofK.value = 0; if (this.rtB && (this.dofAmt > 0.02 || this.fresh)) { const D = C.uDof.value; D.set(this.focus, this.focusR, 0, 0); const a = this.P.coc, b = this.P.blur; a.uniforms.tMap.value = this.rt.texture; a.uniforms.uPx.value.set(1 / this.rt.width, 1 / this.rt.height); this._pass(a, this.rtB[0]); b.uniforms.tMap.value = this.rtB[0].texture; b.uniforms.uPx.value.set(1 / this.rtB[0].width, 1 / this.rtB[0].height).multiplyScalar(this.rtB[0].height / 240); this._pass(b, this.rtB[1]); C.tBlur.value = this.rtB[1].texture; C.uDofK.value = this.dofAmt; }
     const wv = C.uWave.value, p = v3(); for (let i = 0; i < 4; i++) { const w = this.waves[i]; if (!w) { wv[i].w = 0; continue; } w.t += dt * 1.9; p.copy(w.p).project(cam); const e = 1 - w.t; wv[i].set(p.x * 0.5 + 0.5, p.y * 0.5 + 0.5, w.t * 0.34 * (0.6 + w.k * 0.6), Math.max(0, e * e * 0.028 * w.k)); } this.waves = this.waves.filter((w) => w.t < 1);
-    this.flash = Math.max(0, this.flash - dt * 3.2); C.uFlash.value.set(this.flashCol[0], this.flashCol[1], this.flashCol[2], clamp(this.flash) * 0.75); C.uDim.value.set(this.dimCol[0], this.dimCol[1], this.dimCol[2], clamp(this.dim)); this.ab = Math.max(0, this.ab - dt * 0.05); C.uAb.value = this.ab; C.tScene.value = this.rt.texture; C.tBloom.value = bloomTex; C.uBloom.value = this.bloomK; this._pass(this.P.comp, null); if (this.top.children.length) this.r.render(this.top, cam);
+    this.flash = Math.max(0, this.flash - dt * 3.2); C.uFlash.value.set(this.flashCol[0], this.flashCol[1], this.flashCol[2], clamp(this.flash) * 0.75); C.uDim.value.set(this.dimCol[0], this.dimCol[1], this.dimCol[2], clamp(this.dim)); this.ab = Math.max(0, this.ab - dt * 0.05); C.uAb.value = this.ab; C.tScene.value = this.rt.texture; C.tBloom.value = bloomTex; C.uBloom.value = this.bloomK; this._pass(this.P.comp, null); if (this.top.children.length) this.r.render(this.top, cam); if (this.fresh) this.fresh--;
   }
 
   // One model alone, on glass. Cards, album and upgrade pictures are all taken here.

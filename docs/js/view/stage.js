@@ -2,6 +2,7 @@
 import { World } from '../world/world.js';
 import { FxSys, S as P } from '../gfx/fx.js';
 import { Rig } from '../gfx/camera.js';
+import { Spare } from '../gfx/actors.js';
 import { Show, HS } from './show.js';
 import { Events } from './events.js';
 import { Air } from './air.js';
@@ -22,6 +23,7 @@ export class Stage {
     const W = new World(e, { w, board: g.board, seed: o.seed ?? 1 }), D = W.dress(this.A, { quiet: !!o.quiet }, (a, b) => step(0.05 + (0.55 * a) / b)); await D; if (my !== this.job) return false;
     const ids = [...new Set([...FIRST, ...(o.heroes || []), ...(o.mobs || [])])]; await this.A.need(ids, (a, b) => step(0.6 + (0.3 * a) / b)); if (my !== this.job) return false;
     this.shut(); W.bake(); e.setTheme(W.theme); this.W = W; this.F.clear(); this.F.floor = (x, z) => W.y(x, z); this.R.floor = (x, z) => W.y(x, z); const V = (this.V = new Show(e, W, this.F)); V.assets = this.A; V.numbers = this.numbers; this.X = new Events(V, { audio: o.mute ? null : this.audio, lang: this.lang }); this.X.ui = (q) => this.on.event?.(q); this.air = new Air(this); W.d.onsplash = (x) => this.X.s('plop', x, 0.25, 1.6); W.un.uGrid.value = 0;
+    e.fresh = 2; if (!this.spare) { const k = e.models.get('cookie'); if (k) this.spare = new Spare(e, k.variant()); }
     this.bind(g); step(0.93); this.A.all(PACKS, 3).catch(() => {}); this.R.back = null; this.back = null; this.aim = null; this.slow = this.slowT = 1; this.speed = 1; this.paused = false; this.acc = 0; step(1); return true;
   }
   // shows another game on the same island (the rival's, in a duel)
@@ -34,7 +36,7 @@ export class Stage {
     const { e, W, R, V, X, F } = this, g = this.g; if (!W) return; let n = 0; this.slow = damp(this.slow, this.slowT, 9, dt);
     if (g && !this.paused) { let q = dt * 60; const r = Math.round(q); if (r >= 1 && Math.abs(q - r) < 0.14 * r) q = r; this.acc += q * this.speed * this.slow; n = Math.min(12, Math.floor(this.acc + 1e-4)); this.acc = Math.min(2, Math.max(0, this.acc - n)); } // whole screen beats give whole steps, so nothing judders
     if (this.tick) n = Math.min(12, this.tick(n, this)); else for (let i = 0; i < n; i++) { g.step(); this.eat(g); } const gdt = n / 60; // a duel has its own clock
-    this._fling(dt); W.update(dt, R); R.update(dt); e.beginActors(); W.draw(dt, R); V.draw(dt, gdt, R); X.update(dt, gdt); this.air.update(dt); this.air.draw(dt); e.endActors(); F.update(dt); this._stood(); if (draw) e.render(dt); this.on.frame?.(dt, gdt);
+    this._fling(dt); W.update(dt, R); R.update(dt); e.beginActors(); W.draw(dt, R); V.draw(dt, gdt, R); X.update(dt, gdt); this.air.update(dt); this.air.draw(dt); e.endActors(); F.update(dt); this._stood(); this.spare?.show(e.fresh > 0); if (draw) e.render(dt); this.on.frame?.(dt, gdt);
   }
   eat(g) { if (g.ev.length) { this.X.take(g.ev); for (const q of g.ev) if (q.k === 'road') this.W.d?.setDanger(true); else if (q.k === 'wave') this.W.d?.setDanger(true); else if (q.k === 'waveend') this.W.d?.setDanger(false); g.ev.length = 0; } }
   // grass bows under the heroes
