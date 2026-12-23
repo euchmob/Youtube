@@ -92,6 +92,6 @@ export const ACHIEVEMENTS = [
   A('endless50', '🌌', 50, 1200, (s) => s.endless, ['מעבר לאופק', 'Beyond the Horizon'], ['להגיע לגל 50 במצב אינסוף.', 'Reach wave 50 in Endless.']),
   A('team', '🎭', 20, 200, (s) => s.used, ['כולם משחקים', 'Everybody Plays'], ['להשתמש בכל 20 הדמויות.', 'Use all 20 heroes.']),
   A('cards40', '🃏', 40, 150, (s) => s.cards, ['אספנות', 'Collector'], ['לנסות 40 קלפים שונים.', 'Try 40 different cards.']),
-  A('duel1', '⚔️', 1, 60, (s) => s.duels, ['על הראש', 'Head to Head'], ['לנצח קרב 1 על 1.', 'Win a 1v1 duel.']),
+  A('duel1', '⚔️', 1, 60, (s) => s.duels, ['ראש בראש', 'Head to Head'], ['לנצח קרב 1 נגד 1.', 'Win a 1v1 duel.']),
   A('secrets', '🔍', 30, 200, (s) => s.secrets, ['עין חדה', 'Sharp Eye'], ['למצוא 30 פירורי זהב שמוחבאים במפות.', 'Find 30 golden crumbs hidden in the maps.']),
 ];

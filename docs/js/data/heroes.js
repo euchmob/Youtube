@@ -11,7 +11,7 @@ export const KIND_IDS = Object.keys(KINDS);
 export const HEROES = {
   foxy: {
     cost: 90, k: 'sharp', air: 1, ground: 1, dmg: 17, rate: 1, range: 3.1, col: '#ff8a3a', role: ['ציידת מעופפים', 'Flyer hunter'], good: ['fly'], bad: ['armor', 'bubble'],
-    n: ['פוקסי', 'Foxy'], d: ['זולה, רחוקה ומדויקת. החץ הראשון שתרצו לשים.', 'Cheap, far-reaching, accurate. The first arrow you will want.'],
+    n: ['פוקסי', 'Foxy'], d: ['זולה, מדויקת ויורה למרחק. הראשונה שתרצו לשים.', 'Cheap, far-reaching, accurate. The first arrow you will want.'],
     q: [['ראיתי אותך!', 'I see you!'], ['עוד אחד לאוסף', 'One more for the collection'], ['מי לקח לי חץ?!', 'Who took my arrow?!']],
     t: {
       L: ['🏹', ['שלישייה', 'Triple Shot'], ['שלושה חצים לשלוש מטרות שונות בכל ירייה.', 'Three arrows at three different targets with every shot.']],
@@ -133,7 +133,7 @@ export const HEROES = {
       LLL: ['🤘', ['פוגו', 'Mosh Pit'], ['הרוקדים מרביצים אחד לשני.', 'The dancers hit each other.']],
       LLR: ['💞', ['סלואו', 'Slow Jam'], ['אחרי הריקוד הם נשארים איטיים, וכל הנזק עליהם גדל.', 'After the dance they stay slow and take more damage.']],
       LRL: ['🌋', ['רעידת אדמה', 'Earthquake'], ['הבס שובר שריון לכל מי שעל האדמה.', 'The bass breaks the armour of everyone on the ground.']],
-      LRR: ['📈', ['הדרופ הגדול', 'The Big Drop'], ['התקפות שכנים טוענים דרופ. ב־50 הוא מתפוצץ.', "Neighbours' attacks charge a drop. At 50 it goes off."]],
+      LRR: ['📈', ['הדרופ הגדול', 'The Big Drop'], ['התקפות של שכנים טוענות את הדרופ. ב־50 הוא מתפוצץ.', "Neighbours' attacks charge a drop. At 50 it goes off."]],
       RLL: ['🌐', ['סיבוב הופעות', 'World Tour'], ['המוזיקה מגיעה לכל הגיבורים במפה.', 'The music reaches every hero on the map.']],
       RLR: ['🎚️', ['אוטוטיון', 'Autotune'], ['הנזק של השכנים משתנה למה שהמוב הכי חלש מולו.', "Neighbours' damage turns into whatever the mob is weakest to."]],
       RRL: ['💿', ['תקליט זהב', 'Golden Record'], ['כל 25 הריגות באזור: תקליט ששווה הרבה זהב.', 'Every 25 kills nearby: a record worth a lot of gold.']],
@@ -176,7 +176,7 @@ export const HEROES = {
       RR: ['🧪', ['מדע מטורף', 'Mad Science'], ['כל ברק עושה משהו אקראי: מקפיא, מכווץ, מרעיל או הופך לתרנגולת.', 'Every bolt does something random: freeze, shrink, poison or chicken.']],
       LLL: ['🔨', ['אל הרעם', 'Thunder God'], ['ברק ענק מהשמיים על החזק ביותר, כל שלוש שניות.', 'A giant bolt from the sky on the strongest mob every three seconds.']],
       LLR: ['🌧️', ['סערת גשם', 'Rainstorm'], ['הענן ממטיר ומרטיב את כולם. חשמל כפול.', 'The cloud rains and soaks everyone. Double shock.']],
-      LRL: ['🔌', ['עומס יתר', 'Overload'], ['השכנים מקבלים נזק חשמל על כל פגיעה.', 'Neighbours add shock damage to every hit.']],
+      LRL: ['🔌', ['עומס יתר', 'Overload'], ['כל פגיעה של השכנים מוסיפה גם נזק חשמל.', 'Neighbours add shock damage to every hit.']],
       LRR: ['📴', ['פולס EMP', 'EMP Pulse'], ['פולס שמכבה מגנים ויכולות לכל מי שבטווח.', 'A pulse that switches off shields and powers in range.']],
       RLL: ['🔫', ['תותח מסילה', 'Railgun'], ['ירייה מגנטית אחת דרך כל השורה.', 'One magnetic shot through the whole line.']],
       RLR: ['➕', ['קוטביות', 'Polarity'], ['טוען מובים בפלוס ובמינוס. הם נמשכים ומתנגשים.', 'Charges mobs plus and minus. They fly together and crash.']],
@@ -187,7 +187,7 @@ export const HEROES = {
   },
   draky: {
     cost: 220, k: 'fire', air: 1, ground: 1, dmg: 13, rate: 4, range: 1.9, col: '#ff5a2e', role: ['אש מקרוב', 'Close-range fire'], good: ['regen', 'ice', 'revive'], bad: ['fire', 'fly'],
-    n: ['דרקי', 'Draky'], d: ['נושף אש, אבל רק מקרוב. שורפים לא מתרפאים ולא קמים לתחייה.', 'Breathes fire, but only up close. Burning mobs cannot heal or come back.'],
+    n: ['דרקי', 'Draky'], d: ['נושף אש, אבל רק מקרוב. מי שנשרף לא מתרפא ולא קם לתחייה.', 'Breathes fire, but only up close. Burning mobs cannot heal or come back.'],
     q: [['אופס, עוד וילון', 'Oops, another curtain'], ['מי רוצה מרשמלו?', 'Marshmallow, anyone?'], ['אני לא קטן!', 'I am NOT small!']],
     t: {
       L: ['🐲', ['שני ראשים', 'Two Heads'], ['ראש שני יורק אש על מטרה אחרת.', 'A second head breathes on another target.']],
@@ -199,7 +199,7 @@ export const HEROES = {
       LLL: ['🌈', ['חמישה יסודות', 'Five Elements'], ['חמישה ראשים, חמישה סוגי נזק, אף מוב לא מוגן.', 'Five heads, five kinds of damage, nobody is safe.']],
       LLR: ['🍗', ['הראשים רעבים', 'Hungry Heads'], ['הראשים נוגסים ובולעים מובים חלשים בשלמותם.', 'The heads bite, and swallow weak mobs whole.']],
       LRL: ['💠', ['קרן פלזמה', 'Plasma Beam'], ['קרן ארוכה וישרה דרך כל המסך.', 'A long straight beam across the screen.']],
-      LRR: ['👻', ['אש רפאים', 'Ghost Fire'], ['כששורף מת, האש שלו קופצת לשניים אחרים.', 'When a burning mob dies its fire jumps to two others.']],
+      LRR: ['👻', ['אש רפאים', 'Ghost Fire'], ['כשמוב בוער מת, האש שלו קופצת לשניים אחרים.', 'When a burning mob dies its fire jumps to two others.']],
       RLL: ['🌠', ['ארמגדון', 'Armageddon'], ['כל 15 שניות מטר מטאורים על כל המפה.', 'Every 15 seconds meteors rain on the whole map.']],
       RLR: ['🥚', ['אמא דרקונית', 'Dragon Mom'], ['מטילה ביצים, ודרקונים קטנים עפים ונלחמים.', 'Lays eggs, and baby dragons fly out and fight.']],
       RRL: ['🌋', ['הר געש', 'Volcano'], ['השביל מתפרץ מתחת למובים.', 'The road erupts under the mobs.']],
@@ -227,7 +227,7 @@ export const HEROES = {
       RRL: ['💛', ['אבקת אהבה', 'Pollen Charm'], ['האבקה גורמת למובים להילחם לצידך.', 'Pollen makes mobs fight for you.']],
       RRR: ['🤖', ['חליפת קרב', "Queen's Mech"], ['המלכה נכנסת לרובוט, יורדת לשביל ומרביצה.', 'The queen climbs into a mech, walks down to the road and punches.']],
     },
-    p: [['🥄', ['כפית דבש', 'Spoon of Honey'], ['מובים בגל הראשון איטיים ב־20%.', 'Mobs in the first wave are 20% slower.']], ['🐝', ['דבורה נוספת', 'Extra Bee'], ['לכל מלכה יש עוד דבורה.', 'Every queen has one more bee.']], ['🧺', ['קטיף', 'Harvest'], ['דבורה שהורגת מביאה 1 זהב הביתה.', 'A bee that kills brings 1 gold home.']], ['🏠', ['כוורת משותפת', 'Shared Hive'], ['שתי מלכות ליד זו זו: הדבורים שלהן מהירות פי 1.5.', 'Two queens side by side: their bees are 1.5 times faster.']]],
+    p: [['🥄', ['כפית דבש', 'Spoon of Honey'], ['מובים בגל הראשון איטיים ב־20%.', 'Mobs in the first wave are 20% slower.']], ['🐝', ['דבורה נוספת', 'Extra Bee'], ['לכל מלכה יש עוד דבורה.', 'Every queen has one more bee.']], ['🧺', ['קטיף', 'Harvest'], ['דבורה שהורגת מביאה 1 זהב הביתה.', 'A bee that kills brings 1 gold home.']], ['🏠', ['כוורת משותפת', 'Shared Hive'], ['שתי מלכות זו ליד זו: הדבורים שלהן מהירות פי 1.5.', 'Two queens side by side: their bees are 1.5 times faster.']]],
   },
   ribbit: {
     cost: 180, k: 'poison', ground: 1, dmg: 15, rate: 0.55, range: 2.7, col: '#8adb2e', role: ['רעל שעוקף שריון', 'Poison ignores armour'], good: ['armor', 'regen', 'big'], bad: ['fly', 'robot'],
@@ -249,7 +249,7 @@ export const HEROES = {
       RRL: ['⛓️', ['שרשרת נשמות', 'Soul Chain'], ['הבובה מחברת שמונה מובים במקום שלושה.', 'The doll links eight mobs instead of three.']],
       RRR: ['🐈‍⬛', ['חתול שחור', 'Black Cat'], ['כל פגיעה 13 במוב מורידה לו 13% מהחיים.', 'Every 13th hit on a mob takes 13% of its health.']],
     },
-    p: [['🧪', ['בקבוק ספייר', 'Spare Bottle'], ['בתחילת כל גל עפים שני שיקויים.', 'Every wave starts with two potions in the air.']], ['🪰', ['לשון', 'Tongue'], ['לפעמים היא תופסת מעופף קטן בלשון ובולעת.', 'Sometimes she catches a small flyer with her tongue.']], ['🌙', ['ירח מלא', 'Full Moon'], ['בכל גל עשירי הרעל שלה כפול.', 'Her poison doubles in every tenth wave.']], ['📖', ['ספר מתכונים', 'Recipe Book'], ['תגובות יסודות שלה חזקות ב־50%.', 'Reactions she causes are 50% stronger.']]],
+    p: [['🧪', ['בקבוק ספייר', 'Spare Bottle'], ['בתחילת כל גל עפים שני שיקויים.', 'Every wave starts with two potions in the air.']], ['🪰', ['לשון', 'Tongue'], ['לפעמים היא תופסת מעופף קטן בלשון ובולעת.', 'Sometimes she catches a small flyer with her tongue.']], ['🌙', ['ירח מלא', 'Full Moon'], ['בכל גל עשירי הרעל שלה כפול.', 'Her poison doubles in every tenth wave.']], ['📖', ['ספר מתכונים', 'Recipe Book'], ['תגובות היסודות שלה חזקות יותר ב־50%.', 'Reactions she causes are 50% stronger.']]],
   },
   robo: {
     cost: 240, k: 'fire', air: 1, ground: 1, dmg: 26, rate: 1, range: 3, col: '#39d6ff', mode: 'strong', role: ['ממיס טנקים', 'Tank melter'], good: ['big', 'boss'], bad: ['swarm', 'mirror'],
@@ -271,7 +271,7 @@ export const HEROES = {
       RRL: ['🏭', ['מפעל', 'Factory'], ['מייצר רובוטים שהולכים על השביל נגד המובים.', 'Builds robots that march up the road at the mobs.']],
       RRR: ['🧠', ['בינה לומדת', 'Learning AI'], ['כל הריגה מלמדת אותו: עוד 1% נזק, בלי הגבלה.', 'Every kill teaches him: 1% more damage, no limit.']],
     },
-    p: [['🔋', ['טעינה מוקדמת', 'Pre-charge'], ['הקרן מתחילה כל גל בחצי עוצמה.', 'The beam starts every wave half charged.']], ['🛠️', ['ערכת תיקון', 'Repair Kit'], ['הימום עליו קצר בחצי.', 'Stuns on him last half as long.']], ['📡', ['נעילה', 'Lock On'], ['הקרן לא מתאפסת כשהמטרה מתה מהקרן.', 'The beam keeps half its power when its target dies.']], ['🧊', ['נוזל קירור', 'Coolant'], ['ליד פינגוויז הטווח שלו גדול ב־25%.', '25% more range beside Pengwiz.']]],
+    p: [['🔋', ['טעינה מוקדמת', 'Pre-charge'], ['הקרן מתחילה כל גל בחצי עוצמה.', 'The beam starts every wave half charged.']], ['🛠️', ['ערכת תיקון', 'Repair Kit'], ['כשמהממים אותו, זה נמשך חצי מהזמן.', 'Stuns on him last half as long.']], ['📡', ['נעילה', 'Lock On'], ['כשהקרן הורגת מטרה, היא לא מתחילה מחדש.', 'The beam keeps half its power when its target dies.']], ['🧊', ['נוזל קירור', 'Coolant'], ['ליד פינגוויז הטווח שלו גדול ב־25%.', '25% more range beside Pengwiz.']]],
   },
   viking: {
     cost: 170, k: 'smash', ground: 1, dmg: 40, rate: 0.85, range: 1.45, col: '#c98a4a', role: ['לוחם על השביל', 'Roadside brawler'], good: ['bubble', 'swarm', 'dodge'], bad: ['fly', 'ghost'],
@@ -293,7 +293,7 @@ export const HEROES = {
       RRL: ['⛵', ['ספינה ארוכה', 'Longship'], ['ספינה נוגחת את כל השביל.', 'A ship rams along the whole road.']],
       RRR: ['🛡️', ['חומת מגנים', 'Shield Wall'], ['קיר מגנים שמחזיק שמונה מובים ומגן על השכנים.', 'A wall that holds eight mobs and protects the neighbours.']],
     },
-    p: [['🍖', ['ארוחת ויקינגים', 'Viking Feast'], ['כל בוס שמת נותן לו 10% נזק לשארית המשחק.', 'Every dead boss gives him 10% damage for the rest of the game.']], ['🧔', ['זקן קסום', 'Magic Beard'], ['התקפה ראשונה בכל גל פוגעת פעמיים.', 'His first attack in every wave hits twice.']], ['🪵', ['חוטב עצים', 'Lumberjack'], ['עצים נופלים שהוא כורת: 40 זהב בתחילת המשחק אם הוא בחפיסה.', '40 gold at the start of the game when he is in the deck.']], ['🤼', ['אגרוף ברזל', 'Iron Grip'], ['הסיבוב שלו מעכב גם מובים שאי אפשר להאט.', 'His spin holds even mobs that cannot be slowed.']]],
+    p: [['🍖', ['ארוחת ויקינגים', 'Viking Feast'], ['כל בוס שמת נותן לו 10% נזק לשארית המשחק.', 'Every dead boss gives him 10% damage for the rest of the game.']], ['🧔', ['זקן קסום', 'Magic Beard'], ['התקפה ראשונה בכל גל פוגעת פעמיים.', 'His first attack in every wave hits twice.']], ['🪵', ['חוטב עצים', 'Lumberjack'], ['כורת עצים לפני הקרב: 40 זהב בהתחלה אם הוא בנבחרת.', '40 gold at the start of the game when he is in the deck.']], ['🤼', ['אגרוף ברזל', 'Iron Grip'], ['הסיבוב שלו מעכב גם מובים שאי אפשר להאט.', 'His spin holds even mobs that cannot be slowed.']]],
   },
   chompy: {
     cost: 250, k: 'poison', ground: 1, dmg: 150, rate: 0.16, range: 1.6, col: '#3fbf4a', mode: 'strong', role: ['בולע חזקים', 'Elite eater'], good: ['elite', 'revive', 'split'], bad: ['swarm', 'fly'],
@@ -315,7 +315,7 @@ export const HEROES = {
       RRL: ['🔥', ['גן קסום', 'Magic Garden'], ['פרח אש, שושן קרח וקקטוס חשמלי.', 'A fire flower, an ice lily and an electric cactus.']],
       RRR: ['🏰', ['אפון ענק', 'Giant Beanstalk'], ['צומח עד העננים. הטווח שלו הוא כל המפה.', 'Grows up to the clouds. Its range is the whole map.']],
     },
-    p: [['🍽️', ['קיבה שנייה', 'Second Stomach'], ['העיכול קצר ב־20%.', 'Digestion is 20% shorter.']], ['🪙', ['מצא מטבע בפנים', 'Coin Inside'], ['כל מוב שנבלע שווה עוד 5 זהב.', 'Every swallowed mob is worth 5 more gold.']], ['🌧️', ['צמח שתוי', 'Well Watered'], ['ליד תמנון הוא מעכל כפול.', 'Digests twice as fast beside Tako.']], ['🦷', ['שן חלב', 'Baby Tooth'], ['נושך גם כשהוא מלא, בחלק מהנזק.', 'Bites even when full, for part of the damage.']]],
+    p: [['🍽️', ['קיבה שנייה', 'Second Stomach'], ['העיכול קצר ב־20%.', 'Digestion is 20% shorter.']], ['🪙', ['מצא מטבע בפנים', 'Coin Inside'], ['כל מוב שנבלע שווה עוד 5 זהב.', 'Every swallowed mob is worth 5 more gold.']], ['🌧️', ['צמח שתוי', 'Well Watered'], ['ליד תמנון סושי הוא מעכל מהר פי שניים.', 'Digests twice as fast beside Tako.']], ['🦷', ['שן חלב', 'Baby Tooth'], ['נושך גם כשהוא מלא, בחלק מהנזק.', 'Bites even when full, for part of the damage.']]],
   },
   hamster: {
     cost: 110, k: 'sharp', air: 1, ground: 1, dmg: 9, rate: 0.8, range: 2.5, col: '#ffb45a', role: ['כלכלה', 'Economy'], good: ['money'], bad: ['fight'],
@@ -337,7 +337,7 @@ export const HEROES = {
       RRL: ['⌨️', ['אוברקלוק', 'Overclock'], ['השכן המחובר תוקף פי 2.2, אבל נח מדי פעם.', 'The plugged neighbour attacks 2.2 times as fast, with short breaks.']],
       RRR: ['🔮', ['כדור ענק', 'Giant Ball'], ['נכנס לכדור ומתגלגל לאורך כל השביל.', 'Gets in a ball and rolls down the whole road.']],
     },
-    p: [['🐹', ['משרד ביתי', 'Home Office'], ['אוגר בחפיסה: מתחילים עם עוד 30 זהב.', 'Hamster in the deck: start with 30 more gold.']], ['📦', ['משלוח חינם', 'Free Shipping'], ['הזזת גיבור בין גלים בחינם.', 'Moving heroes between waves is free.']], ['🥜', ['חיסכון', 'Savings'], ['ההכנסה הראשונה שלו כפולה.', 'His first income is doubled.']], ['🧮', ['רואה חשבון', 'Accountant'], ['מוכרים גיבורים ב־90% מהמחיר.', 'Heroes sell for 90% of their price.']]],
+    p: [['🐹', ['משרד ביתי', 'Home Office'], ['אוגר בנבחרת: מתחילים עם עוד 30 זהב.', 'Hamster in the deck: start with 30 more gold.']], ['📦', ['משלוח חינם', 'Free Shipping'], ['הזזת גיבור בין גלים בחינם.', 'Moving heroes between waves is free.']], ['🥜', ['חיסכון', 'Savings'], ['ההכנסה הראשונה שלו כפולה.', 'His first income is doubled.']], ['🧮', ['רואה חשבון', 'Accountant'], ['מוכרים גיבורים ב־90% מהמחיר.', 'Heroes sell for 90% of their price.']]],
   },
   blorp: {
     cost: 230, k: 'magic', air: 1, ground: 1, dmg: 15, rate: 0.5, range: 2.9, col: '#8a5aff', role: ['אוסף למקום אחד', 'Gathers the crowd'], good: ['swarm', 'ghost'], bad: ['steady', 'boss'],
@@ -359,7 +359,7 @@ export const HEROES = {
       RRL: ['🐙', ['תודעת כוורת', 'Hive Mind'], ['שולט בשלושה, והשליטה מדבקת.', 'Controls three, and control is contagious.']],
       RRR: ['🎭', ['חוטף גופות', 'Body Snatcher'], ['יוצר עותק של המוב הכי חזק שנלחם לצידך.', 'Makes a copy of the strongest mob that fights for you.']],
     },
-    p: [['🪐', ['כבידה עצמית', 'Own Gravity'], ['מובים לידו איטיים ב־10%.', 'Mobs near him are 10% slower.']], ['👽', ['מפגש ראשון', 'First Contact'], ['בגל הראשון הוא חוטף את המוב הראשון.', 'In the first wave he abducts the very first mob.']], ['📡', ['שדר מהחלל', 'Space Signal'], ['רואים שני גלים קדימה.', 'See two waves ahead.']], ['🧲', ['סינכרון', 'Sync'], ['מובים שנמשכו חוטפים 15% יותר לשתי שניות.', 'Pulled mobs take 15% more for two seconds.']]],
+    p: [['🪐', ['כבידה עצמית', 'Own Gravity'], ['מובים לידו איטיים ב־10%.', 'Mobs near him are 10% slower.']], ['👽', ['מפגש ראשון', 'First Contact'], ['בגל הראשון הוא חוטף את המוב הראשון.', 'In the first wave he abducts the very first mob.']], ['📡', ['שדר מהחלל', 'Space Signal'], ['רואים שני גלים קדימה.', 'See two waves ahead.']], ['🧲', ['סינכרון', 'Sync'], ['מובים שנמשכו חוטפים 15% יותר במשך שתי שניות.', 'Pulled mobs take 15% more for two seconds.']]],
   },
   turtle: {
     cost: 200, k: 'magic', air: 1, ground: 1, dmg: 18, rate: 0.6, range: 2.8, col: '#c49a4a', role: ['מאט את מי שאי אפשר', 'Slows the unslowable'], good: ['steady', 'fast'], bad: ['swarm'],
@@ -398,12 +398,12 @@ export const HEROES = {
       LLR: ['💎', ['סערת פריזמה', 'Prism Storm'], ['רסיסי צבע יורדים על כל המובים.', 'Shards of colour rain on every mob.']],
       LRL: ['☀️', ['אלת השמש', 'Sun Goddess'], ['קרן שמש רציפה ששורפת.', 'A steady burning ray of sunlight.']],
       LRR: ['☄️', ['שביט', 'Comet'], ['דוהרת כשביט לאורך השביל.', 'Charges along the road as a comet.']],
-      RLL: ['💍', ['חתונה', 'Wedding'], ['שני מובים מתחתנים. אחד מת, גם השני.', 'Two mobs get married. When one dies, so does the other.']],
+      RLL: ['💍', ['חתונה', 'Wedding'], ['שני מובים מתחתנים. כשאחד מת, גם השני.', 'Two mobs get married. When one dies, so does the other.']],
       RLR: ['🌑', ['סיוט', 'Nightmare'], ['הופכת לסיוט. מובים בורחים אחורה בפחד.', 'Becomes a nightmare. Mobs run back in fear.']],
       RRL: ['🧚', ['אבק פיות', 'Fairy Dust'], ['נזק אמיתי שאף הגנה לא עוצרת, לכל השכנים.', 'True damage that no defence stops, for all neighbours.']],
       RRR: ['🤖', ['רובו־קרן', 'Robot Unicorn'], ['מזנקת קדימה ואחורה ומשאירה פיצוצי כוכבים.', 'Dashes back and forth leaving star blasts.']],
     },
-    p: [['🦄', ['נדירה', 'One of a Kind'], ['אם יש רק חד־קרן אחת, היא חזקה ב־25%.', 'If there is only one unicorn it is 25% stronger.']], ['🌟', ['משאלה', 'A Wish'], ['פעם במשחק אפשר להחליף את כל הקלפים בחינם.', 'One free card reroll in every game.']], ['🎈', ['יום הולדת', 'Birthday'], ['כל גל עשירי כל הגיבורים מקבלים 20% נזק.', 'In every tenth wave all heroes get 20% damage.']], ['🫧', ['קסם טהור', 'Pure Magic'], ['הקרן מסירה מגנים וקללות.', 'The ray removes shields.']]],
+    p: [['🦄', ['נדירה', 'One of a Kind'], ['אם יש רק חד־קרן אחת, היא חזקה ב־25%.', 'If there is only one unicorn it is 25% stronger.']], ['🌟', ['משאלה', 'A Wish'], ['פעם במשחק אפשר להחליף את כל הקלפים בחינם.', 'One free card reroll in every game.']], ['🎈', ['יום הולדת', 'Birthday'], ['בכל גל עשירי כל הגיבורים פוגעים 20% חזק יותר.', 'In every tenth wave all heroes get 20% damage.']], ['🫧', ['קסם טהור', 'Pure Magic'], ['הקרן מסירה מגנים וקללות.', 'The ray removes shields.']]],
   },
   tako: {
     cost: 200, k: 'sharp', air: 1, ground: 1, dmg: 17, rate: 1.25, range: 2.4, col: '#ff6a5a', role: ['מרטיב ומכין לברק', 'Soaks them for lightning'], good: ['fire', 'many'], bad: ['armor'],
@@ -417,7 +417,7 @@ export const HEROES = {
       RL: ['🌀', ['מערבולת', 'Whirlpool'], ['מערבולת על השביל שמחזיקה את כולם במקום.', 'A whirlpool on the road that holds everyone.']],
       RR: ['🔪', ['מופע סכינים', 'Knife Show'], ['סכינים מקיפות אותו ועפות החוצה.', 'Knives circle him and fly outwards.']],
       LLL: ['🍱', ['אכול כפי יכולתך', 'All You Can Eat'], ['מובים אוכלים עד שהם מתפוצצים.', 'Mobs eat until they burst.']],
-      LLR: ['🟢', ['וואסאבי', 'Wasabi'], ['הלשון בוערת: רצים אחורה ושורפים.', 'Their tongues burn: they run back on fire.']],
+      LLR: ['🟢', ['וואסאבי', 'Wasabi'], ['הלשון בוערת להם: רצים אחורה ונשרפים.', 'Their tongues burn: they run back on fire.']],
       LRL: ['🦑', ['קראקן', 'Kraken'], ['זרועות ענק יוצאות מהשביל ותופסות.', 'Giant tentacles rise from the road and grab.']],
       LRR: ['🎨', ['ציורים חיים', 'Living Ink'], ['מצייר מפלצות דיו שנלחמות.', 'Paints ink creatures that fight.']],
       RLL: ['🦈', ['כריש', 'Shark'], ['בתוך המערבולת יש כריש. הוא רעב.', 'There is a shark in the whirlpool. It is hungry.']],

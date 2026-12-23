@@ -82,8 +82,8 @@ export const CARDS = [
 
   // ---- keeping the cookie whole
   C('crust', 0, '🥧', 'safe', ['קראסט עבה', 'Thick Crust'], ['4 הביסים הבאים נתקעים בקראסט.', 'The next 4 bites get stuck in the crust.'], (m) => { m.crust += 4; }, 4),
-  C('leftovers', 0, '🥡', 'safe', ['שאריות', 'Leftovers'], ['העוגייה מתרפאת בחיים אחד כל 2 גלים.', 'The cookie heals one life every 2 waves.'], (m) => { m.mend += 1; }, 2),
-  C('sweet', 1, '🦷', 'safe', ['שן מתוקה', 'Sweet Tooth'], ['כל 45 מובים שמובסים מחזירים חיים אחד.', 'Every 45 defeated mobs give one life back.'], (m) => { m.vampire = m.vampire ? 28 : 45; }, 2),
+  C('leftovers', 0, '🥡', 'safe', ['שאריות', 'Leftovers'], ['העוגייה מתרפאת בלב אחד כל 2 גלים.', 'The cookie heals one life every 2 waves.'], (m) => { m.mend += 1; }, 2),
+  C('sweet', 1, '🦷', 'safe', ['שן מתוקה', 'Sweet Tooth'], ['כל 45 מובים שמובסים מחזירים לב אחד לעוגייה.', 'Every 45 defeated mobs give one life back.'], (m) => { m.vampire = m.vampire ? 28 : 45; }, 2),
   C('karma', 1, '☯️', 'safe', ['קארמה', 'Karma'], ['כל ביס מהעוגייה מכאיב לכל המובים במפה.', 'Every bite of the cookie hurts every mob on the map.'], (m) => { m.revenge += 1; }, 2),
   C('tramp', 1, '🤸', 'safe', ['טרמפולינה', 'Trampoline'], ['המוב הראשון שמגיע לעוגייה בכל גל עף להתחלה.', 'The first mob to reach the cookie each wave flies back to the start.'], (m) => { m.tramp += 1; }, 2),
   C('bitey', 1, '😬', 'safe', ['עוגייה נשכנית', 'Biting Cookie'], ['העוגייה נושכת בעצמה כל מי שמתקרב.', 'The cookie itself bites anyone who comes close.'], (m) => { m.bitey += 1; }, 3),
@@ -98,7 +98,7 @@ export const CARDS = [
   C('storm', 1, '⛈️', 'chaos', ['מזג אוויר סוער', 'Stormy Weather'], ['כל 4 שניות ברק פוגע במוב הכי חזק.', 'Every 4 seconds lightning strikes the strongest mob.'], (m) => { m.storm += 1; }, 3),
   C('lowsky', 1, '🪂', 'build', ['תקרה נמוכה', 'Low Ceiling'], ['מובים מעופפים טסים נמוך. כולם יכולים לפגוע בהם.', 'Flying mobs fly low, so anyone can hit them.'], (m) => { m.low = 1; }),
   C('spoiled', 0, '🤢', 'power', ['אוכל מקולקל', 'Spoiled Food'], ['כל מוב נכנס למפה כשהוא כבר מורעל.', 'Every mob enters the map already poisoned.'], (m) => { m.spoiled += 1; }, 2),
-  C('coldopen', 0, '🥶', 'control', ['קבלת פנים קרה', 'Cold Welcome'], ['מובים נכנסים למפה לאט ב־45% ל־4 שניות.', 'Mobs enter the map 45% slower for 4 seconds.'], (m) => { m.cold += 1; }, 2),
+  C('coldopen', 0, '🥶', 'control', ['קבלת פנים קרה', 'Cold Welcome'], ['מובים שנכנסים למפה איטיים ב־45% במשך 4 שניות.', 'Mobs enter the map 45% slower for 4 seconds.'], (m) => { m.cold += 1; }, 2),
   C('intern', 1, '🧙', 'magic', ['מתלמד של קוסם', "Wizard's Intern"], ['כל גל מתחיל בכישוף אקראי בחינם.', 'Every wave starts with a free random spell.'], (m) => { m.wizard += 1; }, 2),
   C('bigwand', 1, '🌟', 'magic', ['שרביט ענק', 'Giant Wand'], ['הכישופים חזקים פי שניים.', 'Spells are twice as strong.'], (m) => { m.spellPow *= 2; }, 2),
   C('inspire', 0, '🎺', 'magic', ['השראה', 'Inspiration'], ['כל כישוף מזרז את כל הדמויות ב־40% ל־5 שניות.', 'Every spell makes all heroes 40% faster for 5 seconds.'], (m) => { m.castHaste += 0.4; }, 2),
