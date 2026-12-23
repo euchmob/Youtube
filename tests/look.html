@@ -1,0 +1,7 @@
+<!doctype html><meta charset="utf-8"><title>look</title><style>html,body{margin:0;background:#789;overflow:hidden}canvas{display:block}#c{display:none}#s{display:flex;flex-wrap:wrap}</style><canvas id="c"></canvas><div id="s"></div>
+<script type="module">
+import { Engine } from '/docs/js/gfx/engine.js'; import { parseModel } from '/docs/js/gfx/model.js'; import { Assets } from '/docs/js/gfx/assets.js';
+const q = new URLSearchParams(location.search), e = new Engine(document.querySelector('#c')); window.e = e; e.resize(64, 64); const A = new Assets(e);
+window.shot = async (list) => { for (const o of list) { if (!e.models.has(o.id) || o.fresh) { if (o.url) e.models.set(o.id, await parseModel(await (await fetch(o.url)).arrayBuffer())); else await A.one(o.id); } const c = e.portrait(o.id, o); c.style.background = o.bg || 'linear-gradient(#8fc3f5,#e8f2ff 60%,#cdb79c)'; document.querySelector('#s').append(c); } return true; };
+window.ready = true;
+</script>

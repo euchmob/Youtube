@@ -1,0 +1,8 @@
+<!DOCTYPE html><meta charset="utf-8"><body style="margin:0;background:#000"><canvas id="c" style="width:100vw;height:100vh;display:block"></canvas>
+<script type="module">
+import { Engine } from '../docs/js/gfx/engine.js'; import { Assets } from '../docs/js/gfx/assets.js'; import { World } from '../docs/js/world/world.js'; import { Rig } from '../docs/js/gfx/camera.js'; import { Board } from '../docs/js/sim/board.js'; import { MAPS, ARENAS } from '../docs/js/data/levels.js';
+const e = new Engine(document.getElementById('c')), a = new Assets(e); window.E = e; window.A = a; e.resize(innerWidth, innerHeight);
+window.go = async ({ w = 0, map = w * 4, arena, q = 2 } = {}) => { window.W?.dispose(); e.setQuality(q); const def = arena !== undefined ? ARENAS[arena] : MAPS[map], t = performance.now(), W = new World(e, { w, board: new Board(def), seed: map + 1 }); window.W = W; if (W.dress) await W.dress(a); W.bake(); e.setTheme(W.theme); const R = (window.R = new Rig(e)); R.frame([60, 60, 40, 40]); R.reset(true); R.update(0.01); return performance.now() - t; };
+window.shot = (o = {}, steps = 2) => { if (o.home) R.reset(true); else R.set(o, true); for (let i = 0; i < steps; i++) { W.update(0.016, R); R.update(0.016); e.beginActors(); W.draw?.(0.016, R); e.endActors(); e.render(0.016); } return e.r.info.render.triangles + ' tris ' + e.r.info.render.calls + ' calls'; };
+window.ready = true;
+</script>

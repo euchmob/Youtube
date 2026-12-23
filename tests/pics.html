@@ -1,0 +1,29 @@
+<!doctype html><meta charset="utf-8"><title>pics</title><canvas id="c"></canvas>
+<script type="module">
+// A photo studio: every model is photographed once and the pictures go into sheets. Used by art/pics.mjs only.
+import { Engine } from '../docs/js/gfx/engine.js'; import { parseModel } from '../docs/js/gfx/model.js'; import { Assets } from '../docs/js/gfx/assets.js'; import { heroPose, bodyPose, eyes } from '../docs/js/view/anim.js'; import { auto } from '../docs/js/gfx/auto.js'; import { MOBS } from '../docs/js/data/mobs.js';
+const e = new Engine(document.querySelector('#c')); e.resize(64, 64); const A = new Assets(e); window.E = e;
+const POSE = {
+  hero: (o) => (p, b, v) => heroPose(p, v, o.id, o.path || '', { t: o.t ?? 1.15, s: o.s ?? 0.4, a: o.a ?? 9, w: 0, on: o.on ?? 0, n: 0, cast: 1, full: 0, wide: o.wide ?? 0.25 }),
+  mob: (o) => (p, b, v) => { bodyPose(p, v, v.model.h, { ph: o.ph ?? 1.1, t: o.t ?? 1.15, s: o.s ?? 0.4 }, o.mv ?? 0.35); }, unit: (o) => (p, b, v) => { auto(p, v, 1.1, 0.3, 1, 1); if (b.eyeL !== undefined) eyes(p, b, 1.1, 0.4); },
+};
+POSE.cookie = (o) => (p, b, v) => { if (o.face === 'happy') p.rot(b.armL, 0, 0, 1.7).rot(b.armR, 0, 0, -1.5); else if (o.face === 'scared') p.rot(b.armL, -1.8, 0, -0.4).rot(b.armR, -1.8, 0, 0.4); auto(p, v, 1.1, 1); eyes(p, b, 1.1, 0.4); };
+const canvas = (w, h) => Object.assign(document.createElement('canvas'), { width: w, height: h });
+// The whole subject must be in the picture and fill it: look at a small shot, move the camera, look again.
+const tiny = canvas(1, 1);
+const frame = (o, w, h, pose) => {
+  const b = e.models.get(o.id).box, asp = w / h, H = 160, W = Math.round(H * asp); let cx = 0, cy = (b[1] + b[4]) / 2, R = Math.max((b[4] - b[1]) / 2, Math.hypot(b[3] - b[0], b[5] - b[2]) / 2 / asp) * 1.3;
+  for (let n = 0; n < 3; n++) {
+    e.portrait(o.id, { ...o, R, cx, cy, size: [W, H], ss: 1, canvas: tiny, pose }); const D = tiny.getContext('2d').getImageData(0, 0, W, H).data; let l = W, r = -1, t = H, u = -1;
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (D[(y * W + x) * 4 + 3] > 40) { l = Math.min(l, x); r = Math.max(r, x); t = Math.min(t, y); u = Math.max(u, y); }
+    if (r < 0) break; cx += ((l + r + 1) / W - 1) * R * asp; cy -= ((t + u + 1) / H - 1) * R; R *= Math.max((r + 1 - l) / W, (u + 1 - t) / H) * 1.05;
+  }
+  return { cx, cy, R };
+};
+window.sheet = async (items, { w, h, cols, q = 0.86, ss = 2 }) => {
+  const c = canvas(w * cols, h * Math.ceil(items.length / cols)), x = c.getContext('2d'), one = canvas(w, h);
+  for (let i = 0; i < items.length; i++) { const o = items[i]; if (!o) continue; if (o.url) { if (!e.models.has(o.id)) e.models.set(o.id, await parseModel(await (await fetch(o.url)).arrayBuffer())); } else await A.one(o.id); one.getContext('2d').clearRect(0, 0, w, h); const pose = o.kind ? POSE[o.kind](o) : undefined; e.portrait(o.id, { ...o, ...(o.fit ? frame(o, w, h, pose) : {}), size: [w, h], ss, canvas: one, pose }); x.drawImage(one, (i % cols) * w, ((i / cols) | 0) * h); }
+  return c.toDataURL(q ? 'image/webp' : 'image/png', q || undefined);
+};
+window.ready = true;
+</script>
