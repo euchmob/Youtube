@@ -1,268 +1,203 @@
-// All GLSL lives here. Colours are authored and blended in display space so the
-// hex values in the model files are exactly what you see in full light.
-// The alpha channel of the scene buffer is a "glow mask" that feeds the bloom.
+// Everything the graphics card runs. One light model for clay, ground and water, so the whole world sits in the same air.
+export const glsl = (s) => s;
 
-export const LIGHT = /* glsl */ `
-uniform vec3 uSun, uSunCol, uShade, uSkyCol, uGround, uRim, uFogCol;
-uniform vec4 uFog;           // near, far, y where depth haze starts, y where it is full
-uniform highp sampler2DShadow uSM;
-uniform mat4 uSMat;
-uniform float uSMTexel, uShOn, uTime, uAlpha, uClouds;
+// shared light: sun with soft shadow, sky from above, warm bounce from below, a studio window for the gloss
+export const LIGHT = `
+uniform vec3 uSun,uSunCol,uSky,uGnd,uTop,uRim,uFogCol,uCam; uniform vec4 uFog; // near, far, low, strength of depth haze
+uniform mat4 uSMat; uniform float uSMTexel,uShOn,uTime,uClouds; uniform highp sampler2DShadow uSM; uniform highp sampler3D uN3;
+uniform vec4 uLamp[4]; uniform vec3 uLampC[4];
+float shadowAt(vec3 P,vec3 N){
+  if(uShOn<.5)return 1.; float nl=clamp(dot(N,uSun),0.,1.);
+  vec4 q=uSMat*vec4(P+N*(.012+.03*(1.-nl)),1.); if(q.x<.002||q.y<.002||q.x>.998||q.y>.998||q.z>1.)return 1.;
+  float s=0.,e=uSMTexel*1.15; for(int i=-1;i<=1;i++)for(int j=-1;j<=1;j++)s+=texture(uSM,vec3(q.xy+vec2(i,j)*e,q.z-.0009)); return s/9.;
+}
+// what a shiny surface sees when it looks in direction r
+vec3 envAt(vec3 r,float ro){
+  float y=r.y; vec3 c=mix(uGnd,uSky,smoothstep(-.35-.3*ro,.3+.3*ro,y)); c=mix(c,uTop,smoothstep(.15,1.,y)*.55);
+  vec3 s=normalize(vec3(uSun.x,.55,uSun.z)); vec3 u=normalize(cross(s,vec3(0,1,0))),v=cross(u,s); float f=dot(r,s); vec2 w=vec2(dot(r,u),dot(r,v))/max(f,.05); float b=.03+.55*ro;
+  float win=f>0.?smoothstep(.36+b,.36-b*.5,abs(w.x))*smoothstep(.3+b,.3-b*.5,abs(w.y)):0.; float bar=smoothstep(.0,.02+b*.6,abs(w.x)+.0)*smoothstep(.0,.02+b*.6,abs(w.y)); win*=mix(1.,.35+.65*bar,1.-ro);
+  c+=uSunCol*win*1.7*(1.-ro*.75);
+  vec3 s2=normalize(vec3(-uSun.x,.25,-uSun.z)); c+=uRim*pow(max(dot(r,s2),0.),mix(14.,3.,ro))*.55;
+  return c;
+}
+struct Mat{vec3 col;float ro,me,tr,th,fz,ao;vec3 em;};
+float ggx(float nh,float a){float a2=a*a,d=nh*nh*(a2-1.)+1.;return a2/(3.1416*d*d+1e-5);}
+vec3 lit(Mat m,vec3 N,vec3 V,vec3 P,float sh){
+  float nl=dot(N,uSun),nv=clamp(dot(N,V),.001,1.),w=m.tr*.45; float dif=clamp((nl+w)/(1.+w),0.,1.); 
+  float s=mix(sh,1.,m.tr*.18); vec3 sunL=uSunCol*dif*s;
+  // light that travels through thin parts
+  float back=pow(clamp(dot(V,-normalize(uSun+N*.35)),0.,1.),3.)*.9+.18; vec3 through=uSunCol*back*m.tr*m.th*(.35+.65*sh)*clamp(.6-nl*.6,0.,1.);
+  float up=N.y*.5+.5; vec3 amb=mix(uGnd,uSky,smoothstep(0.,1.,up))*mix(.82,1.,up); amb=mix(amb,uTop,.18*up); amb*=m.ao*mix(1.,m.ao,.35);
+  vec3 lamp=vec3(0.); for(int i=0;i<4;i++){vec4 L=uLamp[i]; if(L.w<=0.)continue; vec3 d=L.xyz-P; float q=dot(d,d); float a=max(0.,1.-q/(L.w*L.w)); a*=a; if(a>0.)lamp+=uLampC[i]*a*(.35+.65*clamp(dot(N,normalize(d)),0.,1.));}
+  vec3 dc=m.col*(1.-m.me); vec3 bounce=mix(vec3(1.),m.col*1.25+.1,.35); // folds keep the colour of the clay
+  vec3 c=dc*(sunL+amb*mix(bounce,vec3(1.),m.ao)+lamp)+pow(m.col,vec3(.8))*through;
+  float a=max(m.ro*m.ro,.012); vec3 H=normalize(V+uSun); float nh=clamp(dot(N,H),0.,1.),vh=clamp(dot(V,H),0.,1.); vec3 f0=mix(vec3(.045),m.col,m.me),F=f0+(1.-f0)*pow(1.-vh,5.);
+  float k=a*.5,G=1./((nv*(1.-k)+k)*(max(nl,0.)*(1.-k)+k)*4.+1e-3); c+=uSunCol*F*min(ggx(nh,a)*G,14.)*max(nl,0.)*sh;
+  float fr=pow(1.-nv,4.); vec3 R=reflect(-V,N); vec3 Fe=f0+(max(vec3(1.-m.ro),f0)-f0)*fr; float so=clamp(m.ao*1.25-.15,0.,1.); c+=(envAt(R,m.ro)+m.me*.16)*Fe*so*mix(1.,.55,m.ro)*(1.+m.me*1.1);
+  float rim=pow(1.-nv,2.6)*(.35+.65*up)*m.ao; c+=uRim*rim*(.16+.55*m.fz)*(.45+.55*sh)*mix(vec3(1.),m.col*1.4+.15,.55+.35*m.fz);
+  return c+m.em;
+}
+vec3 haze(vec3 c,vec3 P){float d=length(P-uCam); float f=clamp((d-uFog.x)/(uFog.y-uFog.x),0.,1.); f=f*f; float l=clamp((uFog.z-P.y)*uFog.w,0.,1.); f=max(f,l*l*(3.-2.*l)); return mix(c,uFogCol,f);}
+`;
 
-float shadowAt(vec3 w, vec3 n) {
-  if (uShOn < 0.5) return 1.0;
-  vec3 c = (uSMat * vec4(w + n * 0.035, 1.0)).xyz;
-  if (c.x < 0.0 || c.y < 0.0 || c.x > 1.0 || c.y > 1.0 || c.z > 1.0) return 1.0;
-  float t = uSMTexel, s = 0.0;
-  s += texture(uSM, vec3(c.xy + vec2(-0.75, -0.35) * t, c.z));
-  s += texture(uSM, vec3(c.xy + vec2(0.35, -0.75) * t, c.z));
-  s += texture(uSM, vec3(c.xy + vec2(0.75, 0.35) * t, c.z));
-  s += texture(uSM, vec3(c.xy + vec2(-0.35, 0.75) * t, c.z));
-  return s * 0.25;
-}
-float cloudAt(vec2 p) {
-  if (uClouds <= 0.0) return 1.0;
-  p = p * 0.32 + vec2(uTime * 0.06, uTime * 0.035);
-  float v = sin(p.x * 1.7 + sin(p.y * 1.3)) * 0.5 + sin(p.y * 2.1 + sin(p.x * 1.1 + 1.7)) * 0.5;
-  return 1.0 - uClouds * smoothstep(0.15, 0.75, v);
-}
-vec3 toon(vec3 base, vec3 N, vec3 W, float gloss, float glow) {
-  vec3 V = normalize(cameraPosition - W);
-  float nl = dot(N, uSun);
-  float sh = shadowAt(W, N) * cloudAt(W.xz);
-  float k = min(smoothstep(-0.08, 0.30, nl), sh);
-  vec3 amb = mix(uGround, uSkyCol, N.y * 0.5 + 0.5);
-  vec3 c = base * mix(uShade, uSunCol, k) + base * amb * 0.13;
-  c += base * smoothstep(0.5, 1.0, nl) * sh * 0.07;
-  float sp = pow(max(dot(N, normalize(V + uSun)), 0.0), mix(14.0, 110.0, gloss));
-  c += uSunCol * smoothstep(0.30, 0.62, sp) * gloss * 0.62 * (0.15 + 0.85 * sh);
-  float fr = 1.0 - max(dot(N, V), 0.0);
-  c += uRim * smoothstep(0.52, 1.0, fr) * (0.35 + 0.65 * k) * 0.42;
-  return mix(c, base * 1.12 + 0.03, glow);
-}
-vec3 haze(vec3 c, vec3 W) {
-  float d = smoothstep(uFog.x, uFog.y, distance(W, cameraPosition));
-  float y = smoothstep(uFog.z, uFog.w, W.y);
-  return mix(c, uFogCol, clamp(max(d, y), 0.0, 1.0));
+// skins: every surface has structure when you come close. h = height for the bump, the colour is changed in place
+export const SKINS = `
+vec3 gFlow;
+vec4 n3(vec3 p){return texture(uN3,p);}
+vec2 domUV(vec3 p,vec3 n){vec3 a=abs(n);return a.x>a.y&&a.x>a.z?p.zy:a.y>a.z?p.xz:p.xy;}
+float skin(int id,vec3 p,vec3 n,float k,inout Mat m,vec3 V){
+  float h=.5;
+  if(id==1){ // fur: strands that hang down
+    vec3 g=normalize(vec3(n.x*.25,-1.,n.z*.25)-n*dot(vec3(n.x*.25,-1.,n.z*.25),n)+1e-4); vec3 q=p-g*dot(p,g)*.86; q+=(n3(p*.35).xyz-.5)*.10; float a=n3(q*1.6).y,b=n3(q*.7+.3).x; h=a*.65+b*.35; m.col*=mix(1.,.62+.62*h,k); m.ao*=mix(1.,.75+.4*h,k*.6); m.ro=min(1.,m.ro+.1);
+  }else if(id==2){ // scales
+    vec4 t=n3(p*.5); float e=smoothstep(.0,.20,t.w); h=e*(1.-t.z*.75); m.col*=mix(1.,.80+.26*e+.16*(t.x-.5),k); m.ro=mix(m.ro,m.ro+.25*(1.-e),k);
+  }else if(id==3){ // belly plates
+    float y=p.y*.8+p.x*p.x*.02,f=fract(y); h=smoothstep(0.,.18,f)*(1.-.35*f); m.col*=mix(1.,.78+.27*h,k); h+=(n3(p*.8).y-.5)*.12;
+  }else if(id==4){ // horn, wood grain
+    vec3 q=vec3(p.x,p.y*.16,p.z); float a=n3(q*1.1).x,b=n3(q*2.7).y; h=.5+(a-.5)*.7+(b-.5)*.5; m.col*=mix(1.,.72+.55*h,k);
+  }else if(id==5){ // wood planks
+    vec3 q=vec3(p.x,p.y*.1,p.z); float a=n3(q*.6).x; float r=abs(fract(a*7.)-.5)*2.; float b=n3(q*3.).y; h=r*.5+b*.5; m.col*=mix(1.,.66+.5*h,k);
+  }else if(id==6){ // veins of a wing or leaf
+    vec4 t=n3(p*.35); float e=smoothstep(.0,.10,t.w); h=1.-e*.8; m.col*=mix(1.,.74+.3*e,k); m.th*=mix(1.,.7+.3*e,k);
+  }else if(id==7){ // woven cloth
+    vec2 u=domUV(p,n)*3.1416; float a=sin(u.x*2.)*sin(u.y*2.),c=step(0.,sin(u.x)*sin(u.y)); h=.5+.5*abs(a); m.col*=mix(1.,.8+.28*h+.05*c,k); m.ro=min(1.,m.ro+.15);
+  }else if(id==8){ // knitted wool
+    vec2 u=domUV(p,n); u.y+=abs(fract(u.x)-.5)*.9; float r=fract(u.y),s=abs(fract(u.x)-.5)*2.; h=(1.-pow(abs(r*2.-1.),2.))*(1.-pow(s*2.-1.,4.)*.6); h+=(n3(p*2.).y-.5)*.35; m.col*=mix(1.,.6+.5*h,k); m.ro=1.;
+  }else if(id==9){ // leather
+    vec4 t=n3(p*.6); float e=smoothstep(.02,.16,t.w); h=e*.7+t.y*.3; m.col*=mix(1.,.86+.17*e,k);
+  }else if(id==10){ // brushed metal with scratches
+    vec2 u=domUV(p,n); float a=n3(vec3(u.x*.15,u.y*2.2,.3)).y,b=n3(p*.22).x; h=a*.5; m.ro=clamp(m.ro+(a-.45)*.5*k+(b-.5)*.35*k,.06,1.); m.col*=mix(1.,.85+.22*b+.1*a,k);
+  }else if(id==11){ // stone
+    vec4 t=n3(p*.3); float b=n3(p*1.7).y,e=smoothstep(.0,.05,t.w); h=t.x*.5+b*.35+e*.15; m.col*=mix(1.,(.62+.55*h)*(.82+.18*e),k); m.ro=min(1.,m.ro+.1);
+  }else if(id==12){ // baked dough: pores, grain, toasted spots
+    vec4 t=n3(p*.55); float b=n3(p*1.9).y,o=smoothstep(.16,.30,t.z+ (b-.5)*.25); h=o*.6+b*.4; m.col*=mix(vec3(1.),mix(vec3(.62,.45,.32),vec3(1.05),o)*(.82+.32*b),k); float s=smoothstep(.62,.8,n3(p*.17+.4).x); m.col*=mix(vec3(1.),vec3(.86,.68,.5),s*k*.6);
+  }else if(id==13){ // sugar, frosting, snow: tiny glints
+    vec3 q=p*2.6; float a=n3(q).y,b=n3(p*.4).x; h=.4*a+.6*b; vec3 r=n3(q*1.3+.17).xyz-.5; float g=pow(clamp(dot(normalize(r+1e-3),V)*.5+.5,0.,1.),26.); m.em+=vec3(1.)*g*k*.75*clamp(dot(n,uSun)+.4,0.,1.); m.col*=mix(1.,.93+.14*a,k);
+  }else if(id==14){ // jelly: light and bubbles inside
+    vec3 q=p*.42-V*.12; vec4 t=n3(q); float b=smoothstep(.17,.10,t.z); float f=pow(1.-abs(dot(n,V)),2.); h=.5; m.col*=mix(1.,.82+.4*t.x,k); m.em+=m.col*(b*.35+f*.18)*k; m.col=mix(m.col,m.col*m.col*1.05,(1.-f)*.35*k);
+  }else if(id==15){ // ice: cracks deep inside
+    vec4 a=n3(p*.3-V*.05),b=n3(p*.45-V*.16+.3); float e=smoothstep(.05,.0,a.w)*.6+smoothstep(.04,.0,b.w)*.4; h=.5+a.x*.2; m.col*=mix(1.,.86+.25*b.x,k); m.em+=vec3(.55,.8,1.)*e*.35*k; m.ro=clamp(m.ro+(a.y-.5)*.2*k,.04,1.);
+  }else if(id==16){ // molten rock
+    vec4 t=n3(p*.32); float e=smoothstep(.16,.02,t.w+(n3(p*1.4).y-.5)*.10),pu=.7+.3*sin(uTime*1.6+t.x*14.); h=1.-e; m.col*=mix(1.,.55+.5*n3(p*1.6).y,k); m.em+=mix(vec3(1.,.16,.02),vec3(1.,.72,.18),e*e)*e*2.2*pu*k;
+  }else if(id==17){ // glowing circuits
+    vec2 u=domUV(p,n)*.9; vec2 c=floor(u),f=fract(u)-.5; float r=fract(sin(dot(c,vec2(12.9,78.2)))*43758.5); float l=r<.33?abs(f.x):r<.66?abs(f.y):min(abs(length(f-.5)-.5),abs(length(f+.5)-.5)); float g=smoothstep(.09,.05,l),d=smoothstep(.16,.12,length(f))*step(.86,r); float pu=.55+.45*sin(uTime*2.+r*20.+u.x+u.y); h=g; m.em+=m.col*(g*.55*pu+d*1.6)*k; m.col*=mix(1.,.55,k*(1.-g));
+  }else if(id==18){ // feathers: rows of little arcs
+    vec2 u=domUV(p,n); u.y=-u.y; float row=floor(u.y); u.x+=mod(row,2.)*.5; vec2 f=vec2(fract(u.x)-.5,fract(u.y)); float d=length(vec2(f.x*1.1,f.y*.9)); float e=smoothstep(.62,.5,d); h=e*(1.-f.y*.5); float sp=n3(vec3(u.x*2.5,row*.31,.2)).y; m.col*=mix(1.,.7+.32*e+.12*(sp-.5),k);
+  }else if(id==19){ // moss, grass clumps
+    float a=n3(p*.9).y,b=n3(p*.25).x; h=a*.7+b*.3; m.col*=mix(1.,.62+.7*h,k); m.ro=1.;
+  }else if(id==20){ // chitin, beetle shine
+    float f=pow(1.-abs(dot(n,V)),1.5); vec3 ir=.5+.5*cos(6.283*(vec3(.0,.33,.67)+f*1.1+n.y*.15)); m.col=mix(m.col,m.col*.6+ir*m.col*.9+ir*.08,k*.6); h=n3(p*.8).y*.4;
+  }else if(id==21){ // paper, comic dots
+    vec2 u=domUV(p,n)*1.4; float d=length(fract(u)-.5); h=.5; m.col*=mix(1.,.88+.14*smoothstep(.26,.3,d),k); m.ro=1.;
+  }else if(id==22){ // mirror ball: little square mirrors, each throws back another bit of the room
+    vec2 u=domUV(p,n),c=floor(u),f=abs(fract(u)-.5); float g=smoothstep(.5,.42,max(f.x,f.y)); vec4 r=n3(vec3(c*.137,.31)); vec4 r2=n3(vec3(c*.291+.4,.77)); float a=fract(r.y*5.+r2.y*3.+dot(V,vec3(.7,.4,.5))*1.4+uTime*.10); float gl=smoothstep(.80,.97,a); h=g; vec3 room=.5+.5*cos(6.283*(vec3(0.,.33,.67)+r2.x*3.+a*.5)); m.col=mix(m.col,mix(vec3(.10,.09,.16),m.col*(.22+.75*a)*mix(vec3(1.),room*1.4,.45),g),k); m.em=mix(m.em,(vec3(1.)*.5+room*.7)*gl*g*1.5,k); m.ro=mix(m.ro,.12,k);
+  }
+  return h;
 }
 `;
 
-const BONES = /* glsl */ `
-uniform highp sampler2D uBones;
-attribute vec3 color; attribute vec4 aMat;
-void skin(vec3 p, vec3 n, out vec3 wp, out vec3 wn) {
-  int x = 3 + int(aMat.w * 255.0 + 0.5) * 3;
-  vec4 a = texelFetch(uBones, ivec2(x, gl_InstanceID), 0), b = texelFetch(uBones, ivec2(x + 1, gl_InstanceID), 0), c = texelFetch(uBones, ivec2(x + 2, gl_InstanceID), 0);
-  wp = vec3(dot(a, vec4(p, 1.0)), dot(b, vec4(p, 1.0)), dot(c, vec4(p, 1.0)));
-  wn = vec3(dot(a.xyz, n), dot(b.xyz, n), dot(c.xyz, n));
-}`;
-
-export const actorVS = /* glsl */ `
-${BONES}
-varying vec3 vC, vN, vW; varying vec2 vG; varying vec4 vF, vT, vX;
-void main() {
-  vec3 w, n; skin(position, normal, w, n);
-  vN = n; vW = w; vC = color; vG = aMat.xy;
-  vF = texelFetch(uBones, ivec2(0, gl_InstanceID), 0);
-  vT = texelFetch(uBones, ivec2(1, gl_InstanceID), 0);
-  vX = texelFetch(uBones, ivec2(2, gl_InstanceID), 0);
-  gl_Position = projectionMatrix * viewMatrix * vec4(w, 1.0);
-}`;
-
-export const actorFS = /* glsl */ `
-${LIGHT}
-varying vec3 vC, vN, vW; varying vec2 vG; varying vec4 vF, vT, vX;
-float ign(vec2 p) { return fract(52.9829189 * fract(dot(p, vec2(0.06711056, 0.00583715)))); }
-void main() {
-  #ifdef DITHER
-  if (vX.x < 0.99 && ign(floor(gl_FragCoord.xy)) > vX.x) discard;
-  #endif
-  vec3 N = normalize(vN), base = vC;
-  float glow = clamp(vG.x + vX.y * vG.x, 0.0, 1.0), gloss = vG.y;
-  // recolour: 0..1 repaints saturated areas only (eyes and teeth survive), 1..2 multiplies everything
-  float mx = max(base.r, max(base.g, base.b)), sat = (mx - min(base.r, min(base.g, base.b))) / (mx + 0.001);
-  if (vT.a > 1.0) base = mix(base, base * vT.rgb, (vT.a - 1.0) * step(vG.x, 0.97)); else base = mix(base, vT.rgb * (0.25 + mx * 0.95), vT.a * smoothstep(0.12, 0.45, sat));
-  float lum = dot(base, vec3(0.3, 0.59, 0.11));
-  base = mix(base, vec3(0.50, 0.80, 1.0) * (0.55 + lum * 0.75), vF.y * 0.78);
-  gloss = mix(gloss, 0.9, vF.y);
-  base = mix(base, vec3(0.38, 0.85, 0.22) * (0.45 + lum * 0.8), vF.w * 0.5);
-  base = mix(base, vec3(lum) * vec3(0.62, 0.62, 0.72), vX.z);
-  vec3 c = toon(base, N, vW, gloss, glow);
-  float fr = 1.0 - max(dot(N, normalize(cameraPosition - vW)), 0.0);
-  float fl = 0.65 + 0.35 * sin(uTime * 23.0 + vW.y * 14.0 + vW.x * 5.0);
-  c += vec3(1.0, 0.42, 0.06) * vF.z * (0.18 + fr * 1.25) * fl;
-  c = mix(c, vec3(1.0, 0.97, 0.9), vF.x);
-  float a = max(max(glow, vF.x * 0.6), vF.z * fr * 0.9);
-  gl_FragColor = vec4(haze(c, vW), mix(a, 1.0, uAlpha));
-}`;
-
-export const outlineVS = /* glsl */ `
-${BONES}
-attribute vec3 smoothN;
-uniform vec2 uLine; // world width, world size of one pixel at distance 1
-varying vec3 vC; varying vec3 vW; varying float vA;
-void main() {
-  vec3 w, n; skin(position, smoothN, w, n);
-  vec4 v = viewMatrix * vec4(w, 1.0);
-  float px = uLine.y * max(-v.z, 0.1);
-  float t = clamp(uLine.x, px * 1.0, px * 7.0) * aMat.z;
-  w += normalize(n + 1e-5) * t;
-  vec4 F = texelFetch(uBones, ivec2(0, gl_InstanceID), 0), T = texelFetch(uBones, ivec2(1, gl_InstanceID), 0), X = texelFetch(uBones, ivec2(2, gl_InstanceID), 0);
-  vec3 c = T.a > 1.0 ? color * T.rgb : mix(color, T.rgb, T.a);
-  c = mix(c, vec3(0.35, 0.6, 0.95), F.y * 0.7);
-  vC = mix(c * 0.26, vec3(1.0), F.x * 0.7); vW = w; vA = X.x;
-  gl_Position = projectionMatrix * viewMatrix * vec4(w, 1.0);
-  gl_Position.z += 0.00035 * gl_Position.w;
-  if (aMat.z < 0.02) gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
-}`;
-export const outlineFS = /* glsl */ `
-uniform vec3 uInk, uFogCol; uniform vec4 uFog; uniform float uAlpha;
-varying vec3 vC; varying vec3 vW; varying float vA;
-float ign(vec2 p) { return fract(52.9829189 * fract(dot(p, vec2(0.06711056, 0.00583715)))); }
-void main() {
-  #ifdef DITHER
-  if (vA < 0.99 && ign(floor(gl_FragCoord.xy)) > vA * 0.6) discard;
-  #endif
-  vec3 c = mix(vC, uInk, 0.45);
-  float d = max(smoothstep(uFog.x, uFog.y, distance(vW, cameraPosition)), smoothstep(uFog.z, uFog.w, vW.y));
-  gl_FragColor = vec4(mix(c, uFogCol, clamp(d, 0.0, 1.0)), uAlpha);
-}`;
-export const actorShadowVS = /* glsl */ `
-${BONES}
-void main() { vec3 w, n; skin(position, normal, w, n); gl_Position = projectionMatrix * viewMatrix * vec4(w, 1.0); }`;
-export const shadowFS = /* glsl */ `void main() { gl_FragColor = vec4(1.0); }`;
-
-// ---- scenery -------------------------------------------------------------
-const SWAY = /* glsl */ `
-uniform float uTime, uWind;
-vec3 sway(vec3 p, float k) {
-  if (k <= 0.0) return p;
-  float t = uTime * 1.5 + p.x * 0.8 + p.z * 1.1, a = k * uWind * max(p.y, 0.0);
-  p.x += (sin(t) + 0.4 * sin(t * 2.7)) * a * 0.10; p.z += cos(t * 0.8) * a * 0.06;
-  return p;
-}`;
-export const staticVS = /* glsl */ `
-attribute vec3 color; attribute vec4 aMat; ${SWAY}
-varying vec3 vC, vN, vW; varying vec2 vG;
-void main() { vec3 w = sway(position, aMat.w); vN = normal; vW = w; vC = color; vG = aMat.xy; gl_Position = projectionMatrix * viewMatrix * vec4(w, 1.0); }`;
-export const staticFS = /* glsl */ `
-${LIGHT}
-varying vec3 vC, vN, vW; varying vec2 vG; uniform float uPulse;
-void main() {
-  float g = vG.x; if (g > 0.05) g = clamp(g * (1.0 + uPulse * 0.35 * sin(uTime * 2.4 + vW.x * 1.3 + vW.z * 1.7)), 0.0, 1.0);
-  vec3 c = toon(vC, normalize(vN), vW, vG.y, g);
-  gl_FragColor = vec4(haze(c, vW), mix(g, 1.0, uAlpha));
-}`;
-export const staticLineVS = /* glsl */ `
-attribute vec3 color; attribute vec4 aMat; attribute vec3 smoothN; uniform vec2 uLine; ${SWAY}
-varying vec3 vC, vW; varying float vA;
-void main() {
-  vec3 w = sway(position, aMat.w); vec4 v = viewMatrix * vec4(w, 1.0); float px = uLine.y * max(-v.z, 0.1);
-  w += smoothN * clamp(uLine.x, px, px * 7.0) * aMat.z; vC = color * 0.26; vW = w; vA = 1.0;
-  gl_Position = projectionMatrix * viewMatrix * vec4(w, 1.0); gl_Position.z += 0.00035 * gl_Position.w;
-  if (aMat.z < 0.02) gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
-}`;
-export const staticShadowVS = /* glsl */ `attribute vec4 aMat; ${SWAY}
-void main() { gl_Position = projectionMatrix * viewMatrix * vec4(sway(position, aMat.w), 1.0); }`;
-
-// island top: a painted map with real relief along the road
-export const groundVS = /* glsl */ `
-varying vec2 vUv; varying vec3 vN, vW;
-void main() { vUv = uv; vN = normal; vW = position; gl_Position = projectionMatrix * viewMatrix * vec4(position, 1.0); }`;
-export const groundFS = /* glsl */ `
-${LIGHT}
-uniform sampler2D uMap, uGlowMap; uniform float uFlow; uniform vec3 uFlowCol;
-varying vec2 vUv; varying vec3 vN, vW;
-void main() {
-  float glow = texture2D(uGlowMap, vUv).r; // lava cracks and neon lines
-  vec3 b = texture2D(uMap, vUv).rgb;
-  if (uFlow > 0.0 && glow > 0.02) b = mix(b, uFlowCol, glow * (0.35 + 0.35 * sin(uTime * 2.2 - (vW.x + vW.z) * 2.4)) * uFlow);
-  vec3 c = toon(b, normalize(vN), vW, 0.0, glow);
-  gl_FragColor = vec4(haze(c, vW), mix(glow * 0.9, 1.0, uAlpha));
-}`;
-
-// ---- sky and whatever lies far below the island ---------------------------
-export const skyVS = /* glsl */ `
-varying vec3 vD; uniform mat4 uInvVP; uniform vec3 uCam;
-void main() { vec4 p = uInvVP * vec4(position.xy, 1.0, 1.0); vD = p.xyz / p.w - uCam; gl_Position = vec4(position.xy, 0.99999, 1.0); }`;
-export const skyFS = /* glsl */ `
-varying vec3 vD; uniform vec3 uCam, uTop, uMid, uBot, uC1, uC2, uC3, uSunD; uniform float uTime, uAlpha;
-float h2(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
-float vn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(h2(i), h2(i + vec2(1, 0)), f.x), mix(h2(i + vec2(0, 1)), h2(i + vec2(1, 1)), f.x), f.y); }
-float fb(vec2 p) { float s = 0.0, a = 0.5; for (int i = 0; i < 4; i++) { s += vn(p) * a; p = p * 2.03 + 7.1; a *= 0.5; } return s; }
-void main() {
-  vec3 d = normalize(vD); float y = d.y, g = 0.0;
-  vec3 c = mix(uMid, uTop, smoothstep(0.0, 0.55, y));
-  float sun = max(dot(d, uSunD), 0.0);
-  vec2 q = vec2(0.0); float dist = 0.0;
-  if (y < -0.02) { dist = (uCam.y + 9.0) / -y; q = uCam.xz + d.xz * dist; }
-  float far = smoothstep(150.0, 20.0, dist);
-#if THEME == 0
-  // day: rolling cloud sea
-  c += vec3(1.0, 0.9, 0.6) * (pow(sun, 350.0) * 1.2 + pow(sun, 12.0) * 0.22); g = pow(sun, 350.0);
-  float cl = smoothstep(0.52, 0.78, fb(vec2(atan(d.x, d.z) * 3.0 + uTime * 0.01, y * 9.0)) + 0.18 - y * 0.55); c = mix(c, vec3(1.0), cl * 0.75 * smoothstep(-0.02, 0.1, y));
-  if (y < 0.0) { float n = fb(q * 0.16 + vec2(uTime * 0.05, 0.0)), m = fb(q * 0.38 - vec2(uTime * 0.03, 1.3)); float v = smoothstep(0.32, 0.72, n * 0.68 + m * 0.36);
-    c = mix(mix(uMid, uBot, smoothstep(0.0, -0.25, y)), mix(uC1, uC2, smoothstep(0.45, 0.8, m + n * 0.4)), v * 0.92 * far + 0.0); }
-#elif THEME == 1
-  // candy: strawberry milk swirls and pastel bands
-  c = mix(c, uC3, smoothstep(0.35, 0.65, sin(y * 22.0 + sin(d.x * 5.0 + uTime * 0.1) * 1.4) * 0.5 + 0.5) * 0.25 * step(0.0, y));
-  if (y < 0.0) { float w = sin(q.x * 0.35 + sin(q.y * 0.3 + uTime * 0.15) * 2.2 + uTime * 0.1), n = fb(q * 0.22 + w * 0.35);
-    float s = smoothstep(0.42, 0.5, fract(n * 3.2 + uTime * 0.02)) * smoothstep(0.98, 0.9, fract(n * 3.2 + uTime * 0.02));
-    c = mix(mix(uMid, uBot, smoothstep(0.0, -0.3, y)), mix(uC1, uC2, s), 0.85 * far); }
-#elif THEME == 2
-  // ice: aurora above, dark water with drifting floes below
-  float st = step(0.9965, h2(floor(d.xz / (abs(y) + 0.3) * 90.0))) * smoothstep(0.05, 0.4, y); c += st * 0.9; g = st;
-  float a = atan(d.x, d.z), au = fb(vec2(a * 4.0 + uTime * 0.03, y * 1.5 - uTime * 0.02)); float band = smoothstep(0.35, 0.75, au) * smoothstep(0.02, 0.2, y) * smoothstep(0.75, 0.25, y);
-  c += mix(uC1, uC3, smoothstep(0.1, 0.5, y)) * band * (0.75 + 0.25 * sin(a * 60.0 + uTime)) * 0.9; g += band * 0.5;
-  if (y < 0.0) { float n = vn(q * 0.55 + 3.0) * 0.6 + vn(q * 1.7) * 0.25; float fl = smoothstep(0.52, 0.55, n); float rip = fb(q * 1.2 + uTime * 0.12);
-    c = mix(mix(uMid, uBot, smoothstep(0.0, -0.25, y)) + rip * 0.10, mix(uC2, vec3(1.0), smoothstep(0.55, 0.75, n)), fl * 0.75 * far); }
-#elif THEME == 3
-  // haunted: huge moon, crawling fog
-  float m = smoothstep(0.9845, 0.9860, sun); float cr = fb(d.xy * 16.0 + 4.0); c = mix(c, mix(vec3(1.0, 0.96, 0.78), vec3(0.86, 0.80, 0.66), smoothstep(0.45, 0.62, cr)), m); c += vec3(0.9, 0.85, 0.6) * pow(sun, 24.0) * 0.30; g = m * 0.55;
-  float st = step(0.997, h2(floor(d.xz / (abs(y) + 0.3) * 80.0))) * smoothstep(0.05, 0.4, y) * (1.0 - m); c += st * 0.7;
-  float cl = smoothstep(0.45, 0.8, fb(vec2(a_(d) * 3.0 + uTime * 0.015, y * 7.0))); c = mix(c, uC1 * 0.6, cl * 0.55 * smoothstep(0.0, 0.15, y));
-  if (y < 0.0) { float n = fb(q * 0.14 + vec2(uTime * 0.07, uTime * 0.02)), k = fb(q * 0.33 - uTime * 0.05); c = mix(mix(uMid, uBot, smoothstep(0.0, -0.25, y)), mix(uC1, uC2, k), smoothstep(0.3, 0.8, n + k * 0.25) * 0.85 * far); }
-#elif THEME == 4
-  // lava ocean with cooling crust
-  float sm = fb(vec2(a_(d) * 2.5, y * 5.0 - uTime * 0.03)); c = mix(c, uC1 * 0.5, smoothstep(0.4, 0.8, sm) * 0.7); c += uC2 * pow(max(1.0 - abs(y) * 3.0, 0.0), 3.0) * 0.45;
-  if (y < 0.0) { vec2 w = q * 0.30 + vec2(uTime * 0.04, uTime * 0.016); float n = fb(w + fb(w * 1.5 + uTime * 0.025) * 1.0); float e = abs(n - 0.5), cr = smoothstep(0.075, 0.0, e), pool = smoothstep(0.40, 0.27, n);
-    vec3 crust = uC1 * (0.55 + 0.9 * vn(q * 1.3)), hot = mix(uC2, uC3, max(smoothstep(0.45, 1.0, cr) * 0.75, pool * 0.45)); float k = max(cr * cr, pool); c = mix(crust, hot * 0.86, k); g = k * 0.26 * far; c = mix(mix(uMid, uBot, 0.6), c, 0.3 + 0.7 * far); }
-#else
-  // the internet: synth sun, neon grid, falling packets
-  float s = smoothstep(0.955, 0.957, sun); float str = step(0.0, sin((d.y - uSunD.y) * 150.0) + 0.35 + (d.y - uSunD.y) * 9.0); vec3 sc = mix(vec3(1.0, 0.25, 0.65), vec3(1.0, 0.85, 0.3), smoothstep(-0.25, 0.25, d.y - uSunD.y)); c = mix(c, sc, s * str); g = s * str * 0.7; c += vec3(0.9, 0.2, 0.7) * pow(sun, 10.0) * 0.35;
-  float st = step(0.996, h2(floor(d.xz / (abs(y) + 0.3) * 85.0))) * smoothstep(0.05, 0.3, y) * (1.0 - s); c += st; g += st;
-  if (y < 0.0) { vec2 f = abs(fract(q * 0.36 + vec2(0.0, uTime * 0.10)) - 0.5); float w = 0.007 + dist * 0.00045; float ln = smoothstep(w * 2.2, w * 0.5, min(0.5 - f.x, 0.5 - f.y));
-    vec2 cell = floor(q * 0.36 + vec2(0.0, uTime * 0.10)); float on = step(0.93, h2(cell + floor(uTime * 0.7))); c = mix(uBot, uMid, smoothstep(-0.35, 0.0, y)); c += uC1 * ln * far * 0.55 + uC2 * on * 0.22 * far; g = (ln * 0.42 + on * 0.16) * far; }
+const VS_ACTOR_HEAD = `
+in vec4 aPos,aId,aW; in vec2 aNrm;
+uniform highp sampler2D uBones,uPal; uniform vec3 uBox0,uBoxS;
+vec3 deoct(vec2 e){vec3 v=vec3(e,1.-abs(e.x)-abs(e.y));float t=max(-v.z,0.);v.x+=v.x>=0.?-t:t;v.y+=v.y>=0.?-t:t;return normalize(v);}
+vec4 hd(int i){return texelFetch(uBones,ivec2(i,gl_InstanceID),0);}
+mat4 bone(int b){int o=6+b*3;vec4 a=hd(o),c=hd(o+1),d=hd(o+2);return mat4(a.x,c.x,d.x,0.,a.y,c.y,d.y,0.,a.z,c.z,d.z,0.,a.w,c.w,d.w,1.);}
+`;
+// instance head: 0 flash frost burn poison | 1 tint rgb a | 2 alpha glow gray palette row | 3 dissolve shock wet dark | 4 rim rgb a | 5 seed inflate - -
+export const actorVS = VS_ACTOR_HEAD + `
+#ifdef SHELL
+uniform float uShell;
+out float vShell;
 #endif
-  gl_FragColor = vec4(c, mix(clamp(g, 0.0, 1.0), 1.0, uAlpha));
-}`.replace(/a_\(d\)/g, 'atan(d.x, d.z)');
-
-// ---- post ------------------------------------------------------------------
-export const quadVS = /* glsl */ `varying vec2 vUv; void main() { vUv = position.xy * 0.5 + 0.5; gl_Position = vec4(position.xy, 0.0, 1.0); }`;
-export const prefilterFS = /* glsl */ `uniform sampler2D tMap; uniform vec2 uPx; varying vec2 vUv;
-vec3 s(vec2 o) { vec4 c = texture2D(tMap, vUv + o * uPx); return c.rgb * c.a; }
-void main() { gl_FragColor = vec4((s(vec2(-1, -1)) + s(vec2(1, -1)) + s(vec2(-1, 1)) + s(vec2(1, 1))) * 0.25, 1.0); }`;
-export const downFS = /* glsl */ `uniform sampler2D tMap; uniform vec2 uPx; varying vec2 vUv;
-void main() { vec3 c = texture2D(tMap, vUv).rgb * 4.0; c += texture2D(tMap, vUv + vec2(-1, -1) * uPx).rgb + texture2D(tMap, vUv + vec2(1, -1) * uPx).rgb + texture2D(tMap, vUv + vec2(-1, 1) * uPx).rgb + texture2D(tMap, vUv + vec2(1, 1) * uPx).rgb; gl_FragColor = vec4(c / 8.0, 1.0); }`;
-export const upFS = /* glsl */ `uniform sampler2D tMap, tAdd; uniform vec2 uPx; uniform float uK; varying vec2 vUv;
-void main() { vec3 c = vec3(0.0);
-  c += texture2D(tMap, vUv + vec2(-1, 0) * uPx).rgb + texture2D(tMap, vUv + vec2(1, 0) * uPx).rgb + texture2D(tMap, vUv + vec2(0, -1) * uPx).rgb + texture2D(tMap, vUv + vec2(0, 1) * uPx).rgb;
-  c += (texture2D(tMap, vUv + vec2(-0.5, 0.5) * uPx).rgb + texture2D(tMap, vUv + vec2(0.5, 0.5) * uPx).rgb + texture2D(tMap, vUv + vec2(0.5, -0.5) * uPx).rgb + texture2D(tMap, vUv + vec2(-0.5, -0.5) * uPx).rgb) * 2.0;
-  gl_FragColor = vec4(c / 12.0 * uK + texture2D(tAdd, vUv).rgb, 1.0); }`;
-export const compositeFS = /* glsl */ `
-uniform sampler2D tScene, tBloom; uniform float uBloom, uVig, uTime, uAb, uAspect, uSat; uniform vec4 uFlash; uniform vec4 uWave[4]; uniform vec3 uVigCol;
-varying vec2 vUv;
-float h(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
-void main() {
-  vec2 uv = vUv, as = vec2(uAspect, 1.0);
-  for (int i = 0; i < 4; i++) { vec4 w = uWave[i]; if (w.w > 0.0) { vec2 p = (vUv - w.xy) * as; float r = length(p), k = smoothstep(0.07, 0.0, abs(r - w.z)); uv -= normalize(p + 1e-5) / as * k * w.w; } }
-  vec3 c = texture2D(tScene, uv).rgb;
-  if (uAb > 0.0) { vec2 o = (vUv - 0.5) * uAb; c.r = texture2D(tScene, uv + o).r; c.b = texture2D(tScene, uv - o).b; }
-  vec3 b = texture2D(tBloom, uv).rgb * uBloom;
-  c += b * (1.0 - c * 0.45);
-  float l = dot(c, vec3(0.3, 0.59, 0.11)); c = mix(vec3(l), c, uSat);
-  vec2 v = (vUv - 0.5) * vec2(1.0, 0.92); c = mix(c, c * uVigCol, smoothstep(0.32, 0.78, length(v)) * uVig);
-  c = mix(c, uFlash.rgb, uFlash.a);
-  c += (h(vUv * 731.0 + fract(uTime)) - 0.5) / 255.0;
-  gl_FragColor = vec4(c, 1.0);
+out vec3 vN,vP,vO,vTA; flat out ivec3 vS; flat out vec4 vF0,vF1,vF2,vF3,vF4;
+void main(){
+  vec3 o=uBox0+aPos.xyz*uBoxS,n=deoct(aNrm); vF0=hd(0);vF1=hd(1);vF2=hd(2);vF3=hd(3);vF4=hd(4); vec4 h5=hd(5); vS=ivec3(int(aId.x+.5)*3,int(aId.y+.5)*3,int(vF2.w+.5)); vTA=aW.xzw;
+  mat4 M=bone(int(aId.z+.5)); if(aW.y<.999)M=M*aW.y+bone(int(aId.w+.5))*(1.-aW.y);
+  o+=n*h5.y;
+#ifdef SHELL
+  float fz=max(0.,texelFetch(uPal,ivec2(vS.x+2,vS.z),0).w); vShell=uShell; o+=n*uShell*fz*.045; o.y-=uShell*uShell*fz*.012; if(fz<.01)o=vec3(0.);
+#endif
+  vO=o; vec4 w=M*vec4(o,1.); vP=w.xyz; vN=normalize(mat3(M)*n); gl_Position=projectionMatrix*viewMatrix*w;
 }`;
+export const actorFS = LIGHT + SKINS + `
+in vec3 vN,vP,vO,vTA; flat in ivec3 vS; flat in vec4 vF0,vF1,vF2,vF3,vF4; uniform highp sampler2D uPal; layout(location=0) out vec4 oC;
+uniform float uPortrait;
+#ifdef SHELL
+in float vShell;
+#endif
+void main(){
+  vec4 a0=texelFetch(uPal,vS.xz,0),b0=texelFetch(uPal,ivec2(vS.x+1,vS.z),0),c0=texelFetch(uPal,ivec2(vS.x+2,vS.z),0); float fade=1.;
+  if(vS.y!=vS.x&&vTA.x>0.){ vec4 a1=texelFetch(uPal,vS.yz,0),b1=texelFetch(uPal,ivec2(vS.y+1,vS.z),0),c1=texelFetch(uPal,ivec2(vS.y+2,vS.z),0); float t=vTA.x; if(!((b0.w>0.&&b1.w>0.)||(a0.a<.1&&a1.a<.1))){float w=max(fwidth(vTA.x)*.75,.015); t=smoothstep(.5-w,.5+w,t);}
+    fade=smoothstep(.0,.35,abs(vTA.x-.5)); if(t>.5)c0=c1; a0=mix(a0,a1,t); b0=mix(b0,b1,t); }
+  float vSee=max(0.,-c0.w),vPs=c0.y; int vPid=int(c0.x+.5);
+#ifdef GLASS
+  if(vSee<=0.)discard;
+#else
+  if(vSee>0.)discard;
+#endif
+  vec3 N=normalize(vN),V=normalize(uCam-vP); float al=vF2.x; if(vSee>0.){float f=1.-abs(dot(N,V)); al*=min(1.,(1.-vSee)+f*f*f*.8+pow(max(dot(reflect(-V,N),uSun),0.),24.));}
+#ifdef SHELL
+  { vec3 g=vO; float s=n3(g*vec3(3.1,3.1,3.1)*1.6).y*.6+n3(g*5.3).x*.4; if(s<.38+vShell*.42)discard; }
+#endif
+#ifdef GLASS
+  if(al<.004)discard;
+#else
+  if(al<.999){float b=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715)))); if(b>al)discard;}
+#endif
+  if(vF3.x>0.){float d=n3(vO*2.2).x*.7+n3(vO*5.).y*.3; float e=d-vF3.x*1.05; if(e<0.)discard;}
+  Mat m; m.col=a0.rgb*(1.-.72*min(1.,b0.y)); m.ro=a0.a; m.me=b0.x; m.em=a0.rgb*b0.y; m.tr=b0.z; m.fz=b0.w; m.ao=vTA.y; m.th=vTA.z;
+  vec3 q=vO*vPs; float fw=length(fwidth(q)),k=c0.z*fade*(1.-smoothstep(.10,.42,fw)); 
+  if(vPid>0&&k>.004){ float h=skin(vPid,q,N,k,m,V); vec3 dx=dFdx(vP),dy=dFdy(vP),r1=cross(dy,N),r2=cross(N,dx); float det=dot(dx,r1); float s=.12*k/max(vPs,.5); vec3 gr=sign(det)*(clamp(dFdx(h),-.3,.3)*r1+clamp(dFdy(h),-.3,.3)*r2)*s; float gm=abs(det)*1.6/max(length(gr),1e-12); vec3 b=abs(det)*N-gr*min(1.,gm); N=normalize(mix(N,normalize(b+N*1e-9),clamp(1.-fw*2.4,0.,1.))); }
+#ifdef SHELL
+  m.col*=.72+.5*vShell; m.ao=max(m.ao,.6);
+#endif
+  m.col=mix(m.col,vF1.rgb*(dot(m.col,vec3(.3,.6,.1))*.75+.35),vF1.a); 
+  float g=dot(m.col,vec3(.3,.59,.11)); m.col=mix(m.col,vec3(g)*vec3(.92,.96,1.05),vF2.z);
+  if(vF0.y>0.){float f=n3(vO*3.+N*.1).y,c=smoothstep(.04,.0,n3(vO*1.5).w); float u=clamp(N.y*.6+.5,0.,1.); m.col=mix(m.col,mix(vec3(.28,.62,.95),vec3(.86,.96,1.),u*.7+f*.4),vF0.y*.82); m.ro=mix(m.ro,.12,vF0.y); m.em+=vec3(.4,.75,1.)*(c*.5+pow(1.-abs(dot(N,V)),2.)*.4)*vF0.y;}
+  if(vF0.z>0.){vec4 q=n3(vP*2.3-vec3(0.,uTime*1.9,0.)); float f=q.x*.7+n3(vP*5.1-vec3(0.,uTime*2.6,0.)).y*.45,k=smoothstep(.52,.86,f),e=pow(1.-abs(dot(N,V)),2.); m.em+=mix(vec3(1.,.10,.01),vec3(1.,.52,.08),smoothstep(.66,1.,f))*(k*1.15+e*.7)*vF0.z; m.col*=1.-.18*vF0.z*(1.-k);}
+  if(vF0.w>0.){float f=n3(vO*1.7+vec3(0.,uTime*.4,0.)).x; m.col=mix(m.col,m.col*vec3(.55,1.05,.35)+vec3(.02,.12,.0),vF0.w*.7); m.em+=vec3(.25,.9,.12)*smoothstep(.6,.75,f)*vF0.w*.5;}
+  if(vF3.y>0.){vec4 t=n3(vO*1.2+vec3(uTime*1.7,uTime*2.3,0.)); m.em+=vec3(.6,.85,1.)*smoothstep(.07,.0,t.w)*vF3.y*2.2;}
+  if(vF3.z>0.){m.ro=mix(m.ro,.08,vF3.z*.8);m.col*=1.-.25*vF3.z;}
+  m.em+=m.col*vF2.y; m.col*=1.-vF3.w*.75; m.em*=1.-vF3.w*.75;
+  float sh=shadowAt(vP,normalize(vN)); vec3 c=lit(m,N,V,vP,sh);
+  float nv=1.-clamp(dot(normalize(vN),V),0.,1.); c+=vF4.rgb*vF4.a*pow(nv,2.2);
+  if(vF3.x>0.){float d=n3(vO*2.2).x*.7+n3(vO*5.).y*.3; float e=d-vF3.x*1.05; c+=mix(vec3(3.,1.2,.3),vF4.rgb*3.,step(.01,vF4.a))*smoothstep(.09,.0,e);}
+  c=mix(c,vec3(1.35),vF0.x);
+  if(uPortrait<.5)c=haze(c,vP);
+#ifdef GLASS
+  oC=vec4(c*al,al);
+#else
+  oC=vec4(c,uPortrait>.5?1.:length(vP-uCam)*.02);
+#endif
+}`;
+export const actorShadowVS = VS_ACTOR_HEAD + `
+void main(){ vec4 f2=hd(2),f3=hd(3); vec3 o=uBox0+aPos.xyz*uBoxS; mat4 M=bone(int(aId.z+.5)); if(aW.y<.999)M=M*aW.y+bone(int(aId.w+.5))*(1.-aW.y); gl_Position=(f2.x<.4||f3.x>.5)?vec4(2.,2.,2.,1.):projectionMatrix*viewMatrix*(M*vec4(o,1.)); }`;
+export const shadowFS = `void main(){}`;
+
+// ---- fullscreen passes
+export const quadVS = `out vec2 vUv; void main(){vUv=position.xy*.5+.5;gl_Position=vec4(position.xy,0.,1.);}`;
+export const prefilterFS = `in vec2 vUv; uniform sampler2D tMap; uniform vec2 uPx; uniform float uTh; layout(location=0) out vec4 oC;
+void main(){vec3 s=vec3(0.);float w=0.; for(int i=0;i<4;i++){vec2 o=vec2(float(i&1)*2.-1.,float(i>>1)*2.-1.)*uPx; vec3 c=min(texture(tMap,vUv+o).rgb,vec3(12.)); float k=1./(1.+max(c.r,max(c.g,c.b))); s+=c*k;w+=k;} s/=w; float b=max(s.r,max(s.g,s.b)); s*=smoothstep(uTh,uTh+.9,b); oC=vec4(s,1.);}`;
+export const downFS = `in vec2 vUv; uniform sampler2D tMap; uniform vec2 uPx; layout(location=0) out vec4 oC;
+void main(){vec3 s=texture(tMap,vUv).rgb*4.; s+=texture(tMap,vUv+vec2(1.,1.)*uPx).rgb+texture(tMap,vUv+vec2(-1.,1.)*uPx).rgb+texture(tMap,vUv+vec2(1.,-1.)*uPx).rgb+texture(tMap,vUv+vec2(-1.,-1.)*uPx).rgb; oC=vec4(s/8.,1.);}`;
+export const upFS = `in vec2 vUv; uniform sampler2D tMap,tAdd; uniform vec2 uPx; uniform float uK; layout(location=0) out vec4 oC;
+void main(){vec3 s=vec3(0.); s+=texture(tMap,vUv+vec2(-2.,0.)*uPx).rgb+texture(tMap,vUv+vec2(2.,0.)*uPx).rgb+texture(tMap,vUv+vec2(0.,2.)*uPx).rgb+texture(tMap,vUv+vec2(0.,-2.)*uPx).rgb; s+=2.*(texture(tMap,vUv+vec2(-1.,1.)*uPx).rgb+texture(tMap,vUv+vec2(1.,1.)*uPx).rgb+texture(tMap,vUv+vec2(1.,-1.)*uPx).rgb+texture(tMap,vUv+vec2(-1.,-1.)*uPx).rgb); oC=vec4(texture(tAdd,vUv).rgb+s/12.*uK,1.);}`;
+// soft focus for the miniature look: colour + how blurred it should be
+export const cocFS = `in vec2 vUv; uniform sampler2D tMap; uniform vec4 uDof; uniform vec2 uPx; layout(location=0) out vec4 oC;
+float coc(float d){float z=d*50.; float a=(z-uDof.x)/uDof.y; return clamp(abs(a)-.0,0.,1.);}
+void main(){vec4 s=vec4(0.); for(int i=0;i<4;i++){vec2 o=vec2(float(i&1)-.5,float(i>>1)-.5)*uPx; vec4 c=texture(tMap,vUv+o); float k=coc(c.a); s+=vec4(min(c.rgb,vec3(6.))*(.05+k),0.); s.a+=(.05+k);} oC=vec4(s.rgb/s.a,clamp(s.a/4.-.05,0.,1.));}`;
+export const blurFS = `in vec2 vUv; uniform sampler2D tMap; uniform vec2 uPx; layout(location=0) out vec4 oC;
+void main(){vec4 a=texture(tMap,vUv); vec3 s=a.rgb*(a.a+.1); float w=a.a+.1,m=a.a; for(int i=0;i<16;i++){float f=float(i)*2.399963,r=sqrt(float(i)+.8)/4.; vec2 o=vec2(cos(f),sin(f))*r*uPx*5.; vec4 c=texture(tMap,vUv+o); float k=c.a+.02; s+=c.rgb*k; w+=k; m+=c.a;} oC=vec4(s/w,max(a.a,m/17.));}`;
+export const NEUTRAL = `vec3 neutral(vec3 c){ // keeps strong colours strong
+  float x=min(c.r,min(c.g,c.b)),o=x<.08?x-6.25*x*x:.04; c-=o; float p=max(c.r,max(c.g,c.b)),st=.76; if(p<st)return c; float d=1.-st,n=1.-d*d/(p+d-st); c*=n/p; float g=1.-1./(.10*(p-n)+1.),w=clamp((c.r-c.b)/max(c.r,1e-4),0.,1.); return mix(c,n*mix(vec3(1.),vec3(1.,.84,.38),w*w),g*(1.+w*.8));} // hot reds turn orange and yellow, never pink
+`;
+export const compositeFS = `in vec2 vUv; uniform sampler2D tScene,tBloom,tBlur; uniform float uBloom,uVig,uTime,uAspect,uSat,uExp,uDofK,uAb,uLift; uniform vec3 uVigCol,uTintLo,uTintHi; uniform vec4 uFlash,uDim,uWave[4],uDof; layout(location=0) out vec4 oC;
+${NEUTRAL}
+void main(){ vec2 u=vUv; for(int i=0;i<4;i++){vec4 w=uWave[i]; if(w.w<=0.)continue; vec2 d=(u-w.xy)*vec2(uAspect,1.); float l=length(d),q=l-w.z; if(abs(q)<.06)u-=normalize(d+1e-5)*w.w*(1.-abs(q)/.06)*sign(q)*-1./vec2(uAspect,1.);}
+  vec4 s=texture(tScene,u); vec3 c=s.rgb; if(uAb>0.){vec2 e=(u-.5)*uAb; c.r=texture(tScene,u+e).r;c.b=texture(tScene,u-e).b;}
+  if(uDofK>0.){vec4 b=texture(tBlur,u); float z=s.a*50.,k=clamp(abs(z-uDof.x)/uDof.y,0.,1.); k=max(k,b.a*.6); c=mix(c,b.rgb,smoothstep(.12,.6,k)*uDofK);}
+  c+=texture(tBloom,u).rgb*uBloom; c*=uExp; float l=dot(c,vec3(.25,.6,.15)); c=max(vec3(0.),mix(vec3(l),c,uSat)); c*=mix(uTintLo,uTintHi,smoothstep(0.,.8,l)); c=neutral(c);
+  vec2 q=vUv-.5; float v=smoothstep(.32,.92,length(q*vec2(1.,.92))); c=mix(c,c*uVigCol,v*uVig); c*=mix(vec3(1.),uDim.rgb,uDim.a); c=mix(c,uFlash.rgb,uFlash.a);
+  c=pow(max(c,vec3(0.)),vec3(1./2.2)); c+=uLift*(1.-c); float n=fract(sin(dot(gl_FragCoord.xy+fract(uTime)*61.,vec2(12.9898,78.233)))*43758.5453); c+=(n-.5)/255.; oC=vec4(c,1.);
+}`;
+export const copyFS = `in vec2 vUv; uniform sampler2D tMap; layout(location=0) out vec4 oC; void main(){oC=texture(tMap,vUv);}`;

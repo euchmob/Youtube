@@ -15,6 +15,9 @@ const LAVAa = [0, -2, [1, -2], -1, 0, -2, [1, -1], 0], NETa = [0, -2, -4, -1, 0,
 const NET = '4:.75 4:.75 2:.5 4:.5 6:.5 7:1 | 7:.75 6:.75 4:.5 5:2 | 4:.75 4:.75 2:.5 4:.5 6:.5 9:1 | 8:.75 7:.75 6:.5 8:2 | 9:.75 8:.75 7:.5 6:.5 7:.5 4:1 | 5:.75 6:.75 7:.5 9:1 7:1 | 2:.5 4:.5 6:.5 9:.5 8:.5 7:.5 6:.5 4:.5 | 6:.5 8:.5 6:.5 3:.5 6:2', NETc = [0, -2, 2, -1, 0, -2, 2, -1];
 const BOSS = '0:1.5 2:.5 4:2 | 4:.5 5:.5 4:.5 2:.5 4:2 | 5:1.5 4:.5 2:1 5:1 | 7:3 _:1 | 5:1.5 4:.5 3:2 | 3:.5 4:.5 5:.5 7:.5 8:2 | 8:1 7:.5 6:.5 8:1 6:1 | 4:3 _:1', BOSSc = [0, 0, -2, -2, -4, -4, -3, -3];
 
+const DUEL = '0:.5 2:.5 4:1 4:.5 5:.5 4:.5 2:.5 | 3:.5 1:.5 -1:1 1:.5 3:.5 1:1 | 5:.75 5:.75 3:.5 7:1 5:.5 3:.5 | 4:.5 6:.5 8:1 6:.5 4:.5 1:1 | 0:.5 2:.5 4:1 7:.5 6:.5 4:.5 2:.5 | 6:.75 5:.75 3:.5 1:1 3:1 | 5:.5 7:.5 10:1 9:.5 7:.5 5:1 | 8:.5 6:.5 4:.5 6:.5 8:1.5 _:.5', DUELc = [0, -1, -4, -3, 0, -1, -4, -3];
+const BAKE = '2:1 4:.5 5:.5 4:1 2:1 | 1:1 3:.5 4:.5 3:1 1:1 | 0:1 2:.5 3:.5 4:1 7:1 | 6:.5 5:.5 4:.5 3:.5 4:2 | 2:1 4:.5 5:.5 4:1 7:1 | 7:1 6:.5 5:.5 3:1 5:1 | 4:.5 5:.5 4:.5 2:.5 3:.5 4:.5 3:.5 1:.5 | 0:2 _:2', BAKEc = [0, -6, 0, -3, 0, -4, [0, -3], 0];
+
 export const SONGS = {
   menu: { bpm: 108, bars: 32, tonic: 60, swing: 0.1, layers: [(t) => {
     const C = [...Ac, ...Ac, ...Bc, ...Ac]; t.comp('uke', C, 0, '.x.x.x.x', { v: 0.58, strum: 0.012, oct: 1, low: -8, send: 0.2 }).bassline('pizz', C, 0, 'r_..f_..', { v: 0.95, oct: -1 });
@@ -76,6 +79,23 @@ export const SONGS = {
     const C = [...NETc, ...NETc, ...NETa, ...NETc]; t.pump('x...x...x...x...', 0.6, 0.24); t.bassline('sbass', C, 0, 'rrorrrorrrorroso', { step: 0.25, v: 0.9, oct: -1, duck: 1 }).comp('saws', C, 0, 'x_____x_', { v: 0.62, oct: 1, low: 0, wide: 0.8, duck: 1, send: 0.25 }).arp('chip', C, 16, '4.3.2.3.4.5.4.3.', { v: 0.32, oct: 2, wide: 0.7, duck: 1 });
     t.beat('kick', 'x...x...x...x..o', 0, 32, 1).beat('snare', '....x.......x...', 0, 32, 0.6, { send: 0.25 }).beat('clap', '....x.......x...', 0, 32, 0.5, { send: 0.25 }).beat('ohat', '..x...x...x...x.', 0, 32, 0.3, { pan: 0.2 }).beat('hat', 'x-x-x-x-x-x-xxxx', 0, 32, 0.24, { pan: -0.25 }).beat('tom', 'x.x.x.x.xx.xx.xx', 15, 1, 0.55).beat('snare', 'x.x.x.x.xxxxxxxx', 31, 1, 0.32).beat('rev', 'x', 15.4, 0.25, 0.7).beat('crash', 'x', 0, 0.25, 0.36).beat('crash', 'x', 16, 0.25, 0.4);
   }], fin: { wet: 0.5, decay: 1.5, level: 0.14 } },
+
+  // one against one: the theme puts its boxing gloves on
+  duel: { bpm: 138, bars: 32, tonic: 52, scale: 'dorian', layers: [(t) => {
+    const C = [...DUELc, ...DUELc, ...Ac, ...DUELc]; t.arp('strs', C, 0, '0120312001203120', { v: 0.7, oct: 1, wide: 0.6, leg: 0.6, send: 0.2 }).bassline('dbass', C, 0, 'r.rrr.fo', { v: 0.9, oct: -1 }).comp('pad', C, 0, 'x_______', { v: 0.55, oct: 0, low: 0, wide: 0.7, send: 0.3 });
+    t.mel('brass', DUEL, 0, { oct: 1, v: 1, send: 0.28, on: DUELc, harm: -1 }).mel('lead', DUEL, 8, { oct: 1, v: 0.95, send: 0.25, echo: 0.75 }).mel('brass', DUEL, 8, { oct: 0, v: 0.55, pan: 0.3 }).mel('whistle', A, 16, { oct: 2, v: 0.75, send: 0.35 }).mel('brass', A, 16, { oct: 1, v: 0.6, send: 0.28 }).mel('brass', DUEL, 24, { oct: 1, v: 1, send: 0.28, on: DUELc, harm: 1 }).mel('glock', DUEL, 24, { oct: 2, v: 0.4, pan: 0.4, send: 0.35 });
+    t.beat('clap', '....x.......x.x.', 0, 32, 0.45, { send: 0.22 }).beat('shaker', 'x-o-x-o-x-o-x-oo', 0, 32, 0.26, { pan: 0.3 }).beat('thump', 'x.....x.x.......', 0, 32, 0.55);
+  }, (t) => {
+    const C = [...DUELc, ...DUELc, ...Ac, ...DUELc]; t.pump('x...x...x...x...', 0.45, 0.2); t.bassline('sbass', C, 0, 'r.ror.ro', { v: 0.75, oct: -1, duck: 1 }).comp('brass', C, 0, 'x..x..xo', { v: 0.5, oct: 0, low: 0, leg: 0.45, wide: 0.6 }).comp('saws', C, 8, 'x..x..x.', { v: 0.4, oct: 1, low: -2, leg: 0.6, wide: 0.8, duck: 1, send: 0.2 }).arp('chip', C, 16, '0.2.4.2.3.2.4.3.', { v: 0.3, oct: 2, wide: 0.7, duck: 1 });
+    t.beat('kick', 'x...x...x...x..o', 0, 32, 0.95).beat('snare', '....x.......x..-', 0, 32, 0.65, { send: 0.2 }).beat('hat', 'x-x-x-x-x-x-x-xx', 0, 32, 0.28, { pan: -0.25 }).beat('ohat', '..x...x...x...x.', 8, 24, 0.26, { pan: 0.25 }).beat('cow', 'x..x..x.....x...', 16, 8, 0.32, { pan: 0.35 }).beat('tom', '........x.x.xxxx', 7, 1, 0.65).beat('tom', '........x.x.xxxx', 15, 1, 0.65).beat('tom', '........x.x.xxxx', 23, 1, 0.65).beat('snare', 'x.x.x.x.xxxxxxxx', 31, 1, 0.35).beat('crash', 'x', 0, 0.25, 0.4).beat('crash', 'x', 8, 0.25, 0.34).beat('crash', 'x', 16, 0.25, 0.4).beat('crash', 'x', 24, 0.25, 0.4);
+  }], fin: { wet: 0.45, decay: 1.4, level: 0.15 } },
+
+  // the bakery: slow, warm, smells good
+  bakery: { bpm: 96, bars: 24, tonic: 65, swing: 0.16, layers: [(t) => {
+    const C = [...BAKEc, ...Ac, ...BAKEc]; t.comp('uke', C, 0, 'x.xx.xx.', { v: 0.5, strum: 0.014, oct: 0, low: -5, send: 0.2 }).bassline('pizz', C, 0, 'r_..f_..', { v: 0.9, oct: -2 });
+    t.mel('celesta', BAKE, 0, { oct: 1, v: 0.95, send: 0.35 }).mel('flute', A, 8, { oct: 0, v: 0.8, send: 0.35 }).mel('marimba', A, 8, { oct: 0, v: 0.35, pan: -0.35 }).mel('whistle', BAKE, 16, { oct: 1, v: 0.7, send: 0.35 }).mel('celesta', BAKE, 16, { oct: 1, v: 0.5, pan: 0.3, send: 0.35, on: BAKEc, harm: 1 });
+    t.arp('marimba', Ac, 8, '0.2.1.2.3.2.1.2.', { step: 0.25, oct: 0, v: 0.24, wide: 0.5 }).beat('snap', '....x.......x...', 0, 24, 0.36, { send: 0.3 }).beat('shaker', 'o-x-o-x-', 8, 16, 0.24, { pan: 0.3 }).beat('thump', 'x.........x.....', 0, 24, 0.4);
+  }], fin: { wet: 0.5, decay: 1.4, level: 0.14 } },
 
   boss: { bpm: 146, bars: 32, tonic: 50, scale: 'harm', layers: [(t) => {
     const C = [...BOSSc, ...BOSSc, ...Ac, ...BOSSc]; t.pump('x...x...x...x...', 0.35, 0.18); t.bassline('dbass', C, 0, 'rrrorrro', { v: 1, oct: -1, duck: 1 }).arp('strs', C, 0, '0121012101210121', { v: 0.8, oct: 1, wide: 0.6, leg: 0.55, send: 0.2 }).comp('choir', C, 0, 'x_______', { v: 0.75, oct: 1, low: -2, wide: 0.7, send: 0.4 });

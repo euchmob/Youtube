@@ -1,7 +1,7 @@
 <!doctype html><meta charset="utf-8"><title>maps</title><style>body{margin:0}canvas{display:block}</style><canvas id="c"></canvas>
 <script type="module">
 // Photographs whole islands without their sky, for the menus. Used by art/pics.mjs only.
-import * as T from '../next/js/vendor/three.js'; import { Engine } from '../next/js/gfx/engine.js'; import { Assets } from '../next/js/gfx/assets.js'; import { Stage } from '../next/js/view/stage.js'; import { Game } from '../next/js/sim/game.js'; import { MAPS, ARENAS } from '../next/js/data/levels.js';
+import * as T from '../docs/js/vendor/three.js'; import { Engine } from '../docs/js/gfx/engine.js'; import { Assets } from '../docs/js/gfx/assets.js'; import { Stage } from '../docs/js/view/stage.js'; import { Game } from '../docs/js/sim/game.js'; import { MAPS, ARENAS } from '../docs/js/data/levels.js';
 const W = innerWidth, H = innerHeight, c = document.querySelector('#c'); c.style.width = W + 'px'; c.style.height = H + 'px'; const e = new Engine(c); e.setQuality(2); e.resize(W, H); const A = new Assets(e), S = new Stage({ eng: e, assets: A }); S.numbers = false;
 window.shoot = async (i, o = {}) => { // i: 0..23 the levels, 24..29 the arenas
   const arena = i > 23, w = arena ? i - 24 : i >> 2, g = new Game({ mode: 'demo', map: arena ? ARENAS[i - 24] : MAPS[i], seed: 1, world: w, deck: ['foxy'], gold: 0, lives: 20, waves: (n) => ({ w: n, groups: [], purse: 0 }) }); await S.open({ game: g, w, seed: arena ? 61 + i - 24 : i + 1, heroes: [], mobs: [], mute: true, quiet: true }); S.air = { update() {}, draw() {}, react() {}, folk() {} }; S.W.d.live = S.W.d.live.filter((q) => !q.isle);

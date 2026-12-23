@@ -1,189 +1,142 @@
-// Everything around a battle: HUD, touch controls, hero panel, chaos cards, boss entrance, pause and results.
-import { h, icon, kick, clear, wait } from './dom.js';
-import { t, tr, S, COOKIE, oneOf } from '../data/strings.js';
-import { HEROES, HERO_IDS } from '../data/heroes.js';
-import { MOBS } from '../data/mobs.js';
-import { SPELLS, SPELL_IDS, WORLDS } from '../data/meta.js';
+// The battle: heroes on the right, tools on the left, the island between them.
+import { h, ic, setIc, line, heroPic, mobPic, wait, kick, clear, txt, pointer, load } from './dom.js';
+import { L, lang, num, tr } from '../core/lang.js';
+import { HEROES, KINDS, KIND_IDS, DUOS, NODES } from '../data/heroes.js';
+import { MOBS, TRAITS, AFFIX } from '../data/mobs.js';
+import { SPELLS } from '../data/meta.js';
 import { CARD } from '../data/cards.js';
-import { Game } from '../sim/game.js';
-import { COLS, ROWS, tx, tz } from '../sim/path.js';
-import { fmt, clamp, hyp } from '../core/util.js';
-import { bubbles } from './bubble.js';
-import { PITCH, worldsScreen } from './worlds.js';
-import { homeScreen } from './home.js';
-import { resultScreen } from './result.js';
-import { settle } from '../core/rewards.js';
-import { settingRows } from './meta.js';
-import { Tutor } from './tutor.js';
+import { apply } from '../core/acts.js';
+import { EARLY } from '../sim/game.js';
+import { gameOf, worldOf, landSeed, nameOfRun, nextCards, whoComes, settle } from '../core/run.js';
+import { treePanel } from './upgrade.js';
+import { pickCards, cardList } from './cards.js';
+import { clamp } from '../core/util.js';
+import { tutor } from './tutor.js';
 
-const SPELL_PIC = { meteor: ['meteor', {}], freeze: ['spikes', {}], chicken: ['chicken', {}], duck: ['duck', {}] }, MODES = ['first', 'last', 'strong', 'close'];
-export const battleScreen = (o) => (app) => new Battle(app, o);
+export const KIC = { sharp: 'sharp', smash: 'smash', fire: 'flame', ice: 'snow', shock: 'bolt', poison: 'drop', magic: 'magic' };
+export const weakTo = (id) => { const m = MOBS[id], v = KIND_IDS.map((k) => [k, (m.res[k] ?? 1) * (1 - (m.armor || 0) * ({ sharp: 1, smash: 0.6, ice: 0.6, fire: 0.45, shock: 0.2 }[k] || 0))]); return v.filter((q) => (m.res[q[0]] ?? 1) > 1.15).sort((a, b) => b[1] - a[1]).map((q) => q[0]); };
+export const toughTo = (id) => { const m = MOBS[id]; return KIND_IDS.filter((k) => (m.res[k] ?? 1) < 0.65 || (k === 'sharp' && (m.armor || 0) >= 0.35)); };
+const SP = { meteor: 'flame', freeze: 'snow' };
+export const spellPic = (id, cls = '') => h('i.ic.em' + (cls ? '.' + cls : ''), SPELLS[id].ic);
 
-class Battle {
-  constructor(app, o) {
-    this.app = app; this.o = o; this.world = 'view'; this.heavy = true; this.deck = o.mode === 'crazy' ? HERO_IDS.slice() : o.mode === 'daily' ? o.plan.deck : app.save.d.deck.filter((k) => app.save.has(k)).slice(0, 6); this.sel = null; this.drag = null; this.spell = null; this.ptr = new Map(); this.shown = {}; this.speed = 1; this.over = false; this.modal = null; this.lineT = 0; this.quipT = 6; this.lastLine = null; this.lagHp = 1; this.theme = o.mode === 'level' ? o.level >> 2 : o.mode === 'daily' ? o.plan.theme : (Math.random() * 6) | 0; this.music = 'w' + this.theme; this.build();
-  }
-  start() {
-    const { app, o } = this, sv = app.save, m = o.mode, P = o.plan, g = (this.g = new Game({ mode: m, level: m === 'level' ? o.level : 0, mapIndex: m === 'level' ? o.level : m === 'daily' ? P.map : 24, deck: this.deck, seed: m === 'daily' ? P.seed : (Math.random() * 1e9) | 0, perks: m === 'daily' ? {} : sv.d.perks, spells: m === 'level' ? sv.spells(o.level) : m === 'endless' ? sv.spells(Math.max(9, sv.done)) : SPELL_IDS })); if (P) for (const c of P.cards) g.addCard(c); g.ev.length = 0; const v = app.view; v.audio = app.audio; v.load(g, this.theme); v.hooks.event = (e) => this.event(e); this.need = new Set(); this.panelFor = null; this.sel = null; this.over = false; this.lagHp = 1; app.audio.intensity(0); this.fillCards(); this.fillSpells(); this.sync(true); for (const W of g.wild ? [] : g.waves) for (const q of W.groups) this.need.add(q.type); if ((o.level & 3) === 3 || g.wild) app.audio.prepare('boss');
-  }
-  enter() { this.start(); const sv = this.app.save; this.tutor = this.o.mode === 'level' && this.o.level === 0 && !sv.d.tut ? new Tutor(this) : null; const warm = [...this.need, 'chicken', ...(this.g.wild ? [] : [])]; for (const k of warm) this.app.jobs.push(() => this.app.eng.batch(k)); }
-  get v() { return this.app.view; }
+export const battleScreen = (run, o = {}) => (app) => {
+  const S = app.save, d = S.d, T = app.stage, duel = o.duel || null, g = o.game || gameOf(run), w = worldOf(run), song = duel ? 'duel' : 'w' + w, scr = { heavy: true, music: song, g, run, ready: o.ready ? 1 : 0 }, ui = {}, was = {}; let sel = null, tree = null, over = false, asked = -1, cardTm = null; scr.tip = o.tip;
+  const act = (scr.act = (a) => (duel ? duel.M.act(a) : apply(g, a)));
 
-  // ---- building the HUD ----------------------------------------------------------
-  build() {
-    const app = this.app, T = (this.top = h('div.htop', (this.bPause = h('button.rb.violet', { 'aria-label': t('paused'), click: () => this.pause() }, icon('pause'))), h('div.pill.lives', icon('cookie'), (this.eL = h('b.num', '20'))), h('div.pill.gold', icon('coin'), (this.eG = h('b.num', '0'))), h('div.grow'), h('div.pill.wv', h('span', t('wave')), (this.eW = h('b.num', '0')))));
-    this.boss = h('div.bossbar.hide', icon('crown'), h('div.grow', (this.eBN = h('b')), h('div.bb', (this.eBL = h('i.lag')), (this.eBH = h('i.hp'))))); this.prev = h('div.prev'); this.spells = h('div.spells'); this.cards = h('div.cards'); this.bSpeed = h('button.rb.speed', { 'aria-label': 'speed', click: () => this.setSpeed((this.speed % 3) + 1) }, h('span.num', '×1'));
-    this.bWave = h('button.wavebtn', { click: () => this.callWave() }, h('i.ring'), (this.eWI = h('span.wi', icon('play'))), (this.eWT = h('small.num', t('start')))); this.tools = h('div.tools', this.spells, h('div.grow'), this.bSpeed, this.bWave); this.panel = h('div.panel.hpanel.hide'); this.hint = h('div.hint.hide'); this.shoutE = h('div.shout'); this.comboE = h('div.combo.hide', h('b.num'), h('i')); this.talk = bubbles(app);
-    this.bot = h('div.hbot', this.tools, this.cards); this.el = h('div.battle', this.talk.el, T, this.boss, this.prev, this.comboE, this.shoutE, this.hint, this.bot, this.panel);
-    const c = app.canvas; this.off = []; const on = (e, k, f, op) => { e.addEventListener(k, f, op); this.off.push(() => e.removeEventListener(k, f, op)); }; on(c, 'pointerdown', (e) => this.down(e)); on(c, 'pointermove', (e) => this.move(e)); on(c, 'pointerup', (e) => this.up(e)); on(c, 'pointercancel', (e) => this.cancelPtr(e)); on(c, 'wheel', (e) => { this.zoomAt(Math.exp(-e.deltaY * 0.0015), e.clientX, e.clientY); e.preventDefault(); }, { passive: false }); on(window, 'keydown', (e) => this.key(e)); on(document, 'visibilitychange', () => { if (document.hidden && !this.over && this.g.wave > 0) this.pause(true); });
-  }
-  fillCards() {
-    const g = this.g, app = this.app, crazy = this.deck.length > 6; clear(this.cards); this.cards.classList.toggle('many', crazy); this.hc = {}; this.strip = crazy ? h('div.strip') : this.cards; if (crazy) { const s = this.strip, own = (f) => (x) => { if (x.target === s) f(x); }; this.cards.append(s); this.sx = 0; this.fling = 0; s.addEventListener('pointerdown', own((x) => this.cardDown(x, null, s))); s.addEventListener('pointermove', own((x) => this.cardMove(x))); s.addEventListener('pointerup', own((x) => this.cardUp(x))); s.addEventListener('pointercancel', own(() => this.cardEnd())); }
-    this.deck.forEach((k, i) => { const cost = h('b.num'), fill = h('i.fill'), e = h('button.hc', { style: { '--c': HEROES[k].col }, 'aria-label': tr(HEROES[k].n) }, app.pic(k, { size: 160 }), fill, h('span.cost', icon('coin'), cost)); e.addEventListener('pointerdown', (x) => this.cardDown(x, k, e)); e.addEventListener('pointermove', (x) => this.cardMove(x)); e.addEventListener('pointerup', (x) => this.cardUp(x)); e.addEventListener('pointercancel', () => this.cardEnd()); this.strip.append(e); this.hc[k] = { e, cost, fill, c: -1, f: -1 }; void i; }); void g;
-  }
-  fillSpells() { const app = this.app; clear(this.spells); this.sb = {}; for (const id of this.g.spells) { const [m, o] = SPELL_PIC[id], cd = h('i.cd'), n = h('b.num'), e = h('button.spell', { style: { '--c': SPELLS[id].col }, 'aria-label': tr(SPELLS[id].n), click: () => this.tapSpell(id) }, app.pic(m, { size: 128, ...o }), cd, n); this.spells.append(e); this.sb[id] = { e, cd, n, p: -1, s: '' }; } }
-  resize() {
-    const app = this.app, W = app.w, H = app.hh, q = (e) => e.getBoundingClientRect(), a = q(this.top); let r; if (!this.g) return;
-    if (app.land) { const b = q(this.cards), c = q(this.tools), l = Math.min(b.left, c.left), rr = b.left < c.left ? b.right : c.right, right = b.left < c.left ? c.left : b.left; void l; r = { x: rr + 4, y: a.bottom - 6, w: right - rr - 8, h: H - a.bottom + 2 }; } else { const b = q(this.tools); r = { x: 4, y: a.bottom + 30 * app.k, w: W - 8, h: b.top - a.bottom - 34 * app.k }; }
-    app.rig.fit(r); this.rect = r; this.placePanel?.(); this.slide(this.sx || 0);
-  }
+  // ---- setting up ---------------------------------------------------------------------------------------------
+  scr.load = async (step) => {
+    const ready = o.ready && T.W && T.landOf === landSeed(run) + '/' + w; app.audio.prepare(song); app.audio.prepare('boss'); const heroes = [...new Set([...run.deck, ...(o.heroes || [])])]; load('cookie', ...run.deck.map((id) => 'h-' + id));
+    if (ready) { T.bind(g); T.mute(false); step(1); } else { await T.open({ game: g, w, seed: landSeed(run), heroes, mobs: whoComes(g, Math.max(g.wave + 2, 3)) }, step); T.landOf = landSeed(run) + '/' + w; }
+    T.speed = duel ? 1 : d.set.speed || 1; T.R.auto = 0; T.free = true; T.paused = false; T.slow = T.slowT = 1; app.options(); g.auto = d.set.auto !== 0 || !!duel; T.tick = duel ? (n) => duel.tick(n) : null;
+  };
+  // the pictures of what comes later arrive while playing
+  const ahead = () => { const ids = whoComes(g, Math.min(g.wave + 3, g.last || 1e9)).slice(-14); T.A.need(ids, () => {}).catch(() => {}); };
 
-  // ---- every frame ---------------------------------------------------------------
-  frame(dt) {
-    const g = this.g, v = this.v, app = this.app; this.talk.frame(dt); this.sync(); this.tutor?.frame(dt); if (this.lineT > 0) this.lineT -= dt;
-    if (!v.paused && !this.over && !this.modal && g.phase === 'wave') { this.quipT -= dt * v.speed; if (this.quipT <= 0) { this.quipT = 9 + Math.random() * 8; const L = g.heroes.filter((q) => q.kills > 0 && q.stun <= 0 && q.jam <= 0); if (L.length && !this.talk.busy()) this.quip(L[(Math.random() * L.length) | 0]); } if (this.lineT <= 0 && v.cookie.panic > 0.75 && !this.talk.busy()) this.line(g.lives < g.maxLives * 0.3 ? 'low' : 'near', 14); }
-    if (this.fling) { this.slide(this.sx + this.fling * dt); this.fling *= Math.exp(-3.6 * dt); if (Math.abs(this.fling) < 14) this.fling = 0; }
-    if (this.cineE && !(v.cine > 0.3)) { const n = this.cineE; this.cineE = null; n.classList.add('bye'); this.el.classList.remove('cine'); setTimeout(() => n.remove(), 450); }
-    if (this.selH && (this.selH.gone || this.over)) this.closePanel(); if (this.selH) this.syncPanel(); void app;
+  // ---- the hand -----------------------------------------------------------------------------------------------
+  const heroCard = (id, i) => { const H = HEROES[id], price = h('span.num'), e = h('button.hc', { 'data-quiet': 1, style: { '--c': H.col }, 'aria-label': tr(H.n) }, h('i.fill'), heroPic(id), h('i.kd', ic(KIC[H.k])), h('b.pr', ic('coins'), price)); const q = { id, e, price, i, p: -1 }; grab(e, { kind: 'hero', id }, q); return q; };
+  const spell = (id) => { const P = SPELLS[id], cd = h('span.num'), e = h('button.sp', { 'data-quiet': 1, style: { '--c': P.col }, 'aria-label': tr(P.n) }, h('i.ring'), spellPic(id), cd), q = { id, e, cd, v: -1 }; grab(e, { kind: 'spell', id }, q); return q; };
+  // a card can be dragged onto the island, or tapped first and placed second
+  function grab(e, a, q) {
+    let p = null; const col = () => (a.kind === 'hero' ? ui.hand : ui.ops);
+    e.addEventListener('pointerdown', (ev) => { if (over || p) return; ev.preventDefault(); p = { id: ev.pointerId, at: pointer(ev), drag: 0, mouse: ev.pointerType === 'mouse' }; try { e.setPointerCapture(ev.pointerId); } catch { /* a made-up pointer */ } app.audio.play('tap', { vol: 0.6 }); e.classList.add('dn'); });
+    e.addEventListener('pointermove', (ev) => { if (!p || ev.pointerId !== p.id) return; const [x, y] = pointer(ev); if (!p.drag) { if (Math.hypot(x - p.at[0], y - p.at[1]) < 11) return; if (!can(a, q)) { p = null; e.classList.remove('dn'); return; } if (a.kind === 'spell' && !SPELLS[a.id].aim) return; p.drag = 1; unselect(); shutTree(); T.startAim({ ...a, drag: 1 }); scr.el.classList.add('aiming'); e.classList.add('up'); tip(null); } const B = app.box(col()), home = a.kind === 'hero' ? x > B[0] - 6 : x < B[0] + B[2] + 6; T.aimAt(x, home ? -9e3 : y, p.mouse ? 0 : 46 * app.k); });
+    const up = (ev) => { if (!p || ev.pointerId !== p.id) return; const D = p.drag, bad = ev.type === 'pointercancel'; p = null; e.classList.remove('dn', 'up'); if (D) { const A = T.aim; scr.el.classList.remove('aiming'); if (A && A.ok && !bad) drop(A); else if (A && !bad) app.audio.play('puff', { vol: 0.4 }); T.endAim(); return; } if (!bad) pick(a, q); }; e.addEventListener('pointerup', up); e.addEventListener('pointercancel', up);
   }
-  set(k, v, f) { if (this.shown[k] !== v) { const o = this.shown[k]; this.shown[k] = v; f(v, o); } }
-  sync(force) {
-    const g = this.g; if (force) this.shown = {}; const w = g.wave, crazy = g.crazy, S0 = this.set.bind(this);
-    S0('l', Math.max(0, g.lives), (x, o) => { this.eL.textContent = x; if (o !== undefined && x < o) kick(this.eL.parentNode, 'ouch'); this.eL.parentNode.classList.toggle('low', x <= g.maxLives * 0.3); }); S0('g', Math.floor(g.gold), (x, o) => { this.eG.textContent = fmt(x); if (o !== undefined && x > o + 14) kick(this.eG.parentNode, 'gain'); }); S0('w', w + '/' + g.nw, () => { this.eW.textContent = g.wild ? w || 1 : `${Math.max(1, w)}/${g.nw}`; });
-    for (const k in this.hc) { const c = this.hc[k], p = g.price(k); if (c.c !== p) { c.c = p; c.cost.textContent = fmt(p); } const f = Math.min(1, Math.floor((g.gold / p) * 24) / 24); if (c.f !== f) { if (f >= 1 && c.f >= 0 && c.f < 1 && !crazy) kick(c.e, 'rdy'); c.f = f; c.e.classList.toggle('poor', f < 1); c.fill.style.transform = `scaleY(${(1 - f).toFixed(3)})`; } }
-    for (const id in this.sb) { const s = this.sb[id], cd = g.cd[id], T = SPELLS[id].cd * g.mods.spell * (crazy ? 0.3 : 1), p = cd > 0 ? Math.ceil((cd / T) * 60) / 60 : 0, n = cd > 0 ? String(Math.ceil(cd)) : ''; if (s.p !== p) { s.p = p; s.cd.style.setProperty('--p', p); s.e.classList.toggle('wait', p > 0); } if (s.s !== n) { s.s = n; s.n.textContent = n; } }
-    // wave button: start, countdown, hurry up, or how many are left
-    const can = g.canCall(), st = this.over ? 'over' : g.phase === 'ready' ? 'ready' : g.phase === 'break' ? 'break' : can ? 'rush' : 'run'; S0('st', st, (x) => { this.bWave.className = 'wavebtn ' + x; clear(this.eWI).append(icon(x === 'run' ? 'skull' : 'play', x === 'run' ? '' : 'flip')); this.showNext(x === 'ready' || x === 'break'); }); const left = g.mobs.length + g.queue.length, sec = Math.ceil(g.count); S0('wt', st + (st === 'break' ? sec : st === 'run' ? left : ''), () => { this.eWT.textContent = st === 'ready' ? t('start') : st === 'break' ? sec + '' : st === 'rush' ? t('next') : left; }); if (st === 'break') { const T = crazy ? 2.5 : 7; S0('ring', Math.round((g.count / T) * 40) / 40, (x) => this.bWave.firstChild.style.setProperty('--p', 1 - x)); }
-    const b = g.boss; S0('b', b ? b.id : 0, () => { this.boss.classList.toggle('hide', !b); if (b) { this.eBN.textContent = tr(b.d.n); this.lagHp = 1; } }); if (b) { const x = clamp(b.hp / b.max); this.lagHp = Math.max(x, this.lagHp - 0.004); this.eBH.style.transform = `scaleX(${x.toFixed(3)})`; this.eBL.style.transform = `scaleX(${this.lagHp.toFixed(3)})`; }
-    S0('c', g.combo >= 4 ? g.combo : 0, (x) => { this.comboE.classList.toggle('hide', !x); if (x) { this.comboE.firstChild.textContent = '×' + x; kick(this.comboE.firstChild, 'bump'); } }); if (g.combo >= 4) this.comboE.lastChild.style.transform = `scaleX(${clamp(g.comboT / 1.35).toFixed(2)})`;
-    this.app.audio.intensity(g.phase === 'wave' && !this.over ? 1 : 0);
+  const can = (a, q) => { if (a.kind === 'spell') { if (g.spellCd[a.id] <= 0) return true; kick(q.e, 'no'); app.audio.play('error', { vol: 0.5 }); return false; } const p = g.price(a.id); if (p <= g.gold) return true; kick(q.e, 'no'); kick(ui.gold, 'no'); app.audio.play('error', { vol: 0.6 }); hint(L(`חסר עוד ${num(p - g.gold)} זהב`, `${num(p - g.gold)} more gold needed`)); return false; };
+  function pick(a, q) { if (sel === q) { unselect(); return; } if (a.kind === 'spell' && !SPELLS[a.id].aim) { if (can(a, q)) { act(['c', a.id, 0, 0]); kick(q.e, 'used'); } return; } unselect(); shutTree(); sel = q; q.e.classList.add('sel'); tip(a); if (a.kind === 'spell' ? g.spellCd[a.id] <= 0 : g.price(a.id) <= g.gold) { T.startAim({ ...a }); scr.el.classList.add('armed'); } else can(a, q); }
+  function unselect() { if (!sel) return; sel.e.classList.remove('sel'); sel = null; tip(null); T.endAim(); scr.el.classList.remove('armed'); }
+  function drop(A) {
+    if (A.kind === 'hero') { const x = act(['p', A.id, A.c, A.r_]); if (x) { S.H(A.id); scr.placed?.(x); } return x; } if (A.kind === 'move') { const ok = act(['v', A.h.uid, A.c, A.r_]); if (ok) app.audio.play('place'); return ok; } return act(['c', A.id, A.x, A.z]);
   }
-  showNext(on) {
-    const g = this.g, w = g.wave + 1; if (!on || w > g.nw || this.over) { this.prev.classList.remove('on'); return; } const W = g.waveInfo(w), M = new Map(); for (const q of W.groups) { const e = M.get(q.type) || { n: 0, giga: 0 }; e.n += q.n; e.giga |= q.giga ? 1 : 0; M.set(q.type, e); } clear(this.prev).append(h('small', t('incoming')), ...[...M].slice(0, 4).map(([k, q]) => h('div.pm' + (MOBS[k].boss ? '.boss' : q.giga ? '.giga' : ''), this.app.pic(k, { size: 128 }), h('b.num', '×' + q.n)))); const tag = t('tag.' + W.tag); if (tag) this.prev.append(h('em.' + W.tag, tag)); this.prev.classList.add('on');
+  // what a card in the hand can do, beside it
+  function tip(a) {
+    clear(ui.tip); ui.tip.classList.toggle('show', !!a); if (!a) return; if (a.kind === 'spell') { const P = SPELLS[a.id]; ui.tip.style.setProperty('--c', P.col); ui.tip.append(h('h3', tr(P.n)), h('p', tr(P.d)), h('small.go', P.aim ? L('געו באי כדי לזרוק', 'Touch the island to cast') : '')); return; }
+    const H = HEROES[a.id]; ui.tip.style.setProperty('--c', H.col); ui.tip.append(h('h3', tr(H.n)), h('div.role', ic(KIC[H.k]), h('span', tr(H.role))), h('p', tr(H.d)), h('div.tags', H.air && !H.support ? h('span', '🪽 ', L('פוגע באוויר', 'Hits flyers')) : null, !H.air && !H.support && H.ground ? h('span.bad', '🪽 ', L('לא מגיע לשמיים', 'Cannot hit flyers')) : null, H.sees ? h('span', '👁️ ', L('רואה נסתרים', 'Sees the hidden')) : null), h('small.go', L('געו במשבצת על האי', 'Touch a tile on the island')));
   }
 
-  // ---- talking -------------------------------------------------------------------
-  cookieAt = () => { const c = this.v.cookie; return this.v.endS > 0.3 ? [c.x, 1.5, c.z] : null; };
-  line(k, cool = 8) { const L = COOKIE[k]; if (!L || this.over) return; this.lineT = cool; const q = (this.lastLine = oneOf(L, this.lastLine)), s = tr(q); this.talk.say(s, this.cookieAt, 2 + s.length * 0.035); if (this.app.save.d.set.voice) this.app.audio.say(1.75, Math.min(5, 2 + ((s.length / 12) | 0)), 0.7); }
-  quip(q, force) { const s = tr(oneOf(q.d.q, q.lastQ)); q.lastQ = s; if (!force && this.talk.busy()) return; const at = () => (q.gone ? null : [q.x, (q.py0 ?? 0.3) + 1.15, q.z]); this.talk.say(s, at, 1.7 + s.length * 0.03, 'hero'); if (this.app.save.d.set.voice) this.app.audio.say(PITCH[q.type] || 1, Math.min(4, 2 + ((s.length / 12) | 0)), 0.55); }
-  shout(text, col = '#fff', o = {}) { const e = h('div', { style: { color: col, fontSize: (o.size || 4.6) + 'rem' } }, text, o.sub ? h('small' + (/^×/.test(o.sub) ? '.num' : ''), o.sub) : null); clear(this.shoutE).append(e); clearTimeout(this.shT); this.shT = setTimeout(() => e.classList.add('bye'), (o.t || 1.1) * 1000); }
-  tip(text, T = 0) { clearTimeout(this.tipT); if (!text || this.tutor) { this.hint.classList.add('hide'); return; } this.hint.textContent = text; this.hint.classList.remove('hide'); kick(this.hint, 'popin'); if (T) this.tipT = setTimeout(() => this.hint.classList.add('hide'), T * 1000); }
+  // ---- words on the screen --------------------------------------------------------------------------------------
+  const hint = (scr.hint = (t, time = 1.7) => { txt(ui.hint, t); kick(ui.hint, 'show'); ui.hint.style.setProperty('--t', time + 's'); });
+  const banner = (scr.banner = (a, b, cls = '') => { const e = h('div.banner' + (cls ? '.' + cls : ''), h('b', a), b ? h('span', b) : null); ui.mid.append(e); while (ui.mid.children.length > 2) ui.mid.firstChild.remove(); setTimeout(() => e.remove(), cls === 'long' ? 2900 : 2100); });
+  function bossIntro(id) { const M = MOBS[id], e = h('div.bossin', { style: { '--c': '#ff3a5e' } }, h('div.band'), mobPic(id), h('div.tx', h('small', L('הבוס הגיע', 'Here comes the boss')), h('b', tr(M.n)), h('span', tr(M.q)))); scr.el.append(e); setTimeout(() => e.remove(), 2900); if (!duel) { T.slowT = 0.3; setTimeout(() => { if (!tree) T.slowT = 1; }, 1500); } app.audio.music('boss'); }
 
-  // ---- what happens in the battle ------------------------------------------------
-  event(e) {
-    const g = this.g, app = this.app, sv = app.save.d, v = this.v; this.tutor?.event(e);
-    switch (e.k) {
-      case 'wave': this.tip(null); if (e.boss) this.warn(e.boss); else { const tag = t('tag.' + e.tag); this.shout(t('waveN', e.w), '#fff', { sub: tag || null, size: 4.2, t: 1 }); } if (g.wild && !g.crazy && e.w > 1 && (e.w - 1) % 10 === 0) this.shift(); if (g.crazy && e.w > 1 && (e.w - 1) % 5 === 0) this.shift(); break;
-      case 'waveend': if (e.n > 0) this.float('+' + e.n, 'coin'); if (this.lineT <= 0 && Math.random() < 0.35) this.line('cheer', 16); if (this.bossMusic) { this.bossMusic = false; app.audio.music('w' + this.theme); } break;
-      case 'boss': this.entrance(e.m); break; case 'bossdead': this.shout(t('bossDown'), '#ffd84a', { t: 2.2, size: 5 }); this.kinds = 1; break;
-      case 'combo': { const c = S.combo.find((q) => q[0] === e.n); if (c) this.shout(tr(c[1]), c[2], { size: 3.8 + Math.min(2.4, e.n / 25), t: 0.9, sub: `×${e.n}  +${fmt(e.gold)}` }); if (e.n === 30 && this.lineT <= 0) this.line('combo', 12); break; }
-      case 'first': if (!sv.mobs[e.type]) { sv.mobs[e.type] = 1; const d = MOBS[e.type]; if (!d.hiddenDex && !d.boss && e.type !== 'ball') app.tell(app.pic(e.type, { size: 128 }), tr(d.n), tr(d.d), { kind: t('newMob'), time: 3.6 }); } break;
-      case 'synergy': app.tell([app.pic(e.S.a, { size: 128 }), app.pic(e.S.b, { size: 128 })], tr(e.S.n), tr(e.S.d), { kind: t('newDuo'), time: 3.6 }); break;
-      case 'cards': this.pickCard(e.list); break; case 'hangry': this.shout(t('hangry'), '#ff6a5a', { size: 4, t: 1.6 }); if (this.lineT <= 2) this.line('near', 10); break; case 'early': this.float(t('early', e.n), 'coin'); break;
-      case 'bite': if (this.lineT <= 0 || e.n > 3) this.line('bite', 5); break; case 'seconds': this.line('low', 6); break; case 'rescue': this.shout(t('rescue'), '#ffd84a', { t: 1.8 }); break;
-      case 'spawn': if (e.m.d.loot) { this.shout(t('pig'), '#ffb0c8', { size: 3.4, t: 1.2 }); if (this.lineT <= 0) this.line('pig', 12); } break; case 'piggy': this.float('+' + e.chips, 'chip'); break; case 'duck': if (this.lineT <= 0 && Math.random() < 0.4) this.line('duck', 14); break;
-      case 'ready': if (this.sb[e.id]) kick(this.sb[e.id].e, 'rdy'); break; case 'disable': if (e.kind === 'jam' && !this.jamTip) { this.jamTip = 1; this.tip(t('jam'), 4); } break;
-      case 'place': if (!this.tutor && Math.random() < 0.55) setTimeout(() => !this.over && this.quip(e.h), 500); if (!sv.stats.used.includes(e.h.type)) sv.stats.used.push(e.h.type); break; case 'up': if (e.ult) setTimeout(() => !this.over && this.quip(e.h, 1), 900); break;
-      case 'won': case 'lost': this.finish(e.k === 'won'); break;
+  // ---- monsters ---------------------------------------------------------------------------------------------------
+  let mobTm = 0;
+  function mobCard(id, m, fresh) {
+    const M = MOBS[id], W = weakTo(id), Q = toughTo(id); clear(ui.mob); clearTimeout(mobTm); if (tree) return; ui.mob.append(h('div.mp', mobPic(id), fresh ? h('i.newb', L('חדש!', 'New!')) : null), h('div.tx', h('b', tr(M.n), m?.elite ? h('small', AFFIX[m.elite].ic, ' ', tr(AFFIX[m.elite].n)) : null), h('p', tr(M.d)), h('div.wk', W.length ? h('span.good', L('חלש נגד', 'Weak to'), W.slice(0, 3).map((k) => ic(KIC[k]))) : null, Q.length ? h('span.bad', L('עמיד בפני', 'Resists'), Q.slice(0, 4).map((k) => ic(KIC[k]))) : null, M.t.filter((t) => ['fly', 'hidden', 'steady', 'bubble', 'ghost'].includes(t)).map((t) => h('span', TRAITS[t].ic, ' ', tr(TRAITS[t].n))))));
+    kick(ui.mob, 'show'); mobTm = setTimeout(() => ui.mob.classList.remove('show'), fresh ? 5600 : 5200); if (!d.mobs[id]) { d.mobs[id] = 1; d.fresh['m_' + id] = 1; S.write(); }
+  }
+  // what comes next, with what hurts it. In a duel the clock calls the waves, so it shows shortly before
+  const soon = () => (duel ? g.wait < 9.5 && g.phase !== 'over' : g.phase === 'build');
+  function preview() {
+    const N = g.next, B = ui.next, on = !!N && soon(); clear(B); was.next = N; was.soon = on; B.classList.toggle('show', on); if (!on) return; const far = Math.min(3, S.perk('scout')), row = (wv, small) => { const by = new Map(); for (const q of wv.groups) { const k = q.type + (q.giga ? '!' : ''), a = by.get(k) || { ...q, n: 0, el: 0 }; a.n += q.n; a.el += q.elites || 0; by.set(k, a); } return h('div.grp' + (small ? '.sm' : ''), small ? h('small.wn', h('span.num', wv.w)) : null, [...by.values()].slice(0, small ? 5 : 6).map((q) => h('button.mg' + (q.boss ? '.boss' : q.giga ? '.giga' : ''), { click: () => mobCard(q.type) }, mobPic(q.type), h('span.num', '×' + q.n), small ? null : h('span.wk', weakTo(q.type).slice(0, 2).map((k) => ic(KIC[k]))), q.el ? h('i.el', '★') : null))); };
+    B.append(h('small.t', g.wave ? L('הגל הבא', 'Next wave') : L('הגל הראשון', 'First wave')), row(N)); if (far && !duel) for (let i = 1; i <= far; i++) { const q = g.last && N.w + i > g.last ? null : g.makeWave(N.w + i); if (q) B.append(row(q, 1)); } if (N.open > g.paths.length) B.append(h('small.road', '⚠️ ', L('נפתח שביל חדש!', 'A new road opens!')));
+  }
+
+  // ---- upgrading ---------------------------------------------------------------------------------------------------
+  function openTree(H) { if (over) return; unselect(); if (tree) { if (tree.h === H) return; tree.show(H); return; } ui.mob.classList.remove('show'); tree = treePanel(app, scr, H, { duel, close: () => shutTree(), act, move: (q) => { shutTree(); T.startAim({ kind: 'move', h: q }); scr.el.classList.add('armed'); hint(L('געו במקום החדש', 'Touch the new place'), 2.6); } }); scr.el.append(tree.el); scr.el.classList.add('treed'); T.V.sel = H; if (!duel) T.slowT = 0.16; }
+  function shutTree() { if (!tree) return; const t = tree; tree = null; t.el.classList.add('bye'); setTimeout(() => t.el.remove(), 260); t.close(); scr.el.classList.remove('treed'); T.V.sel = null; T.unfocus(); T.slowT = 1; } scr.shutTree = shutTree; scr.openTree = openTree; Object.defineProperty(scr, 'tree', { get: () => tree });
+
+  // ---- chaos cards --------------------------------------------------------------------------------------------------
+  async function offer(first) { if (cardTm || over) return; const id = await (cardTm = pickCards(app, scr, { g, run, first, duel })); cardTm = null; if (id) { act(['d', id]); run.taken++; const nw = g.cards.filter((c) => !d.cards[c]); for (const c of nw) { d.cards[c] = 1; d.fresh['c_' + c] = 1; } keep(); cardsUp(); if (first && --run.picks > 0) { run.roll += 7; offer(true); } } } scr.offer = offer; scr.choosing = () => !!cardTm;
+  const cardsUp = () => { txt(ui.cards.lastChild, String(g.cards.length)); ui.cards.classList.toggle('hide', !g.cards.length); };
+
+  // ---- keeping the game ----------------------------------------------------------------------------------------------
+  const keep = (scr.keep = () => { if (duel || over || g.phase !== 'build') return; run.g = g.save(); run.at = Date.now(); d.run = run; S.write(); });
+  scr.pause = () => { keep(); if ((!duel || duel.bot) && !over && !T.paused && g.phase !== 'over') menu(); };
+  function menu() {
+    if (over) return; T.paused = !duel || duel.bot; app.audio.play('open', { vol: 0.5 }); unselect(); const lvl = run.kind === 'level', p = app.open({ el: h('div.paper.pausebox', h('h2', duel ? duel.title : nameOfRun(run)), h('p', L(`גל ${g.wave}${g.last ? ' מתוך ' + g.last : ''}`, `Wave ${g.wave}${g.last ? ' of ' + g.last : ''}`)), h('div.col', h('button.btn.green.lg', { click: () => app.close(p) }, line('play', 'dir'), L('ממשיכים', 'Continue')), h('div.row.mid', h('button.btn.sm.blue', { click: () => { p.gone = 1; app.close(p); app.menu('settings', { over: 1, back: () => menu() }); } }, ic('gear'), L('הגדרות', 'Settings')), g.cards.length ? h('button.btn.sm.violet', { click: () => cardList(app, g) }, ic('cards'), L('הקלפים שלי', 'My cards')) : null), h('div.row.mid', !duel ? h('button.btn.sm.cream', { click: () => { p.gone = 1; app.close(p); app.home(); } }, ic('home'), L('לשמור ולצאת', 'Save and leave')) : null, h('button.btn.sm.plain', { click: async () => { const yes = await app.ask(duel ? L('להיכנע?', 'Give up?') : L('לסיים את המשחק?', 'End this game?'), duel ? L('היריב ינצח בקרב.', 'Your rival wins the duel.') : L('מקבלים שוקולד על הגלים שכבר הדפתם.', 'You still get chocolate for the waves you held.'), L('לסיים', 'End it'), L('חוזרים למשחק', 'Back to the game'), { icon: 'flag', red: 1 }); if (yes) { p.gone = 1; app.close(p); if (duel) duel.quit(); else { g.quitAt = g.phase; g.phase = 'over'; g.won = false; finish(0.1); } } } }, ic('flag'), lvl ? L('לוותר', 'Give up') : L('לסיים', 'Finish'))))), close: () => { app.audio.play('close', { vol: 0.5 }); if (!p.gone) T.paused = false; } });
+  } scr.back = () => { if (tree) shutTree(); else if (sel || T.aim) { unselect(); T.endAim(); scr.el.classList.remove('armed'); } else menu(); };
+  async function finish(t = 2.1) { if (over) return; over = true; unselect(); shutTree(); T.endAim(); scr.el.classList.add('done'); if (duel) return; const out = settle(S, run, g); d.run = null; app.audio.music(null); await wait(t); if (app.scr === scr) app.result(run, g, out); }
+
+  // ---- what happens in the game ---------------------------------------------------------------------------------------
+  scr.event = (q) => {
+    switch (q.k) {
+      case 'wave': preview(); { const N = q.wv, b = N.groups.find((x) => x.boss); if (b) bossIntro(b.type); else { const G = N.groups.find((x) => x.giga); banner(L(`גל ${q.w}`, `Wave ${q.w}`), G ? L('ענק מתקרב!', 'A giant is coming!') : N.open > (was.open || 1) ? L('נפתח שביל חדש!', 'A new road opens!') : null, G ? 'giga' : ''); app.audio.music(song); } was.open = N.open || 1; } app.audio.intensity(1); ahead(); if (d.run && !duel) d.run.w = q.w; break;
+      case 'waveend': if (duel) { if (q.clean) hint('✨ ' + L('אף ביס!', 'Not a bite!'), 1.4); if (!g.mobs.length) app.audio.intensity(0); break; } app.audio.intensity(0); if (q.clean) banner(L('אף ביס!', 'Not a bite!'), null, 'clean'); preview(); if (g.phase !== 'over') { keep(); if (g.wave % 3 === 0 && asked !== g.wave) { asked = g.wave; run.roll = 0; setTimeout(() => offer(), 700); } } break;
+      case 'spawn': if (!d.mobs[q.m.id] && !MOBS[q.m.id].noDex) setTimeout(() => { if (!q.m.dead || 1) mobCard(q.m.id, q.m, 1); }, 500); break;
+      case 'bite': kick(ui.lives, 'hit'); kick(ui.red, 'show'); break;
+      case 'heal': kick(ui.lives, 'bump'); break;
+      case 'revive': banner(L('העוגייה ניצלה!', 'The cookie is saved!'), L('5 חיים, והמובים חזרו אחורה', '5 lives, and the mobs went back'), 'clean long'); break;
+      case 'adapt': was.adapt = q.kind; clear(ui.adapt).append(ic(KIC[q.kind]), h('span.num', `−${Math.round(q.v * 100)}%`)); ui.adapt.classList.remove('hide'); banner(L('המובים מסתגלים!', 'The mobs adapt!'), L(`${tr(KINDS[q.kind].n)} פוגע בהם ${Math.round(q.v * 100)}% פחות`, `${tr(KINDS[q.kind].n)} hurts them ${Math.round(q.v * 100)}% less`), 'long'); break;
+      case 'duo': { const D = DUOS.find((x) => x.id === q.id); if (D && !d.duos[q.id]) { d.duos[q.id] = 1; d.fresh['d_' + q.id] = 1; S.write(); app.toast(h('i.ic.em', D.ic), tr(D.n), tr(D.d), { kind: L('צמד חדש התגלה!', 'New duo discovered!'), sound: 'synergy', time: 4 }); } else if (D) hint(D.ic + ' ' + tr(D.n)); break; }
+      case 'upgrade': if (tree) tree.done?.(q.h); { const i = NODES.indexOf(q.h.path); if (i >= 0 && !S.seen(q.h.id, i)) was.found = 1; } break;
+      case 'gift': if (q.what === 'heart') hint('❤️ ' + L('הפתעה: עוד חיים!', 'Surprise: an extra life!')); break;
+      case 'free': hint('🎁 ' + L('שדרוג אחד בחינם!', 'One free upgrade!'), 2.4); break;
+      case 'over': finish(q.won ? 2.6 : 2.2); break;
     }
-    void v; void WORLDS;
-  }
-  float(text, ic) { const e = h('div.float', icon(ic), h('b.num', text)); this.el.append(e); setTimeout(() => e.remove(), 1500); }
-  shift() { const v = this.v, app = this.app; this.theme = (this.theme + 1) % 6; app.eng.flash = 1.2; app.eng.flashCol = [1, 1, 1]; app.audio.play('warp'); app.audio.play('ult', { vol: 0.5 }); v.swapTheme(this.theme); this.shout(t('shift'), '#a8f4ff', { t: 1.8, size: 5 }); if (!this.bossMusic) app.audio.music('w' + this.theme); }
-  warn(boss) { const w = h('div.warn', h('div.tape', h('span', (t('warn') + ' ⚠ ').repeat(14))), h('div.wt', h('b', t('warn')), h('small', t('warnS'))), h('div.tape.b', h('span', (t('warn') + ' ⚠ ').repeat(14)))); this.el.append(w); setTimeout(() => w.classList.add('bye'), 2000); setTimeout(() => w.remove(), 2500); this.bossMusic = true; this.app.audio.music('boss'); if (this.lineT <= 2) setTimeout(() => this.line('boss', 14), 700); void boss; }
-  entrance(m) {
-    const v = this.v, app = this.app, d = m.d; this.clearPlacing(); this.closePanel(); v.cine = 2.7; app.rig.focus(m.x + m.dx * 0.4, 0.75 * m.size, m.z + m.dz * 0.4, { d: 7.4, pitch: 0.36, yaw: 0.28, tin: 0.55, hold: 1.75, out: 0.6, drift: -0.14, sy: app.land ? 0.05 : 0.12 }); m.act = 1; this.el.classList.add('cine'); const n = h('div.bossname', h('small', `${t('boss')}`), h('b', tr(d.n)), h('span', tr(d.t))); this.el.append(n); this.cineE = n; if (!this.app.save.d.mobs[m.type]) this.app.save.d.mobs[m.type] = 1;
-  }
+    scr.more?.(q);
+  };
 
-  // ---- touch ---------------------------------------------------------------------
-  afford(k) { return this.g.gold >= this.g.price(k); }
-  poor(k) { this.app.audio.play('error', { vol: 0.8 }); kick(this.eG.parentNode, 'nope'); if (this.hc[k]) kick(this.hc[k].e, 'nope'); }
-  // nearest free tile to a point on the screen
-  tileAt(px, py) { const v = this.v, g = this.g, q = v.pickTile(px, py), x = q[2], z = q[3]; let b = null, bd = 0.95; for (let r = 0; r < ROWS; r++) for (let c = 0; c < COLS; c++) if (g.canPlace(c, r)) { const d = hyp(tx(c) - x, tz(r) - z); if (d < bd) { bd = d; b = [c, r]; } } if (b) return { c: b[0], r: b[1], ok: true }; const on = q[0] >= 0 && this.g.map.land.has(q[0] + ',' + q[1]); return on ? { c: q[0], r: q[1], ok: false } : { ok: false }; }
-  ghost(k, px, py) { const T = this.tileAt(px, py), G = this.v.ghost; if (T.c !== undefined && (!G || G.c !== T.c || G.r !== T.r)) this.app.audio.play('tick', { vol: 0.5 }); this.v.ghost = { type: k, ...T }; }
-  drop(k) { const G = this.v.ghost, g = this.g; this.v.ghost = null; if (G?.ok && g.place(k, G.c, G.r)) { this.select(null); return true; } if (G && !G.ok) this.app.audio.play('error', { vol: 0.6 }); return false; }
-  cardDown(e, k, el) { if (this.over || this.modal || this.v.paused) return; this.app.audio.unlock(); this.drag = { id: e.pointerId, k, x: e.clientX, y: e.clientY, t: performance.now(), touch: e.pointerType !== 'mouse', on: 0, el, s0: this.sx, lx: this.sx, lt: performance.now(), v: 0 }; this.fling = 0; try { el.setPointerCapture(e.pointerId); } catch { /* synthetic events */ } }
-  cardMove(e) {
-    const D = this.drag; if (!D || D.id !== e.pointerId) return; const dx = e.clientX - D.x, dy = e.clientY - D.y, k = this.app.k, side = this.app.land; if (!D.on) { if (hyp(dx, dy) < 9 * k) return; if (!D.k) D.on = 'scroll'; else if (this.strip !== this.cards && !side && Math.abs(dx) > Math.abs(dy) * 1.1) D.on = 'scroll'; else if (this.strip !== this.cards && side && Math.abs(dy) > Math.abs(dx) * 1.1) D.on = 'scroll'; else { if (!this.afford(D.k)) { this.poor(D.k); this.drag = null; return; } D.on = 'drag'; this.closePanel(); this.select(null); this.clearSpell(); D.el.classList.add('lift'); this.app.audio.play('open', { vol: 0.5 }); } }
-    if (D.on === 'scroll') { const x = (D.s0 || 0) - (side ? dy : dx * (document.documentElement.dir === 'rtl' ? -1 : 1)), n = performance.now(); D.v = D.v * 0.5 + ((x - D.lx) / Math.max(4, n - D.lt)) * 500; D.lx = x; D.lt = n; this.slide(x); return; }
-    this.ghost(D.k, e.clientX, e.clientY - (D.touch ? 58 * k : 0)); this.cards.classList.toggle('back', this.overCards(e));
-  }
-  // the long bar of crazy mode: slides with the finger and glides on after it
-  slide(x) { if (this.strip === this.cards) return; const side = this.app.land, max = side ? this.strip.scrollHeight - this.cards.clientHeight : this.strip.scrollWidth - this.cards.clientWidth, rtl = document.documentElement.dir === 'rtl' && !side ? -1 : 1; this.sx = clamp(x, 0, Math.max(0, max)); this.strip.style.transform = side ? `translateY(${-this.sx}px)` : `translateX(${-this.sx * rtl}px)`; }
-  overCards(e) { const r = this.cards.getBoundingClientRect(); return this.app.land ? e.clientX > r.left && e.clientX < r.right && e.clientY > r.top : e.clientY > r.top + 4; }
-  cardUp(e) { const D = this.drag; if (!D || D.id !== e.pointerId) return; if (D.on === 'drag') { if (this.overCards(e)) { this.v.ghost = null; this.app.audio.play('close', { vol: 0.6 }); } else this.drop(D.k); } else if (!D.on && D.k) { if (this.sel === D.k) this.select(null); else if (!this.afford(D.k)) this.poor(D.k); else { this.closePanel(); this.clearSpell(); this.select(D.k); } } this.cardEnd(); }
-  cardEnd() { const D = this.drag; if (D?.on === 'scroll' && performance.now() - D.lt < 70) this.fling = clamp(D.v, -2200, 2200); D?.el.classList.remove('lift'); this.cards.classList.remove('back'); this.drag = null; if (!this.sel) this.v.ghost = null; }
-  select(k) { if (this.sel) this.hc[this.sel]?.e.classList.remove('sel'); this.sel = k; if (k) { this.hc[k].e.classList.add('sel'); this.v.ghost = { type: k }; this.app.audio.play('pop'); this.tip(t('hintPlace')); } else { this.v.ghost = null; if (!this.spell) this.tip(null); } }
-  clearPlacing() { this.cardEnd(); this.select(null); this.clearSpell(); }
-  tapSpell(id) { const g = this.g; if (this.over || this.modal || this.v.paused) return; if (g.cd[id] > 0) { this.app.audio.play('error', { vol: 0.6 }); kick(this.sb[id].e, 'nope'); return; } if (this.spell === id) { this.clearSpell(); return; } this.select(null); this.closePanel(); if (!SPELLS[id].aim) { g.cast(id, 0, 0); return; } this.clearSpell(); this.spell = id; this.sb[id].e.classList.add('sel'); this.app.audio.play('pop'); this.tip(t('hintAim')); const q = g.crowd(1.3); if (q) this.v.aim = { x: q.x, z: q.z, r: SPELLS[id].r, col: SPELLS[id].col }; }
-  clearSpell() { if (this.spell) this.sb[this.spell]?.e.classList.remove('sel'); this.spell = null; this.v.aim = null; if (!this.sel) this.tip(null); }
-  aimAt(px, py) { const o = this.app.rig.ground(px, py), q = SPELLS[this.spell]; this.v.aim = { x: clamp(o[0], -4.6, 4.6), z: clamp(o[1], -7, 7), r: q.r, col: q.col }; }
+  // ---- building the screen --------------------------------------------------------------------------------------------
+  const stat = (k, icon) => h('div.chip.' + k, ic(icon), h('span.num'));
+  ui.lives = stat('lv', 'heart'); ui.gold = stat('gd', 'coins'); ui.wave = h('div.chip.wv', ic('flag'), h('span.num')); ui.adapt = h('div.chip.ad.hide'); ui.cards = h('button.chip.cd.hide', { click: () => cardList(app, g) }, ic('cards'), h('span.num')); ui.next = h('div.next'); ui.boss = h('div.bossbar'); ui.mid = h('div.mids'); ui.hint = h('div.hint'); ui.tip = h('div.tip'); ui.mob = h('div.mobcard', { click: () => ui.mob.classList.remove('show') }); ui.red = h('div.ouch'); ui.home = h('button.rb.bkv.hide', { click: () => { T.home(); } }, ic('home'));
+  const hand = run.deck.map(heroCard), spells = run.mag.map(spell); ui.hand = h('div.hand', { style: { '--n': hand.length } }, hand.map((q) => q.e));
+  ui.speed = h('button.rb.speed', { click: () => { T.speed = (T.speed % 3) + 1; d.set.speed = T.speed; S.write(); spd(); } }); const spd = () => { clear(ui.speed).append(h('b.num', '×' + T.speed)); ui.speed.className = 'rb speed s' + T.speed; }; const bonus = h('span.num'), cnt = h('span.num'); ui.go = h('button.go' + (duel ? '.clk' : ''), { click: () => { if (duel) hint(L('בדו־קרב השעון קורא לגלים', 'In a duel the clock calls the waves')); else if (g.phase === 'build' && act(['w'])) { app.audio.play('siren', { vol: 0.35 }); kick(ui.go, 'used'); } } }, h('i.ring'), ...(duel ? [h('span.in', ic('hour'), cnt), h('small', ic('skull'), bonus)] : [h('span.in', h('i.play', line('play')), ic('skull'), cnt), h('small', h('i.plus', '+'), bonus, ic('coins'))]));
+  ui.ops = h('div.ops', h('div.top', h('button.rb.pau', { click: () => menu() }, line('pause')), duel ? null : ui.speed), h('div.spells', spells.map((q) => q.e)), ui.go);
+  scr.el = h('div.hud' + (duel ? '.duel' : ''), ui.red, h('div.stats', ui.lives, ui.gold, ui.wave, ui.adapt, ui.cards), ui.next, ui.boss, ui.mid, ui.mob, ui.tip, ui.hint, ui.home, ui.ops, ui.hand); spd();
 
-  down(e) {
-    if (this.over || this.modal || this.v.paused) return; this.app.audio.unlock(); this.ptr.set(e.pointerId, { x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY, far: 0 }); try { this.app.canvas.setPointerCapture(e.pointerId); } catch { /* fine */ }
-    if (this.ptr.size === 2) { this.v.ghost = this.sel ? { type: this.sel } : null; const [a, b] = [...this.ptr.values()]; this.pin = { d: hyp(a.x - b.x, a.y - b.y), z: this.app.rig.zoom }; return; } if (this.sel) this.ghost(this.sel, e.clientX, e.clientY); else if (this.spell) this.aimAt(e.clientX, e.clientY);
-  }
-  move(e) {
-    const p = this.ptr.get(e.pointerId); if (!p) { if (e.pointerType === 'mouse' && !this.over) { if (this.sel) this.ghost(this.sel, e.clientX, e.clientY); else if (this.spell) this.aimAt(e.clientX, e.clientY); } return; } const rig = this.app.rig, dx = e.clientX - p.x, dy = e.clientY - p.y; p.x = e.clientX; p.y = e.clientY; p.far = Math.max(p.far, hyp(p.x - p.x0, p.y - p.y0));
-    if (this.ptr.size >= 2 && this.pin) { const [a, b] = [...this.ptr.values()]; rig.zoom = clamp((this.pin.z * hyp(a.x - b.x, a.y - b.y)) / this.pin.d, 1, 2.3); this.panBy(dx / 2, dy / 2); p.far = 99; return; } if (this.sel) this.ghost(this.sel, e.clientX, e.clientY); else if (this.spell) this.aimAt(e.clientX, e.clientY); else if (rig.zoom > 1.02 && p.far > 8) this.panBy(dx, dy);
-  }
-  panBy(dx, dy) { const r = this.app.rig, a = r.ground(0, 0, [0, 0]), b = r.ground(dx, dy, [0, 0]); r.pan.x -= b[0] - a[0]; r.pan.z -= b[1] - a[1]; }
-  zoomAt(k) { const r = this.app.rig; r.zoom = clamp(r.zoom * k, 1, 2.3); }
-  up(e) {
-    const p = this.ptr.get(e.pointerId); this.ptr.delete(e.pointerId); if (!p) return; if (this.pin) { if (!this.ptr.size) this.pin = null; return; } if (this.over || this.modal) return; const g = this.g, px = e.clientX, py = e.clientY;
-    if (this.sel) { const k = this.sel; if (this.v.ghost?.ok) this.drop(k); else { const q = this.v.pickHero(px, py, 30 * this.app.k); this.select(null); if (q) this.openPanel(q); } return; } if (this.spell) { this.aimAt(px, py); const id = this.spell, A = this.v.aim; this.clearSpell(); g.cast(id, A.x, A.z); return; }
-    if (p.far > 14 * this.app.k) return; const q = this.v.pickHero(px, py, 38 * this.app.k); if (q && g.tapJam(q)) return; if (q && q !== this.selH) this.openPanel(q); else this.closePanel(true);
-  }
-  cancelPtr(e) { this.ptr.delete(e.pointerId); if (!this.ptr.size) this.pin = null; this.v.ghost = this.sel ? { type: this.sel } : null; }
-  key(e) { if (e.repeat || this.over) return; const n = +e.key; if (n >= 1 && n <= this.deck.length && n < 10) { const k = this.deck[n - 1]; if (this.modal === 'cards') return; this.sel === k ? this.select(null) : this.afford(k) ? (this.closePanel(), this.clearSpell(), this.select(k)) : this.poor(k); } else if (e.key === ' ') { e.preventDefault(); this.callWave(); } else if (e.key === 'Escape') { if (this.sel || this.spell || this.selH) { this.clearPlacing(); this.closePanel(); } else this.pause(); } else if (e.key === 'f') this.setSpeed((this.speed % 3) + 1); else if ('qwer'.includes(e.key)) { const id = this.g.spells['qwer'.indexOf(e.key)]; if (id) this.tapSpell(id); } }
-  callWave() { if (this.over || this.modal || this.v.paused) return; const g = this.g; if (!g.canCall()) { kick(this.bWave, 'nope'); return; } this.app.audio.play('buy', { vol: 0.5 }); g.call(); }
-  setSpeed(n) { this.speed = n; this.v.speed = n; this.bSpeed.firstChild.textContent = '×' + n; this.bSpeed.style.setProperty('--c', ['', 'var(--violet)', 'var(--sky)', 'var(--pink)'][n]); this.app.audio.play('tick'); }
+  scr.pad = () => { const a = app.box(ui.ops), b = app.box(ui.hand), k = app.k; return [a[0] + 72 * k, app.W - b[0] - 2 * k, 36 * k, (duel ? 26 : 6) * k + app.safe[3] * 0.4]; }; // the big round button may stand on the corner of the island
+  scr.resize = () => { T.frameView(scr.pad(), !scr.ready); scr.ready = 1; tree?.resize?.(); };
+  scr.enter = () => {
+    T.on.drop = (A) => { if (!A.ok) { if (A.kind !== 'spell') hint(A.c < 0 ? L('מחוץ לאי', 'Off the island') : L('אי אפשר לעמוד כאן', 'Nobody can stand here')); app.audio.play('error', { vol: 0.4 }); if (A.c < 0) { unselect(); T.endAim(); scr.el.classList.remove('armed'); } return; } if (A.kind === 'hero' && g.price(A.id) > g.gold) { can(A, sel || { e: ui.gold }); return; } drop(A); unselect(); T.endAim(); scr.el.classList.remove('armed'); };
+    T.on.hero = (H) => { if (!g.heroes.includes(H)) return false; openTree(H); return true; }; T.on.poke = (H) => (g.free_(H) ? false : act(['k', H.uid])); T.on.mob = (m, x, y) => { if (act(['t', m.uid])) return true; if (T.heroAt(x, y)) return false; mobCard(m.id, m); app.audio.play('tick', { vol: 0.4 }); return true; };
+    T.on.touch = () => { if (sel) ui.tip.classList.remove('show'); }; T.on.ground = () => { ui.mob.classList.remove('show'); if (tree) shutTree(); }; T.on.gold = () => { const i = T.W.d.gold.filter((q) => q.got).length; g.earn(duel ? 0 : 25 + g.wave * 2); const key = `${run.kind === 'level' ? 'L' + run.L : 'A' + run.arena}`, bit = 1 << T.W.d.gold.findIndex((q) => q.got && !q.noted); T.W.d.gold.forEach((q) => { if (q.got) q.noted = 1; }); if (!((d.crumbs[key] || 0) & bit)) { d.crumbs[key] = (d.crumbs[key] || 0) | bit; g.stats.crumbs++; S.write(); } hint('✨ ' + L(`פירור זהב! ${i} מתוך 3`, `A golden crumb! ${i} of 3`), 2.4); };
+    { const got = d.crumbs[run.kind === 'level' ? 'L' + run.L : 'A' + run.arena] || 0; T.W.d.gold.forEach((q, i) => { if ((got >> i) & 1) { q.got = true; q.noted = 1; q.t = 9; } }); }
+    preview(); cardsUp(); ahead(); app.audio.intensity(0);
+  };
+  scr.opened = () => { if (duel) { scr.begun?.(); return; } if (!g.wave && run.picks > 0) offer(true); else if (g.wave && g.wave % 3 === 0 && g.phase === 'build' && run.taken < g.wave / 3 + S.perk('start') && asked !== g.wave) { asked = g.wave; offer(); } if (!g.wave && !g.heroes.length && (run.kind !== 'level' || run.L || d.tut.first)) banner(nameOfRun(run), run.kind === 'level' ? L(`${g.last} גלים`, `${g.last} waves`) : null, 'long'); if (!duel) tutor(app, scr); scr.begun?.(); };
+  scr.leave = () => { T.endAim(); T.unfocus(); T.on = { event: T.on.event }; T.slowT = 1; T.paused = false; T.tick = null; app.audio.intensity(0); clearTimeout(mobTm); duel?.left?.(scr); };
+  scr.key = (e) => { const n = +e.key; if (n >= 1 && n <= hand.length) pick({ kind: 'hero', id: hand[n - 1].id }, hand[n - 1]); else if (e.code === 'Space') { e.preventDefault(); if (g.phase === 'build') ui.go.click(); } else if (e.code === 'KeyF' && !duel) ui.speed.click(); else if (e.code === 'KeyP') menu(); else { const i = ['KeyQ', 'KeyW', 'KeyE'].indexOf(e.code); if (i >= 0 && spells[i]) pick({ kind: 'spell', id: spells[i].id }, spells[i]); else if (tree) tree.key?.(e); } };
 
-  // ---- hero panel ----------------------------------------------------------------
-  openPanel(q) { this.selH = q; this.v.sel = q; this.clearPlacing(); this.panelKey = null; this.panel.classList.remove('hide'); this.el.classList.add('pan'); kick(this.panel, 'pin'); this.app.audio.play('pop'); this.syncPanel(); this.tutor?.event({ k: 'open', h: q }); if (!this.talk.busy() && Math.random() < 0.3 && !this.tutor) this.quip(q); }
-  closePanel(snd) { if (!this.selH) return; this.selH = null; this.v.sel = null; this.panelKey = null; this.panel.classList.add('hide'); this.el.classList.remove('pan'); if (snd) this.app.audio.play('back', { vol: 0.5 }); }
-  stats(q, lvl, br) { // numbers for the current or a future level
-    const b = q.d.t[lvl < 4 ? lvl - 1 : 2 + br], M = q.s, kind = b.kind || q.d.kind, out = {}; const n = b.dps || b.dmg || b.gdmg || 0; if (n) out.dmg = Math.round(n * M.dmgM); if (b.rate) out.rate = +(b.rate * M.rateM).toFixed(1); if (b.range && !q.d.global) out.range = +(b.range * (M.range / (q.base.range || 1) || 1)).toFixed(1); if (kind === 'aura') { out.rate = '+' + Math.round((b.aRate || 0) * 100) + '%'; if (b.aDmg) out.dmg = '+' + Math.round(b.aDmg * 100) + '%'; } return out;
-  }
-  syncPanel() {
-    const q = this.selH, g = this.g, up = g.upPrice(q), rich = g.gold >= up, key = [q.id, q.lvl, q.br, rich, q.mode, q.syn?.id, g.mods.dmg, g.mods.rate, g.heroes.length, up].join(); if (this.panelKey !== key) { this.panelKey = key; this.paintPanel(q, up, rich); } this.set('pk', q.id + ':' + q.kills + ':' + (q.earned | 0), () => { if (this.eK) this.eK.textContent = q.d.kind === 'income' ? fmt(q.earned | 0) : fmt(q.kills); });
-  }
-  paintPanel(q, up, rich) {
-    const app = this.app, g = this.g, d = q.d, now = this.stats(q, q.lvl, q.br), nx = q.lvl < 3 ? this.stats(q, q.lvl + 1, 0) : {}, F = q.lvl === 4 ? (q.br === 1 ? d.A : d.B) : null, stat = (ic, k) => (now[k] === undefined ? null : h('div.stat', icon(ic), h('span.num', String(now[k])), typeof nx[k] === 'number' && nx[k] > now[k] ? h('em.num', '+' + (Math.round((nx[k] - now[k]) * 10) / 10)) : typeof nx[k] === 'string' && nx[k] !== now[k] ? h('em.num', nx[k]) : null)); this.shown.pk = null; this.eK = h('span.num', '0');
-    const buy = (br) => { if (g.gold < g.upPrice(q)) { this.poor(); return; } g.upgrade(q, br); };
-    const branch = (br) => { const B = br === 1 ? d.A : d.B; return h('button.branch' + (rich ? '' : '.poor'), { click: () => buy(br) }, h('div.fc', { style: { '--c': d.col } }, app.pic(d.id, { size: 160, lvl: 4, br })), h('b', tr(B.n)), h('span', tr(B.d)), h('i.price', icon('coin'), h('b.num', fmt(up)))); };
-    clear(this.panel).append(h('div.hp1', h('div.fc.big', { style: { '--c': d.col } }, app.pic(d.id, { size: 160, lvl: q.lvl, br: q.br })), h('div.grow', h('div.row.nm', h('b', tr(d.n)), h('span.pips', ...[1, 2, 3, 4].map((i) => h('i' + (i <= q.lvl ? '.on' : '') + (i === 4 ? '.u' : '')))), q.syn ? h('span.syn', icon('heart')) : null), h('div.stats', stat('sword', 'dmg'), stat('clock', 'rate'), stat('range', 'range'), h('div.stat', icon(d.kind === 'income' ? 'coin' : 'skull'), this.eK)), q.lvl === 4 ? h('p', h('b', tr(F.n) + ': '), tr(F.d)) : q.lvl < 3 ? h('p', tr(d.d)) : null), h('button.rb.small', { 'aria-label': t('cancel'), click: () => this.closePanel(true) }, icon('x'))));
-    const tools = h('div.row.hp2', h('button.btn.small.plain.sl', { click: () => { app.audio.play('sell'); g.sell(q); this.closePanel(); } }, icon('sell'), h('span.num', '+' + fmt(g.sellPrice(q)))), d.support || d.global || d.kind === 'blade' ? null : h('button.btn.small.cream', { click: () => { q.mode = MODES[(MODES.indexOf(q.mode) + 1) % 4]; app.audio.play('tick'); this.panelKey = null; } }, icon('target'), t('mode.' + q.mode)), h('div.grow'), q.lvl < 3 ? h('button.btn.up.' + (rich ? 'green' : 'off'), { click: () => buy(0) }, icon('up'), h('span', t('upg')), h('i.price', icon('coin'), h('b.num', fmt(up)))) : q.lvl === 4 ? h('span.ultag', t('isUlt')) : h('span.ulttl', t('ultT')));
-    this.panel.append(tools); if (q.lvl === 3) this.panel.append(h('div.row.branches', branch(1), branch(2))); this.panel.classList.toggle('tall', q.lvl === 3);
-  }
-
-  // ---- chaos cards ---------------------------------------------------------------
-  pickCard(list) {
-    const app = this.app, g = this.g; this.clearPlacing(); this.closePanel(); this.modal = 'cards'; app.audio.duck(0.45, 1.2); this.cardsE?.remove(); const row = h('div.ccs'), re = g.rerolls > 0 ? h('button.btn.sky', { click: () => { if (g.reroll()) { app.audio.play('card'); } } }, icon('dice'), t('reroll'), h('b.num', '×' + g.rerolls)) : null; let picked = false;
-    list.forEach((c, i) => { const e = h('button.cc.r' + c.r, { style: { animationDelay: 0.12 + i * 0.13 + 's' }, click: () => { if (picked) return; picked = true; app.audio.play('cardpick'); e.classList.add('got'); for (const x of row.children) if (x !== e) x.classList.add('no'); setTimeout(() => { E.classList.add('bye'); setTimeout(() => E.remove(), 260); this.modal = null; g.pick(i); }, 520); } }, h('small', tr(S.rar[c.r])), h('i', c.ic), h('b', tr(c.n)), h('span', tr(c.d))); row.append(e); setTimeout(() => app.audio.play('card', { rate: 1 + i * 0.12 }), 120 + i * 130); if (c.r === 2) setTimeout(() => app.audio.play('star', { vol: 0.7 }), 420 + i * 130); }); const E = (this.cardsE = h('div.dim.cardsdim', h('div.ttl', t('cardsT')), h('p', t('cardsS')), row, re)); this.el.append(E);
-  }
-
-  // ---- pause ---------------------------------------------------------------------
-  pause(quiet) {
-    if (this.over || this.modal === 'pause' || this.v.cine > 0) { if (!this.over && this.modal !== 'pause') this.app.audio.play('error', { vol: 0.4 }); return; } const app = this.app, g = this.g, was = this.modal; this.modal = 'pause'; this.v.paused = true; this.cardEnd(); if (!quiet) app.audio.play('open'); app.audio.duck(0.3, 9999);
-    const close = () => { E.remove(); this.modal = was; this.v.paused = false; app.audio.duck(1, 0); app.audio.play('close'); app.options(); }, quit = async (go) => { if (g.wave > 0 && !(await app.ask(t('sure'), null, t('quit'), t('resume')))) return; app.save.write(); app.audio.duck(1, 0); app.go(go); }, cnt = {}; for (const c of g.cards) cnt[c] = (cnt[c] || 0) + 1;
-    const E = h('div.dim.col.mid.pausedim', h('div.panel.pause.popin.scroll', h('h3', t('paused')), h('p', t('pausedS')), h('button.btn.green.wide.big', { click: close }, icon('play', 'flip'), t('resume')), h('div.row', h('button.btn.sky.grow', { click: async () => { if (g.wave > 0 && !(await app.ask(t('sure'), null, t('restart'), t('resume')))) return; app.audio.duck(1, 0); app.go(battleScreen(this.o)); } }, icon('redo'), t('restart')), h('button.btn.red.grow', { click: () => quit(this.o.mode === 'level' && app.save.d.tut ? worldsScreen(this.o.level) : homeScreen()) }, icon('home'), t('quit'))), settingRows(app, ['sfx', 'music', 'solo']), Object.keys(cnt).length ? h('div.took', h('small', t('taken')), h('div', ...Object.keys(cnt).map((c) => h('span', { title: tr(CARD[c].n) }, CARD[c].ic, cnt[c] > 1 ? h('b.num', '×' + cnt[c]) : null)))) : null)); this.el.append(E);
-  }
-
-  // ---- the end -------------------------------------------------------------------
-  async finish(win) {
-    if (this.over) return; this.over = true; const app = this.app, g = this.g; this.clearPlacing(); this.closePanel(); this.tip(null); this.talk.clear(); this.tutor?.end(); this.el.classList.add('fin'); this.v.speed = 1; app.audio.music(null); app.audio.intensity(0); const R = settle(app.save, g, this.o); app.save.write(); if (win) setTimeout(() => this.shout(t('win'), '#ffe14a', { size: 7, t: 1.7 }), 250); await wait(win ? 2.7 : 3); if (app.scr !== this) return; this.modal = 'end'; app.toasts.className = 'one'; resultScreen(app, this, R, win); setTimeout(() => app.awards(), win ? 2400 : 900);
-  }
-  relang() {}
-  leave() { for (const f of this.off) f(); this.app.toasts.className = ''; clearTimeout(this.shT); clearTimeout(this.tipT); this.tutor?.end(); const v = this.v; v.paused = false; v.busy = 0; v.ghost = null; v.aim = null; v.sel = null; v.speed = 1; this.app.audio.duck(1, 0); this.app.save.write(); }
-}
+  // ---- every frame, only what changed ---------------------------------------------------------------------------------
+  scr.frame = (dt) => {
+    if (!T.paused) run.t += dt; const gold = Math.floor(g.gold), lives = Math.max(0, Math.ceil(g.lives)); if (gold !== was.gold) { txt(ui.gold.lastChild, num(gold)); if (gold > was.gold + 60) kick(ui.gold, 'bump'); was.gold = gold; } if (lives !== was.lives) { txt(ui.lives.lastChild, String(lives)); ui.lives.classList.toggle('low', lives <= 5); was.lives = lives; } if (g.wave !== was.wave) { txt(ui.wave.lastChild, g.last ? `${g.wave}/${g.last}` : String(g.wave)); was.wave = g.wave; }
+    for (const q of hand) { const p = g.price(q.id); if (p !== q.p) { txt(q.price, p ? num(p) : L('חינם', 'Free')); q.p = p; } const f = p <= g.gold ? 1 : g.gold / p, z = Math.round(f * 40); if (z !== q.z) { q.z = z; q.e.classList.toggle('poor', f < 1); q.e.style.setProperty('--f', f.toFixed(3)); if (f >= 1 && was.warm) kick(q.e, 'rich'); } }
+    for (const q of spells) { const c = g.spellCd[q.id], v = c > 0 ? Math.ceil(c) : 0, full = SPELLS[q.id].cd * g.mods.spell, z = Math.round((c > 0 ? 1 - c / full : 1) * 60); if (z !== q.z) { q.z = z; q.e.style.setProperty('--f', clamp(z / 60)); } if (v !== q.v) { txt(q.cd, v ? String(v) : ''); q.e.classList.toggle('cool', !!v); if (!v && q.v > 0) { kick(q.e, 'rich'); app.audio.play('twinkle', { vol: 0.45 }); } q.v = v; } }
+    if (duel) { const c = g.phase === 'over' ? 0 : Math.ceil(g.wait), z = Math.round(clamp(g.wait / (g.restT || 30)) * 120); if (c !== was.go) { was.go = c; txt(cnt, String(c)); ui.go.classList.toggle('near', c <= 5 && c > 0); if (c <= 3 && c > 0 && duel.M.live) app.audio.play('tick', { vol: 0.5, rate: 1.2 }); } if (z !== was.ring) { was.ring = z; ui.go.style.setProperty('--f', (z / 120).toFixed(3)); } const n = g.queue.length + g.mobs.length; if (n !== was.left) { was.left = n; txt(bonus, String(n)); ui.go.classList.toggle('calm', !n); } if (soon() !== was.soon || (was.soon && was.next !== g.next)) preview(); }
+    const B = g.phase === 'build' && !duel, c = duel ? 0 : B ? (g.wait > 0 ? Math.ceil(g.wait) : 0) : g.queue.length + g.mobs.length, key = (B ? 'b' : 'w') + c; if (!duel && key !== was.go) { was.go = key; ui.go.classList.toggle('run', !B); ui.go.classList.toggle('idle', B && !c); txt(cnt, c ? String(c) : ''); const x = B && g.wait > 0 && g.wave ? Math.round(g.wait * EARLY * (1 + (g.wave + 1) * 0.04) * g.mods.early) : 0; txt(bonus, String(x)); ui.go.classList.toggle('bon', x > 0); } if (!duel) { const f = B ? (g.wait > 0 ? g.wait / (g.restT || 22) : 1) : 0, z = Math.round(f * 90); if (z !== was.ring) { was.ring = z; ui.go.style.setProperty('--f', f.toFixed(3)); } }
+    if (!duel && g.phase === 'build' && was.next !== g.next) preview(); was.warm = 1; let b = null; for (const m of g.mobs) if (!m.dead && (m.boss || m.giga) && (!b || m.max > b.max)) b = m; if (b !== was.boss) { was.boss = b; clear(ui.boss); if (b) ui.boss.append(mobPic(b.id), h('div', h('b', b.giga ? L('ענק: ', 'Giant: ') + tr(b.def.n) : tr(b.def.n)), h('span.bar', h('i')))); ui.boss.classList.toggle('show', !!b); } if (b) { const f = clamp(b.hp / b.max), z = Math.round(f * 200); if (z !== was.bz) { was.bz = z; ui.boss.querySelector('.bar i').style.transform = `scaleX(${f})`; } }
+    const zm = T.R.zoomed || Math.abs(Math.sin(T.R.to.yaw / 2)) > 0.32; if (zm !== was.zm) { was.zm = zm; ui.home.classList.toggle('hide', !zm); } tree?.frame?.(dt); if (cardTm && !duel) T.slowT = 0; scr.each?.(dt);
+  };
+  scr.ui = ui; scr.hand = hand; scr.finish = finish; scr.unselect = () => { unselect(); shutTree(); T.endAim(); scr.el.classList.remove('armed'); }; scr.mobCard = mobCard; duel?.dress(scr); scr.keepNow = keep; void lang; void setIc; void SP; void CARD; return scr;
+};

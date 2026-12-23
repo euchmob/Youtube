@@ -1,53 +1,34 @@
-// Frames the island between the HUD bars on any screen, plus zoom, shake and cinematics.
-import * as T from '../vendor/three.js';
-import { clamp, damp, lerp, ease, PI } from '../core/util.js';
+// The eye: turns all the way round, tilts, zooms from the whole island down to a single ladybird, and shakes when something big lands.
+import { clamp, damp, angDiff, lerp, smooth, noise2, TAU } from '../core/util.js';
 
-export class CameraRig {
-  constructor(eng) {
-    this.eng = eng; this.cam = eng.camera; this.pts = []; this.rect = { x: 0, y: 0, w: 1, h: 1 };
-    this.yaw = 0; this.pitch = 0.95; this.home = { x: 0, y: 0, z: 0, d: 30, sx: 0, sy: 0, yaw: 0, pitch: 0.95 };
-    this.cur = { ...this.home }; this.zoom = 1; this.pan = { x: 0, z: 0 }; this.shakeK = 0; this.shakeT = 0; this.cine = null; this.t = 0; this.idle = 0;
-    this._v = new T.Vector3(); this._ray = new T.Raycaster();
+export class Rig {
+  constructor(eng) { this.e = eng; this.x = this.z = this.y = 0; this.yaw = 0; this.pitch = 0.95; this.dist = 17; this.sx = this.sy = 0; this.to = { x: 0, y: 0, z: 0, yaw: 0, pitch: 0.95, dist: 17, sx: 0, sy: 0 }; this.vy = this.vp = 0; this.trauma = 0; this.t = 0; this.min = 1.5; this.max = 27; this.home = { ...this.to }; this.soft = 9; this.bx = 9.4; this.bz = 6; this.pad = [0, 0, 0, 0]; this.auto = 0; this.floor = null; }
+  // the farthest view that still shows the whole board between the panels. pad: free space at left, right, top, bottom in pixels
+  frame(pad = this.pad, pitch = 0.96, yaw = 0, bw = 8.0, bd = 4.6) {
+    this.pad = pad; const e = this.e, H = e.h_, W = e.w, t = Math.tan((e.camera.fov * Math.PI) / 360), aw = Math.max(80, W - pad[0] - pad[1]), ah = Math.max(80, H - pad[2] - pad[3]); let lo = 6, hi = 40;
+    for (let i = 0; i < 22; i++) { const d = (lo + hi) / 2, s = Math.sin(pitch), c = Math.cos(pitch); let ok = true; let x0 = 9, x1 = -9, y0 = 9, y1 = -9; for (const [x, z] of [[-bw, -bd], [bw, -bd], [-bw, bd], [bw, bd]]) for (const y of [0, z < 0 ? 0.9 : 0.1]) { const vz = d - (z * c + y * s), vy = -z * s + y * c, px = x / (vz * t), py = vy / (vz * t); x0 = Math.min(x0, px); x1 = Math.max(x1, px); y0 = Math.min(y0, py); y1 = Math.max(y1, py); } if ((x1 - x0) * H > 2 * aw || (y1 - y0) * H > 2 * ah) ok = false; if (ok) hi = d; else lo = d; }
+    // the picture is slid between the panels instead of moving the camera, so turning always goes round the middle of the island
+    const d = hi, s = Math.sin(pitch), top = (bd * s + 0.9 * Math.cos(pitch)) / ((d + bd * Math.cos(pitch) - 0.9 * s) * t), bot = (-bd * s) / ((d - bd * Math.cos(pitch)) * t), mid = (top + bot) / 2, want = (pad[3] - pad[2]) / H; this.home = { x: 0, y: 0, z: 0, yaw, pitch, dist: d, sx: (pad[0] - pad[1]) / W, sy: want - mid }; this.max = d * 1.45; return this.home;
   }
-  // corners the camera must keep visible
-  setPoints(p) { this.pts = p; }
-  _apply(s) {
-    const c = this.cam, cp = Math.cos(s.pitch), sp = Math.sin(s.pitch), sh = this.shakeK * this.shakeK, t = this.shakeT;
-    const ox = sh * 0.5 * (Math.sin(t * 47) + Math.sin(t * 31.3) * 0.6), oy = sh * 0.5 * (Math.sin(t * 39.7) + Math.cos(t * 53) * 0.6);
-    c.position.set(s.x + Math.sin(s.yaw) * cp * s.d + Math.cos(s.yaw) * ox, s.y + sp * s.d + oy, s.z + Math.cos(s.yaw) * cp * s.d - Math.sin(s.yaw) * ox);
-    c.up.set(0, 1, 0); c.lookAt(s.x + Math.cos(s.yaw) * ox, s.y + oy, s.z - Math.sin(s.yaw) * ox);
-    c.updateProjectionMatrix(); c.projectionMatrix.elements[8] = -s.sx; c.projectionMatrix.elements[9] = -s.sy; c.projectionMatrixInverse.copy(c.projectionMatrix).invert(); c.updateMatrixWorld();
-  }
-  _bounds(s) { this._apply(s); let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9; const v = this._v; for (const p of this.pts) { v.set(p[0], p[1], p[2]).project(this.cam); x0 = Math.min(x0, v.x); x1 = Math.max(x1, v.x); y0 = Math.min(y0, v.y); y1 = Math.max(y1, v.y); } return [x0, x1, y0, y1]; }
-  // rect: free area in CSS pixels
-  fit(rect, o = {}) {
-    this.rect = rect; const W = this.eng.w, H = this.eng.h, land = o.landscape ?? rect.w > rect.h * 1.05, s = { x: o.x || 0, y: o.y ?? 0, z: o.z || 0, d: 30, sx: 0, sy: 0, yaw: (land && !o.noTurn ? PI / 2 : 0) + (o.yaw || 0), pitch: o.pitch ?? 0.95 }, sv = this.shakeK; this.shakeK = 0;
-    if (o.pitch === undefined) { const A = rect.h / rect.w, q = land ? 14.4 / 9.4 : 9.4 / 14.4; s.pitch = clamp(Math.asin(clamp(A * q * 0.98, 0.1, 0.999)), 0.78, 0.92); }
-    let lo = 6, hi = 90;
-    for (let i = 0; i < 26; i++) { s.d = (lo + hi) / 2; const [x0, x1, y0, y1] = this._bounds(s); if (((x1 - x0) / 2) * W <= rect.w && ((y1 - y0) / 2) * H <= rect.h) hi = s.d; else lo = s.d; }
-    s.d = hi; const [x0, x1, y0, y1] = this._bounds(s), cx = ((rect.x + rect.w / 2) / W) * 2 - 1, cy = 1 - ((rect.y + rect.h / 2) / H) * 2; s.sx = cx - (x0 + x1) / 2; s.sy = cy - (y0 + y1) / 2;
-    this.shakeK = sv; this.home = s; return s;
-  }
-  snap() { this.cur = { ...this.home }; }
-  shake(k) { this.shakeK = Math.min(1, Math.max(this.shakeK, k)); }
-  // fly somewhere, hold, then come back
-  focus(x, y, z, o = {}) { this.cine = { x, y, z, d: o.d ?? 9, pitch: o.pitch ?? 0.6, yaw: this.home.yaw + (o.yaw ?? 0), t: 0, tin: o.tin ?? 0.7, hold: o.hold ?? 1.4, out: o.out ?? 0.7, done: o.done, drift: o.drift ?? 0.12, sx: o.sx || 0, sy: o.sy || 0 }; }
-  release() { if (this.cine) this.cine.hold = Math.min(this.cine.hold, Math.max(0, this.cine.t - this.cine.tin)); }
+  set(o, now) { Object.assign(this.to, o); if (now) { Object.assign(this, this.to); this.vy = this.vp = 0; } }
+  reset(now) { const t = this.home; this.to.yaw = this.yaw + angDiff(this.yaw, t.yaw); this.set({ x: t.x, y: t.y, z: t.z, pitch: t.pitch, dist: t.dist, sx: t.sx, sy: t.sy }, now); if (now) this.yaw = this.to.yaw = t.yaw; this.follow = null; }
+  get zoomed() { return this.to.dist < this.home.dist * 0.72; }
+  turn(dx, dy) { this.to.yaw -= dx * 0.0062; this.to.pitch = clamp(this.to.pitch + dy * 0.0052, 0.10, 1.5); this.vy = dx; }
+  zoom(k, px, py) { const a = this.to.dist, b = clamp(a * k, this.min, this.max); if (px !== undefined && k !== 1) { const p = this.ground(px, py); if (p) { const f = 1 - b / a; this.to.x += (p[0] - this.to.x) * f; this.to.z += (p[2] - this.to.z) * f; } } this.to.dist = b; this._keep(); }
+  pan(dx, dy) { const k = (this.dist * 2 * Math.tan((this.e.camera.fov * Math.PI) / 360)) / this.e.h_, c = Math.cos(this.yaw), s = Math.sin(this.yaw), a = -dx * k, b = (-dy * k) / Math.max(0.35, Math.sin(this.pitch)); this.to.x += a * c + b * s; this.to.z += -a * s + b * c; this._keep(); }
+  _keep() { const f = smooth(this.home.dist * 1.1, 4, this.to.dist); this.to.x = clamp(this.to.x, -this.bx * f - Math.abs(this.home.x), this.bx * f + Math.abs(this.home.x)); this.to.z = clamp(this.to.z, -this.bz * f - Math.abs(this.home.z), this.bz * f + Math.abs(this.home.z)); }
+  look(x, z, dist, o = {}) { this.set({ x, z, dist, ...o }); }
+  shake(k) { this.trauma = Math.min(1, this.trauma + k); }
+  // point on the ground plane under a screen position (css pixels)
+  ray(px, py) { const e = this.e, c = e.camera, t = Math.tan((c.fov * Math.PI) / 360), nx = ((px / e.w) * 2 - 1 - this.sx) * t * c.aspect, ny = (1 - (py / e.h_) * 2 - this.sy) * t, m = c.matrixWorld.elements, d = [m[0] * nx + m[4] * ny - m[8], m[1] * nx + m[5] * ny - m[9], m[2] * nx + m[6] * ny - m[10]], l = Math.hypot(...d); return { o: [c.position.x, c.position.y, c.position.z], d: d.map((v) => v / l) }; }
+  ground(px, py, y = 0) { const { o, d } = this.ray(px, py); if (d[1] > -0.01) return null; const t = (y - o[1]) / d[1]; return [o[0] + d[0] * t, y, o[2] + d[2] * t]; }
+  // where a point of the world is on the screen (css pixels); out[2] < 0 behind the camera
+  screen(x, y, z, out = [0, 0, 0]) { const c = this.e.camera, v = c.matrixWorldInverse.elements, a = v[0] * x + v[4] * y + v[8] * z + v[12], b = v[1] * x + v[5] * y + v[9] * z + v[13], w = -(v[2] * x + v[6] * y + v[10] * z + v[14]), t = Math.tan((c.fov * Math.PI) / 360); out[0] = ((a / (w * t * c.aspect) + this.sx) * 0.5 + 0.5) * this.e.w; out[1] = (0.5 - (b / (w * t) + this.sy) * 0.5) * this.e.h_; out[2] = w; return out; }
   update(dt) {
-    this.t += dt; this.shakeT += dt; this.shakeK = Math.max(0, this.shakeK - dt * 1.7);
-    const h = this.home, z = this.zoom, lim = Math.max(0, 1 - 1 / z), px = clamp(this.pan.x, -4.4 * lim, 4.4 * lim), pz = clamp(this.pan.z, -6.8 * lim, 6.8 * lim); this.pan.x = px; this.pan.z = pz;
-    const goal = { x: h.x + px, y: h.y, z: h.z + pz, d: h.d / z, sx: h.sx, sy: h.sy, yaw: h.yaw + this.idle * Math.sin(this.t * 0.35) * 0.35, pitch: h.pitch };
-    const c = this.cur, k = 9; for (const q in goal) c[q] = damp(c[q], goal[q], k, dt);
-    let s = c; const C = this.cine;
-    if (C) {
-      C.t += dt; const T1 = C.tin + C.hold, end = T1 + C.out; let w = C.t < C.tin ? ease.inOut(C.t / C.tin) : C.t < T1 ? 1 : 1 - ease.inOut(clamp((C.t - T1) / C.out));
-      s = {}; for (const q in goal) s[q] = lerp(c[q], q === 'yaw' ? C.yaw + (C.t - C.tin) * C.drift : C[q], w);
-      if (C.t >= end) { this.cine = null; C.done?.(); }
-    }
-    this._apply(s);
+    this.t += dt; const o = this.to, k = this.soft; if (this.auto) { o.yaw += this.auto * dt; } if (this.follow) { const f = this.follow(); if (f) { o.x = f[0]; o.z = f[1]; if (f[2] !== undefined) o.y = f[2]; } }
+    for (const a of ['x', 'y', 'z', 'yaw', 'pitch', 'dist', 'sx', 'sy']) this[a] = damp(this[a], o[a], k, dt); this.trauma = Math.max(0, this.trauma - dt * 1.5); const s = this.trauma * this.trauma * (this.shaky ?? 1), n = (i) => (noise2(this.t * 17, i * 9.7) - 0.5) * 2 * s;
+    const c = this.e.camera, cp = Math.cos(this.pitch), sp = Math.sin(this.pitch), d = this.dist, X = this.x + n(1) * 0.22, Y = this.y + n(2) * 0.22, Z = this.z + n(3) * 0.22; let ex = X + Math.sin(this.yaw) * cp * d, ey = Y + sp * d, ez = Z + Math.cos(this.yaw) * cp * d; if (this.floor) ey = Math.max(ey, this.floor(ex, ez) + 0.22);
+    c.position.set(ex, ey, ez); c.up.set(0, 1, 0); if (this.pitch > 1.45) c.up.set(-Math.sin(this.yaw), 0.05, -Math.cos(this.yaw)); c.lookAt(X, Y, Z); if (s) c.rotateZ(n(4) * 0.03); c.near = clamp(d * 0.03, 0.04, 0.4); c.far = 180; c.updateProjectionMatrix(); if (this.sx || this.sy) { const m = c.projectionMatrix.elements; m[8] -= this.sx; m[9] -= this.sy; c.projectionMatrixInverse.copy(c.projectionMatrix).invert(); } c.updateMatrixWorld(); const near = smooth(this.home.dist * 0.95, 5, d); this.e.focus = Math.hypot(ex - X, ey - Y, ez - Z); this.e.focusR = lerp(14, Math.max(1.1, d * 0.95), near); this.e.dofAmt = lerp(0.3, 0.9, smooth(12, 3.5, d)) * (this.dof ?? 1);
+    const R = lerp(10.4, clamp(d * 0.62, 2.6, 10.4), near); this.e.setBounds(clamp(X, -7, 7) * near, 0, clamp(Z, -4, 4) * near, R);
   }
-  // screen pixel -> point on the ground
-  ground(px, py, out = [0, 0], y = 0) { const v = this._v.set((px / this.eng.w) * 2 - 1, 1 - (py / this.eng.h) * 2, 0.5).unproject(this.cam).sub(this.cam.position), k = (y - this.cam.position.y) / v.y; out[0] = this.cam.position.x + v.x * k; out[1] = this.cam.position.z + v.z * k; return out; }
-  // world -> CSS pixels
-  screen(x, y, z, out = [0, 0, 0]) { const v = this._v.set(x, y, z).project(this.cam); out[0] = (v.x * 0.5 + 0.5) * this.eng.w; out[1] = (0.5 - v.y * 0.5) * this.eng.h; out[2] = v.z; return out; }
 }

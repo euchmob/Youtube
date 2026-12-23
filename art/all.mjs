@@ -1,9 +1,9 @@
 // Bake every model that changed, then pack them: node all.mjs [filter] [-f]. Works on all cores, skips what is up to date.
 // Heroes stay in files of their own. Monsters are packed by world, small things together, so the phone asks for few files.
 import { readdirSync, statSync, existsSync, mkdirSync, readFileSync, writeFileSync, rmSync } from 'node:fs'; import { spawn } from 'node:child_process'; import { availableParallelism } from 'node:os';
-const F = process.argv.includes('-f'), filter = process.argv.slice(2).find((a) => a !== '-f') || '', here = new URL('.', import.meta.url).pathname, out = here + '../next/assets/', cache = here + '.cache/'; mkdirSync(out, { recursive: true });
+const F = process.argv.includes('-f'), filter = process.argv.slice(2).find((a) => a !== '-f') || '', here = new URL('.', import.meta.url).pathname, out = here + '../docs/assets/', cache = here + '.cache/'; mkdirSync(out, { recursive: true });
 const time = (f) => statSync(f).mtimeMs, base = Math.max(...['sculpt.mjs', 'props.mjs', 'body.mjs'].map((f) => time(here + f))), jobs = [], packs = {}, heroes = [];
-const { MOBS } = await import('../next/js/data/mobs.js'), world = (id) => { const w = MOBS[id]?.w; return w === undefined || w < 0 || w > 5 ? 'x' : w; };
+const { MOBS } = await import('../docs/js/data/mobs.js'), world = (id) => { const w = MOBS[id]?.w; return w === undefined || w < 0 || w > 5 ? 'x' : w; };
 const want = (src, bin, name) => { const fresh = existsSync(bin) && time(bin) > Math.max(base, time(here + src.split('#')[0])); if ((!fresh || F) && (!filter || name.includes(filter))) jobs.push([src, bin]); };
 for (const d of ['heroes', 'mobs', 'units', 'world']) if (existsSync(here + d)) for (const f of readdirSync(here + d)) {
   if (!f.endsWith('.mjs') || f[0] === '_') continue; const src = `${d}/${f}`, id = f.replace('.mjs', '');

@@ -1,9 +1,9 @@
 // Two whole duels against a running server (npx wrangler dev --port 8787), played by robots through the real client code, faster than life.
 // Checks that both sides see the same thing, also after lost connections and after one side forgot everything.
 // node play.mjs [speed] [base]
-import { Match } from '../../next/js/core/match.js';
-import { Line } from '../../next/js/core/net.js';
-import { Brain } from '../../next/js/sim/brain.js';
+import { Match } from '../../docs/js/core/match.js';
+import { Line } from '../../docs/js/core/net.js';
+import { Brain } from '../../docs/js/sim/brain.js';
 const [speed = 8, base = 'http://localhost:8787'] = process.argv.slice(2), wait = (ms) => new Promise((r) => setTimeout(r, ms)), post = async (w, b) => (await fetch(`${base}/api/${w}`, { method: 'POST', body: JSON.stringify(b) })).json();
 const sum = (g) => [g.tick, g.wave, Math.round(g.gold), g.lives, g.income, g.mobs.length, g.heroes.map((h) => h.id + h.path + h.c + ',' + h.r).join(' '), g.cards.join(), Math.round(g.mobs.reduce((a, m) => a + m.hp + m.d, 0) * 1000)].join('|');
 class Fast extends Line { now() { const t = super.now(); return this.t0 ? this.t0 + (t - this.t0) * +speed : t; } }

@@ -1,7 +1,7 @@
 <!doctype html><meta charset="utf-8"><title>pics</title><canvas id="c"></canvas>
 <script type="module">
 // A photo studio: every model is photographed once and the pictures go into sheets. Used by art/pics.mjs only.
-import { Engine } from '../next/js/gfx/engine.js'; import { parseModel } from '../next/js/gfx/model.js'; import { Assets } from '../next/js/gfx/assets.js'; import { heroPose, bodyPose, eyes } from '../next/js/view/anim.js'; import { auto } from '../next/js/gfx/auto.js'; import { MOBS } from '../next/js/data/mobs.js';
+import { Engine } from '../docs/js/gfx/engine.js'; import { parseModel } from '../docs/js/gfx/model.js'; import { Assets } from '../docs/js/gfx/assets.js'; import { heroPose, bodyPose, eyes } from '../docs/js/view/anim.js'; import { auto } from '../docs/js/gfx/auto.js'; import { MOBS } from '../docs/js/data/mobs.js';
 const e = new Engine(document.querySelector('#c')); e.resize(64, 64); const A = new Assets(e); window.E = e;
 const POSE = {
   hero: (o) => (p, b, v) => heroPose(p, v, o.id, o.path || '', { t: o.t ?? 1.15, s: o.s ?? 0.4, a: o.a ?? 9, w: 0, on: o.on ?? 0, n: 0, cast: 1, full: 0, wide: o.wide ?? 0.25 }),

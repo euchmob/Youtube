@@ -1,54 +1,44 @@
-// Title screen with the most honest cookie banner on the web, and the hub behind it.
-import { h, icon, kick, wait } from './dom.js';
-import { bakedText } from './logo.js';
-import { t, tr, S, COOKIE, oneOf } from '../data/strings.js';
-import { WORLDS, PERKS, ACHIEVEMENTS } from '../data/meta.js';
-import { MOBS } from '../data/mobs.js';
+// The title screen: a living island that plays by itself, the name of the game in cookie letters, and the big buttons.
+import { h, $, ic, line, wait, kick, letterPic, load } from './dom.js';
+import { Demo } from './demo.js';
+import { S as P } from '../gfx/fx.js';
+import { L, lang, num, tr } from '../core/lang.js';
+import { LEAGUES, WORLDS } from '../data/meta.js';
 import { HERO_IDS } from '../data/heroes.js';
-import { Game } from '../sim/game.js';
-import { today } from '../core/save.js';
-import { bubbles } from './bubble.js';
-import { worldsScreen } from './worlds.js';
-import { battleScreen } from './battle.js';
-import { modeSheet } from './modes.js';
-import { albumScreen } from './album.js';
-import { bakeryScreen, awardsScreen, settingsSheet } from './meta.js';
-import { canInstall, install } from './install.js';
+import { pointAt } from './tutor.js';
 
-const WALKERS = Object.keys(MOBS).filter((k) => !MOBS[k].boss && !['egg', 'chicken', 'piggy', 'ball', 'gumball', 'magma', 'popup'].includes(k));
+const TITLE = { 0: ['העוגייה', 'האחרונה'], 1: ['THELAST', 'COOKIE'] };
+// widths of the letters in units of their height, so they stand close together like real type
+const WIDE = { ה: 1, ע: 0.98, ו: 0.45, ג: 0.77, י: 0.45, א: 1.06, ח: 1.05, ר: 0.9, נ: 0.74, T: 0.92, H: 0.95, E: 0.87, L: 0.8, A: 0.98, S: 0.82, C: 0.92, O: 1.04, K: 0.88, I: 0.38 };
+const CRUMBS = ['#dd9a50', '#5a2614', '#ff7ab6', '#7fe0c8', '#ffd24a'];
 
-// a small battle that plays behind the menus and can never be lost
-export function liveIsland(app, L, near = true) {
-  const v = app.view, th = L >> 2, had = app.save.heroes, deck = HERO_IDS.slice(0, Math.max(9, had.length)), g = new Game({ level: L, deck, seed: (Math.random() * 1e6) | 0 }); v.audio = null; v.load(g, th); g.gold = 1e6; const [ex, er] = g.map.end, R = g.R, spots = []; for (let r = 0; r < 13; r++) for (let c = 0; c < 8; c++) if (g.canPlace(c, r)) spots.push([Math.hypot(c - ex, r - er), c, r]); spots.sort((a, b) => a[0] - b[0]); const free = spots.filter((s) => !(s[2] > er && Math.abs(s[1] - ex) < 1.5)), team = R.shuffle(deck.filter((k) => k !== 'draky').slice()).slice(0, 7); team.forEach((k, i) => { const s = free[i]; if (!s) return; const q = g.place(k, s[1], s[2], true); if (q) { for (let j = R.int(0, 3); j > 0; j--) g.upgrade(q, R.int(1, 2)); q.age = 9; } }); g.ev.length = 0; g.phase = 'show'; let next = 1; const P = g.map.paths;
-  v.after = (dt) => { g.lives = g.maxLives; next -= dt; for (const m of g.mobs) if (m.left < 1.5 && !m.dead) { m.hp = 0; g.kill(m, null, 'magic'); } if (next <= 0 && g.mobs.length < 7) { next = R.range(0.9, 2.2); const p = R.int(0, P.length - 1), m = g.spawn(R.pick(WALKERS), p, { hpM: 0.7, bounty: 0, dist: Math.max(0, P[p].len - R.range(5.5, 7)) }); m.pop = 0.5; } }; v.hooks.event = null; return g;
+export function logo(app, cls = '') {
+  const he = !lang(), rows = TITLE[lang()]; let i = 0; const box = h('div.logo' + (he ? '.he' : '.la') + (cls ? '.' + cls : ''), { 'aria-label': L('העוגייה האחרונה', 'The Last Cookie'), role: 'img' }); rows.forEach((t, r) => { const line_ = h('div.lrow.r' + r); [...t].forEach((c, k) => { const n = r * 7 + k, e = letterPic(he ? 'he' : 'en', n); e.className = 'let'; const at = i++, b = h('b.lt', { 'data-quiet': 1, style: { '--w': WIDE[c], '--i': at, '--r': ((at * 37) % 11) - 5 + 'deg' }, on: { pointerdown: () => { kick(b, 'yum'); app.audio.play('bite', { vol: 0.7, rate: 0.9 + (at % 5) * 0.08 }); app.audio.play('chomp', { vol: 0.3 }); crumbs(b); } } }, e); if (!he && t === 'THELAST' && k === 3) b.classList.add('gap'); line_.append(b); }); box.append(line_); });
+  const crumbs = (b) => { for (let q = 0; q < 9; q++) { const c = h('i.crumb', { style: { background: CRUMBS[q % 5], '--x': (Math.random() - 0.5) * 11 + 'rem', '--y': -3 - Math.random() * 5 + 'rem', '--s': 0.5 + Math.random() * 0.7, left: 30 + Math.random() * 40 + '%' } }); b.append(c); setTimeout(() => c.remove(), 800); } };
+  return box;
 }
 
-export function homeScreen(first) {
-  return (app) => {
-    const sv = app.save, el = h('div.scr.home'), logo = h('div.logo'), talk = bubbles(app, el); let hub = null, lastLine = null, talkT = 5, g;
-    const L = sv.next, build = () => {
-      el.textContent = ''; el.append(top(), logo, talk.el); logo.textContent = ''; const [a, b] = tr(S.logo), en = document.documentElement.lang === 'en', D = 2; let lw = 0; for (const [i, tx] of [a, b].entries()) { const big = en ? i === 1 : true, size = (big ? 74 : 46) * D, c = bakedText(tx, i === (en ? 1 : 0) ? { size, bite: [en ? [-0.05, 0.2, 0.27, 1, -1] : [0.06, 0.2, 0.26, -1, -1]], seed: 5 } : { size, seed: 9, chips: 0, sprinkles: 1, fill: ['#ffb3dc', '#ff5fa8', '#d9307e'] }); c.style.setProperty('--w', c.width / D / 10 + 'rem'); lw += c.width / D / 10; logo.append(c); } logo.style.setProperty('--lw', (lw - 3.2).toFixed(2));
-      logo.classList.toggle('sm', !first); if (first) el.append(consent()); else el.append((hub = makeHub()));
-    };
-    const top = () => h('div.row.stats', { style: 'justify-content:space-between' }, h('div.pill', icon('star'), h('span.num', String(sv.starSum))), h('div.row', h('div.pill', icon('chip'), h('span.num', String(sv.d.chips))), first || !canInstall() ? null : h('button.btn.small.green.inst', { click: () => install(app) }, icon('down'), h('span', t('inst'))), first ? null : h('button.rb', { 'aria-label': t('settings'), click: () => settingsSheet(app) }, icon('gear'))));
-    const cookie = () => { const c = app.view.cookie; return [c.x, 1.8, c.z]; }, say = (line, T = 3) => { talk.say(tr(line), cookie, T); app.audio.say(1.75, Math.min(5, 2 + (tr(line).length / 14 | 0)), sv.d.set.voice ? 0.8 : 0); };
-    // the opening joke
-    const consent = () => {
-      let tries = 0; const eat = h('button.btn.plain.small.eat', { click: () => { app.audio.unlock(); tries++; const c = app.view.cookie; if (tries === 1) { say(S.ckHey); c.panic = 1; c.hit = 0; eat.textContent = t('ckEat2'); app.audio.play('screech', { vol: 0.5 }); } else if (tries === 2) { say(S.ckNo); c.hit = 0; eat.textContent = t('ckEat3'); eat.style.transform = 'scale(.82) rotate(-4deg)'; app.audio.play('error'); } else { sv.d.ate = 1; sv.write(); app.view.fx.crumbs(c.x, 1, c.z, 26, '#d99a4a', 3.4, 1.3); app.view.game.lives = 13; app.view.after = ((f) => (dt) => { f(dt); app.view.game.lives = 13; })(app.view.after); c.hit = 0; app.audio.play('bite'); setTimeout(() => app.audio.play('ouch'), 160); app.rig.shake(0.6); say(S.ckOuch, 4); eat.style.opacity = 0; eat.style.transform = 'scale(0)'; eat.style.pointerEvents = 'none'; setTimeout(() => { eat.remove(); kick(go, 'bump'); }, 260); } } }, t('ckEat'));
-      const go = h('button.btn.grow', { click: async () => { app.audio.unlock(); app.audio.play('buy'); app.audio.play('synergy', { vol: 0.6 }); app.audio.music('menu'); first = false; sv.d.runs++; sv.write(); const c = app.view.cookie; c.cheer = 3; app.view.fx.confetti(c.x, 1, c.z, 60, 5); box.style.transition = 'transform .35s, opacity .3s'; box.style.transform = 'translateY(120%)'; box.style.opacity = 0; await wait(0.3); if (app.scr?.el !== el) return; box.remove(); el.replaceChild(top(), el.firstChild); el.append((hub = makeHub())); logo.classList.add('sm'); setTimeout(() => app.scr?.el === el && this_.resize(), 620); if (sv.d.runs === 1) setTimeout(() => say(COOKIE.start[0], 4), 900); } }, icon('shield'), t('ckGo')); const box = h('div.consent.panel', h('h2', icon('cookie'), t('ck1')), h('p', t('ck2')), h('div.row', go, eat)); return box;
-    };
-    const makeHub = () => {
-      const d = sv.d, w = L >> 2, nd = sv.done, open = (f) => () => app.go(f), canBuy = PERKS.some((p) => { const l = d.perks[p.id] || 0; return l < p.max && p.cost[l] <= d.chips; }), newH = sv.heroes.some((k) => d.newH[k]);
-      const mode = (id, ic, c, ok) => h('button.btn.mode.' + c + (ok ? '' : '.locked'), { click: () => modeSheet(app, id) }, icon(ok ? ic : 'lock'), h('span', t(id)));
-      return h('div.hub', h('button.btn.big.play', { click: () => (sv.d.tut ? app.go(worldsScreen(L)) : app.go(battleScreen({ mode: 'level', level: 0 }))) }, h('b', nd ? t('cont') : t('play')), h('small', `${w + 1}-${(L & 3) + 1} · ${tr(WORLDS[w].l[L & 3])}`)),
-        h('button.btn.crazy', { click: () => modeSheet(app, 'crazy') }, icon('bolt'), h('span', t('crazy'))), h('div.row', mode('endless', 'inf', 'violet', nd >= 4), mode('daily', 'cal', 'sky', nd >= 2), h('button.btn.mode.mint', { click: open(worldsScreen(L)) }, icon('map'), h('span', t('worlds')))),
-        h('div.nav', nav('book', 'heroes', albumScreen(), newH), nav('bakery', 'bakery', bakeryScreen, canBuy), nav('trophy', 'ach', awardsScreen, false))); };
-    const nav = (ic, k, scr, dot) => h('button', { click: () => app.go(scr) }, icon(ic), h('span', t(k)), dot ? h('i.dot', '!') : null);
-    void today; void ACHIEVEMENTS;
-    const this_ = {
-      el, music: first ? undefined : 'menu', world: 'view', install() { if (!first && hub) el.replaceChild(top(), el.firstChild); }, enter() { build(); g = liveIsland(app, L); app.audio.intensity(0); app.rig.idle = 1; }, relang: build,
-      resize() { const c = app.view.cookie, H = app.hh, W = app.w, pts = []; for (const [dx, dy, dz] of [[-1.9, 0, 1.7], [1.9, 0, 1.7], [-1.9, 0, -2.3], [1.9, 0, -2.3], [0, 1.9, 0]]) pts.push([c.x + dx, dy, c.z + dz]); app.rig.setPoints(pts); if (app.land) { const b = logo.getBoundingClientRect(); app.rig.fit({ x: b.left, y: b.bottom + 6, w: b.width, h: H - b.bottom - 16 }, { landscape: false, noTurn: true, pitch: 0.62, x: c.x, z: c.z }); } else app.rig.fit(first ? { x: W * 0.02, y: H * 0.36, w: W * 0.96, h: H * 0.36 } : { x: W * 0.02, y: logo.getBoundingClientRect().bottom + 34 * app.k, w: W * 0.96, h: Math.max(90, (hub?.offsetTop || H * 0.6) - logo.getBoundingClientRect().bottom - 34 * app.k) }, { landscape: false, noTurn: true, pitch: 0.6, x: c.x, z: c.z }); },
-      frame(dt) { talk.frame(dt); if (hub && (talkT -= dt) < 0 && !app.moving) { talkT = 9 + Math.random() * 6; say((lastLine = oneOf([...COOKIE.start, ...COOKIE.cheer], lastLine)), 3.4); } }, leave() { app.view.audio = app.audio; app.rig.idle = 0; void g; },
-    }; return this_;
+export const homeScreen = (o = {}) => (app) => {
+  const S = app.save, d = S.d; let demo, chips, best, tro; const scr = { heavy: true, music: 'menu', title: 1 };
+  scr.load = async (step) => {
+    const T = app.stage, done = S.done, w = (d.homeW = ((d.homeW ?? -1) + 1) % 6); void done; demo = scr.demo = new Demo((Date.now() / 1000) | 0, w, S.heroes.filter((id) => d.hero[id]?.n)); await Promise.all([load('icons', 'cookie', L('logo-he', 'logo-en')), T.open({ game: demo.g, w, seed: demo.L + 1, heroes: demo.first, mobs: demo.mobs, mute: true }, step)]);
+    T.on.frame = (dt, gdt) => { demo.tick(gdt); }; T.R.auto = 0.055; T.free = true; T.speed = 1; demo.warm(); app.options();
   };
-}
+  scr.enter = () => { const T = app.stage; scr.pad(); T.on.touch = () => { T.R.auto = 0; clearTimeout(scr.at); scr.at = setTimeout(() => { if (app.scr === scr) T.R.auto = 0.055; }, 6000); }; T.on.gold = () => { app.audio.play('coin'); }; T.on.mob = T.on.hero = T.on.poke = null; T.on.ground = null; void app.awards(); if (d.gift) { const v = d.gift; d.gift = 0; S.write(); app.tell('chip', L(`מתנה לוותיקים: ${v} שוקולד`, `A veteran's gift: ${v} chocolate`), L('תודה ששיחקתם בגרסה הראשונה!', 'Thanks for playing the first version!'), { time: 4 }); } };
+  // the island sits beside the menu and turns slowly
+  scr.pad = () => { const m = app.box(menu), T = app.stage, R = T.R, rtl = !lang(), l = rtl ? 0 : m[0] + m[2], r = rtl ? app.W - m[0] : 0; T.frameView([l * 0.62, r * 0.62, 0, 0], true); R.home = { x: 0, y: 0.3, z: 0, yaw: R.yaw, pitch: 0.5, dist: R.home.dist * 0.66, sx: (l - r) / app.W, sy: -0.1 }; R.reset(true); };
+  scr.leave = () => { app.stage.R.auto = 0; clearTimeout(scr.at); app.stage.on = { event: app.stage.on.event }; }; scr.resize = () => scr.pad();
+  const go = (name, extra) => () => app.menu(name, extra), runs = d.run, nx = S.next, W = WORLDS[nx >> 2], big = (cls, icon, title, sub, f, dot) => h('button.tile.' + cls, { click: f }, h('span.shine'), ic(icon), h('span.tx', h('b', title), sub), dot ? h('span.dot', dot === true ? '!' : dot) : null);
+  best = h('small', d.best.w ? L(`השיא: גל ${d.best.w}`, `Best: wave ${d.best.w}`) : L('כמה גלים תחזיקו?', 'Can you hold on?')); tro = h('small', LEAGUES[S.league].ic + ' ', h('span.num', num(d.duel.tr)), ' ', L('גביעים', 'trophies'));
+  const menu = h('div.menu', logo(app, o.first ? 'intro' : ''),
+    h('div.tiles', big('endless', 'loop', L('אינסוף', 'Endless'), best, go('endless')), big('duel', 'swords', L('1 נגד 1', '1 v 1'), tro, go('duel'))),
+    h('div.tiles.small', big('levels', 'map', L('שלבים', 'Levels'), h('small', S.done < 24 ? L(`הבא: שלב ${nx + 1}`, `Next: level ${nx + 1}`) : L(`${S.stars} כוכבים`, `${S.stars} stars`)), go('levels')), big('bakery', 'hat', L('שיפורים', 'Upgrades'), h('small', S.shop ? L('יש מה לשפר!', 'Go upgrade!') : L('חוזרים חזקים', 'Get stronger')), go('bakery'), S.shop), big('album', 'book', L('אלבום', 'Album'), h('small', h('span.num', `${Object.keys(d.mobs).length + S.nodes}`), L(' תגליות', ' found')), go('album'), Object.keys(d.fresh).length || 0)));
+  chips = h('span.num', num(d.chips)); const st = () => (S.safe === 2 ? ['save', L('ההתקדמות נשמרת גם בענן', 'Progress is saved in the cloud too')] : S.safe === 1 ? ['save', L('ההתקדמות נשמרת במכשיר', 'Progress is saved on this device')] : ['nosave', L('ההתקדמות לא נשמרת כאן!', 'Progress is not kept here!')]), sv = h('button.rb.cream.savest', { click: () => app.menu('settings', { tab: 'save' }) }), svUp = () => { const [k, t] = st(); sv.textContent = ''; sv.append(line(k)); sv.title = t; sv.classList.toggle('bad', k === 'nosave'); }; svUp(); S.on = svUp;
+  scr.el = h('div.home' + (o.first ? '.intro' : ''), h('div.topbar', h('button.rb.cream', { click: go('settings'), 'aria-label': L('הגדרות', 'Settings') }, ic('gear')), sv, h('button.chip', { click: go('bakery') }, ic('chip'), chips), h('button.chip', { click: go('duel') }, ic('trophy'), h('span.num', num(d.duel.tr)))),
+    runs ? h('button.btn.green.lg.resume', { click: () => app.resume?.() }, line('play', 'dir'), h('span', L('להמשיך', 'Continue'), h('small', runs.kind === 'level' ? tr(WORLDS[runs.L >> 2].l[runs.L % 4]) : L('אינסוף', 'Endless'), ' · ', L('גל', 'wave'), ' ', h('span.num', runs.g.wave + 1)))) : null, menu);
+  // the first time there is something to buy, the cookie shows where
+  scr.opened = () => { app.quiet?.(); if (S.shop && !d.tut.bake && !runs) setTimeout(() => { if (app.scr !== scr || app.moving || app.panels.length) return; d.tut.bake = 1; S.write(); pointAt(app, scr, scr.el.querySelector('.tile.bakery'), 'happy', L('צברנו שוקולד! במאפייה הדמויות לומדות דברים חדשים, וחוזרים לכל קרב חזקים יותר.', 'We earned chocolate! Heroes learn new things in the bakery, and every battle starts stronger.'), '.athome'); }, 900); };
+  scr.sync = () => { chips.textContent = num(d.chips); svUp(); };
+  scr.back = () => {}; return scr;
+};
+void $; void wait; void P; void HERO_IDS;
