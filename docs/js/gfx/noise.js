@@ -12,3 +12,9 @@ export function noiseBlock(N = 64) {
   }
   return D;
 }
+// How steep the fine noise (G) is at every point, xyz, and the noise itself. A bump worked out from this is smooth from dot to dot; worked out from its neighbours on the screen it would be a mosaic of little squares.
+export function slopeBlock(D, N = 64) {
+  const O = new Uint8Array(D.length), v = (x, y, z) => D[(((z + N) % N) * N + ((y + N) % N)) * N * 4 + ((x + N) % N) * 4 + 1], q = (d) => Math.max(1, Math.min(255, Math.round(128 + (d / 510 / 0.4) * 127)));
+  for (let z = 0, o = 0; z < N; z++) for (let y = 0; y < N; y++) for (let x = 0; x < N; x++, o += 4) { O[o] = q(v(x + 1, y, z) - v(x - 1, y, z)); O[o + 1] = q(v(x, y + 1, z) - v(x, y - 1, z)); O[o + 2] = q(v(x, y, z + 1) - v(x, y, z - 1)); O[o + 3] = D[o + 1]; }
+  return O;
+}
