@@ -27,7 +27,9 @@ describe('who is who', () => {
     const c = (await post('me', { id: v.id, key: v.key, name: [9, 9, 9], face: '<b>' })).v; expect(c.p.name).toEqual([9, 9, 9]); expect(c.p.face).toBe('foxy');
   });
   it('keeps progress', async () => {
-    const v = await make(), s = JSON.stringify({ v: 2, chips: 77, text: 'שלום' }); expect((await post('load', v)).v.s).toBeNull(); expect((await post('save', { ...v, s })).v.ok).toBe(1); expect((await post('load', v)).v.s).toBe(s); expect((await post('save', { ...v, s: '{' + 'x'.repeat(95_000) })).v.no).toBe('size'); expect((await post('save', { ...v, s: 5 })).v.no).toBe('size'); expect((await post('load', v)).v.s).toBe(s);
+    const v = await make(), s = JSON.stringify({ v: 2, chips: 77, text: 'שלום' }); expect((await post('load', v)).v).toEqual({ s: null, at: 0 }); const one = (await post('save', { ...v, s, at: 0 })).v; expect(one.ok).toBe(1); const now = (await post('load', v)).v; expect(now.s).toBe(s); expect(now.at).toBe(one.at);
+    // whoever did not read the latest copy may not write over it
+    for (const at of [0, undefined, one.at - 1]) expect((await post('save', { ...v, s: '{"v":2}', at })).v.no).toBe('old'); expect((await post('load', v)).v.s).toBe(s); const two = (await post('save', { ...v, s, at: one.at })).v; expect(two.ok).toBe(1); expect(two.at).toBeGreaterThan(one.at); expect((await post('save', { ...v, s: '{' + 'x'.repeat(95_000) })).v.no).toBe('size'); expect((await post('save', { ...v, s: 5 })).v.no).toBe('size'); expect((await post('load', v)).v.s).toBe(s);
   });
   it('has rooms nobody can ask from outside', async () => {
     for (const p of ['/player/settle', '/league/put', '/ws/league', '/ws/p-aaaaaaaaaa', '/ws/m-short']) { const r = await SELF.fetch(HOST + p, { headers: { Upgrade: 'websocket' } }); expect(r.status).not.toBe(101); expect(r.status).toBeGreaterThanOrEqual(400); } expect((await SELF.fetch(HOST + '/ws/lobby', { headers: { Upgrade: 'websocket', Origin: 'https://evil.test' } })).status).toBe(403);

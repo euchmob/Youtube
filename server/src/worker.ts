@@ -33,7 +33,7 @@ async function api(req: Request, env: Env, url: URL): Promise<Response> {
   }
   if (what === 'table') { const [r, l] = await Promise.all([ask(env, 'league', 'league', 'table', { kind: q.kind, id, tr: int(q.tr, 0, 1e6), pals: words(q.pals, ID, 60) }), ask(env, 'lobby', 'lobby', 'count')]); return json({ ...r, online: l.n ?? 0 }, 200, set); }
   if (!id || !key) return json({ no: 'key' }, 401, set);
-  if (what === 'save') return json(await ask(env, 'p-' + id, 'player', 'save', { key, s: q.s }), 200, set);
+  if (what === 'save') return json(await ask(env, 'p-' + id, 'player', 'save', { key, s: q.s, at: q.at }), 200, set);
   if (what === 'load') return json(await ask(env, 'p-' + id, 'player', 'load', { key }), 200, set);
   if (what === 'link') { const r = await ask(env, 'p-' + id, 'player', 'relink', { key }); return json(r.link ? { link: `${id}.${String(r.link)}` } : r, 200, set); }
   if (what === 'robot') return json(await ask(env, 'p-' + id, 'player', 'robot', { key, win: q.win ? 1 : 0 }), 200, set);

@@ -45,8 +45,12 @@ export class Player {
         if (write) { me.at = Date.now(); await S.put('me', me); if (shown && me.win + me.loss) await this.show(me); }
         out.p = card(me); out.id = me.id; out.at = (await S.get<number>('at')) ?? 0; return json(out);
       }
-      case 'save': { const s = q.s; if (typeof s !== 'string' || s.length > 90_000 || s[0] !== '{') return json({ no: 'size' }); await S.put({ save: s, at: Date.now() }); return json({ ok: 1 }); }
-      case 'load': return json({ s: (await S.get<string>('save')) ?? null });
+      case 'save': {
+        // a device that has not seen the latest copy has to read it first, or it would wipe what another device reached
+        const s = q.s, was = (await S.get<number>('at')) ?? 0; if (typeof s !== 'string' || s.length > 90_000 || s[0] !== '{') return json({ no: 'size' }); if (was && q.at !== was) return json({ no: 'old' });
+        const at = Math.max(Date.now(), was + 1); await S.put({ save: s, at }); return json({ ok: 1, at });
+      }
+      case 'load': return json({ s: (await S.get<string>('save')) ?? null, at: (await S.get<number>('at')) ?? 0 });
       case 'relink': { const link = secret(24); me.lh = await hash(link); await S.put('me', me); return json({ link }); }
       case 'robot': return json(await this.robot(me, q));
       default: return json({ no: 'what' });

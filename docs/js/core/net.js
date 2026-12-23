@@ -20,20 +20,25 @@ export class Net {
     try { const r = await fetch(`${this.base}/api/${what}`, { method: 'POST', body: JSON.stringify(data), signal: c.signal, credentials: this.base === location.origin ? 'same-origin' : 'omit', keepalive: !!o.leaving }); return await r.json(); } finally { clearTimeout(t); }
   }
   // Tells the server who we are. make: 1 when there is something worth remembering, so a passer-by leaves no trace
+  // the server did not answer before, or by now there is something worth remembering
+  wake() { const u = this.S.d.duel; return this.online && this.state !== 'ok' && (this.known || u.link || this.S.d.earned > 0) ? this.me(1) : Promise.resolve(null); }
   me(make, link) { if (!this.base) return Promise.resolve(null); if (this.pend) return this.pend.then((r) => (r || !make ? r : this.me(make))); this.pend = this._me(make, link).finally(() => { this.pend = null; }); return this.pend; }
   async _me(make, link) {
     const u = this.S.d.duel, body = { name: u.name.length ? u.name : null, face: u.face || null }; if (link) body.link = link; else if (this.known) Object.assign(body, this.who); else if (u.link) body.link = u.link; if (make) body.make = 1; let r;
-    try { r = await this.ask('me', body); } catch { this.set('off'); return null; } if (r?.none || !r?.p) { if (r?.none) this.set('new'); return null; } this.card(r.p); u.id = r.id; u.key = r.key; if (r.link) u.link = r.link; else if (link) u.link = link; this.set('ok'); this.S.write(); this.manifest(); await this.cloud(); return r.p;
+    try { r = await this.ask('me', body); } catch { if (link && !this.known) u.link = link; this.set('off'); return null; } if (r?.none || !r?.p) { if (r?.none) this.set('new'); return null; } this.card(r.p); u.id = r.id; u.key = r.key; if (r.link) u.link = r.link; else if (link) u.link = link; this.set('ok'); this.S.write(); this.manifest(); await this.cloud(); return r.p;
   }
   // the server knows best how many trophies there are
   card(p) { const u = this.S.d.duel; for (const k of ['tr', 'top', 'win', 'loss', 'row']) if (typeof p[k] === 'number') u[k] = p[k]; u.bestRow = Math.max(u.bestRow || 0, u.row); if (Array.isArray(p.name) && p.name.some((q) => q)) u.name = p.name.slice(0, 3); if (p.face) u.face = p.face; }
   set(s) { if (this.state !== s) { this.state = s; this.on?.(s); } }
   // from now on a copy of the progress is kept on the server too
   async cloud() {
-    const S = this.S, u = { ...S.d.duel }; if (this.joined === u.id) return; this.joined = u.id;
-    const ok = await S.join((this.store ||= { name: 'cloud', gap: 60000, read: async () => { const r = await this.ask('load', this.who); if (r.no) throw new Error(r.no); return r.s ? JSON.parse(r.s) : null; }, write: async (s, leaving) => { const r = await this.ask('save', { ...this.who, s }, { leaving: leaving && s.length < 60000 }); if (!r.ok) throw new Error(r.no || 'save'); } }));
-    const v = S.d.duel; for (const k of ['id', 'key', 'link', 'tr', 'top', 'win', 'loss', 'row', 'name', 'face']) if (u[k] !== undefined) v[k] = u[k]; if (!ok) this.joined = null; else S.write();
+    const S = this.S, id = S.d.duel.id; if (this.joined === id) return; this.joined = id; S.drop('cloud'); let at = 0; const who = this.who;
+    await S.join({ name: 'cloud', gap: 60000, own: ['id', 'key', 'link', 'tr', 'top', 'win', 'loss', 'row', 'name', 'face'],
+      read: async () => { const r = await this.ask('load', who); if (r.no) throw new Error(r.no); at = r.at || 0; return r.s ? JSON.parse(r.s) : null; },
+      write: async (s, leaving) => { const r = await this.ask('save', { ...who, s, at }, { leaving: leaving && s.length < 60000 }); if (!r.ok) throw new Error(r.no || 'save'); at = r.at || 0; } });
   }
+  // the player on this phone changes
+  leave() { this.S.empty(); this.joined = null; this.set('new'); }
   // An app on the iPhone's home screen starts with empty storage of its own. Its manifest therefore carries the way back
   manifest() {
     const l = document.querySelector('link[rel=manifest]'), k = this.S.d.duel.link, iphone = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1); if (l && iphone && LINK.test(k || '') && this.base === location.origin) l.href = '/api/manifest?k=' + k;
