@@ -1,5 +1,7 @@
-import { SELF } from 'cloudflare:test';
+import { env, evictDurableObject, runInDurableObject, SELF } from 'cloudflare:test';
 import { describe, expect, it } from 'vitest';
+import type { Env } from '../src/env';
+import { ask } from '../src/util';
 
 const HOST = 'https://game.test';
 type Any = any;
@@ -71,4 +73,26 @@ describe('strangers', () => {
     const X = await open(ra.room), Y = await open(rb.room); X.send(hi(a)); Y.send(hi(b)); const s = await X.next('start'); expect((await Y.next('start')).seed).toBe(s.seed); expect(s.kind).toBe('m');
   });
   it('robots pay less, and not twice in a minute', async () => { const a = await make(), r = (await post('robot', { ...a, win: 1 })).v; expect(r).toMatchObject({ d: 24, p: { tr: 24, win: 1 } }); expect((await post('robot', { ...a, win: 1 })).v.no).toBe('soon'); });
+});
+
+describe('the league', () => {
+  const E = env as unknown as Env, put = (id: string, tr: number, more: Any = {}): Promise<Any> => ask(E, 'league', 'league', 'put', { p: { id, name: [1, 1, 1], face: 'foxy', tr, win: 1, ...more } }), look = async (kind: string, id = '', more: Any = {}): Promise<Any> => ask(E, 'league', 'league', 'table', { kind, id, tr: 0, ...more }), ids = (r: Any[]): string[] => r.map((q) => q[0]), who = (i: number): string => 'zz' + String(i).padStart(8, '0');
+  it('shows everybody their own place, the best, and who stands around them', async () => {
+    const n = 180, first = (await look('all')).total; for (let i = 0; i < n; i++) await put(who(i), 199 - i); const all = await look('all', who(150)), lg = await look('league', who(150)); expect(all.total).toBe(first + n); expect(all.rows.length).toBe(60);
+    // in the lowest league they are the only ones above nought, so their places follow each other
+    expect(lg.rows.slice(0, 60).map((r: Any) => r[3])).toEqual([...lg.rows].map((r: Any) => r[3]).sort((a: number, b: number) => b - a)); expect(ids(lg.near)).toContain(who(150)); expect(lg.near.length).toBe(21); expect(lg.at + ids(lg.near).indexOf(who(150))).toBe(lg.rank); expect(ids(lg.near)[9]).toBe(who(149)); expect(lg.up).toBe(2);
+    // near the best there is no second part, and right below them it has no gap
+    const top = await look('league', who(3)); expect(top.near).toBeUndefined(); expect(ids(top.rows)).toContain(who(3)); const low = await look('league', ids(lg.near)[0]!); expect(low.near.length).toBeLessThanOrEqual(21); for (const t of [all, lg, low]) { const seen = ids([...t.rows, ...(t.near ?? [])]); expect(new Set(seen).size).toBe(seen.length); if (t.near) expect(t.at).toBeGreaterThanOrEqual(t.first + t.rows.length); }
+  });
+  it('moves people up and down, and keeps who was there first above', async () => {
+    const [a, b, c] = ['yyaaaaaaaa', 'yybbbbbbbb', 'yycccccccc'] as const; await put(a, 700); await scheduler.wait(5); await put(b, 700); await scheduler.wait(5); await put(c, 701); const order = async (): Promise<string[]> => ids((await look('pals', a, { pals: [b, c, a] })).rows); expect(await order()).toEqual([c, a, b]); expect((await look('league', b)).up).toBe(1);
+    // a loss that costs nothing does not cost the place either
+    await scheduler.wait(5); await put(a, 700, { win: 9 }); expect(await order()).toEqual([c, a, b]); await put(a, 690); expect(await order()).toEqual([c, b, a]); await put(a, 950); expect(await order()).toEqual([a, c, b]); expect(ids((await look('league', a)).rows)).not.toContain(b); expect(ids((await look('league', b)).rows)).not.toContain(a); const before = await look('league', b); expect(before.rows.every((r: Any) => r[3] >= 500 && r[3] < 900)).toBe(true);
+    // nothing is lost when the room sleeps
+    const st = E.ROOMS.get(E.ROOMS.idFromName('league')); await evictDurableObject(st as never); expect(await look('league', b)).toEqual(before); expect((await look('none', b)).rows).toEqual([]);
+  });
+  it('finds a place among twenty thousand', async () => {
+    const st = E.ROOMS.get(E.ROOMS.idFromName('league')), n = 20_000; await runInDurableObject(st as never, (_: unknown, state: DurableObjectState) => { state.storage.transactionSync(() => { for (let i = 0; i < n; i++) state.storage.sql.exec('INSERT INTO pl(id, name, face, tr, win, at) VALUES(?, ?, ?, ?, ?, ?)', 'q' + String(i).padStart(9, '0'), '[1,2,3]', 'zap', 1000 + (i * 7919) % 399, 1, i); }); }); await evictDurableObject(st as never);
+    let t0 = Date.now(); await look('all'); const wake = Date.now() - t0; t0 = Date.now(); for (let i = 0; i < 50; i++) { const id = 'q' + String(i * 397).padStart(9, '0'), r = await look('league', id); expect(ids([...r.rows, ...(r.near ?? [])])).toContain(id); if (i % 5 === 0) await put(id, 1000 + i * 7); } const each = (Date.now() - t0) / 60; console.log(`twenty thousand: first ${wake} ms, then ${each.toFixed(1)} ms each`); expect(each).toBeLessThan(60);
+  });
 });

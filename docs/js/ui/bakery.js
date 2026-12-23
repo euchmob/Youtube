@@ -1,5 +1,5 @@
 // The bakery: where chocolate turns into strength that stays. A training ground shows every form you have ever unlocked, alive.
-import { h, ic, line, heroPic, load, scroller, kick, clear } from './dom.js';
+import { h, ic, line, heroPic, load, scroller, center, kick, clear } from './dom.js';
 import { L, num, tr } from '../core/lang.js';
 import { PERKS, LESSON, MASTERY, masteryOf } from '../data/meta.js';
 import { HEROES, HERO_IDS, START, NODES, node, nameOf } from '../data/heroes.js';
@@ -50,6 +50,6 @@ export const bakeryScreen = (o = {}) => (app) => {
   const show = () => { const H = tab === 'heroes'; for (const e of tabs.children) e.classList.toggle('on', e.dataset.t === tab); scr.el.classList.toggle('per', !H); if (H) { drawList(); drawPanel(); } else drawPerks(); dots(); };
   const look = () => { const a = app.box(list), b = app.box(panel), c = app.box(plate), rtl = a[0] > app.W / 2, l = rtl ? b[0] + b[2] : a[0] + a[2], r = rtl ? app.W - a[0] : app.W - b[0]; T.focus(yard.h, [l, r, 46 * app.k, Math.max(0, app.H - c[1] - 10 * app.k)], 5.2); };
   scr.el = h('div.bak', h('div.bar', h('button.rb.cream', { click: () => scr.back() }, line('back', 'dir')), h('h1', L('המאפייה', 'Bakery')), tabs, h('span.chip', ic('chip'), chips)), list, room, panel, perks);
-  scr.enter = () => { T.R.yaw = T.R.to.yaw = yard.yaw; T.on.touch = () => { T.R.auto = 0; }; T.on.poke = null; T.on.hero = T.on.mob = null; T.on.gold = null; show(); drawTree(); drawPlate(path); T.R.auto = 0.07; const on = list.querySelector('.on'); if (on) list.scrollTop = on.offsetTop - list.clientHeight / 2 + on.offsetHeight / 2; };
+  scr.enter = () => { T.R.yaw = T.R.to.yaw = yard.yaw; T.on.touch = () => { T.R.auto = 0; }; T.on.poke = null; T.on.hero = T.on.mob = null; T.on.gold = null; show(); drawTree(); drawPlate(path); T.R.auto = 0.07; center(list, list.querySelector('.on')); };
   scr.resize = () => look(); scr.leave = () => { T.R.auto = 0; T.back = null; T.on = { event: T.on.event }; }; scr.back = () => app.home(); void nameOf; return scr;
 };

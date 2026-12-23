@@ -54,5 +54,5 @@ export function scroller(e, axis = 'y') {
   const up = (ev) => { if (!p || ev.pointerId !== p.id) return; const on = p.on; if (performance.now() - p.t > 90) v = 0; p = null; if (on) { fly(); setTimeout(() => { slid = false; }, 60); } }; e.addEventListener('pointerup', up); e.addEventListener('pointercancel', up);
   e.addEventListener('click', (ev) => { if (slid) { ev.stopPropagation(); ev.preventDefault(); } }, true); e.addEventListener('wheel', (ev) => { set(get() + (Math.abs(ev.deltaY) > Math.abs(ev.deltaX) ? ev.deltaY : ev.deltaX)); ev.preventDefault(); }, { passive: false }); return e;
 }
-// brings a child of a list to its middle
-export const center = (box, el, axis = 'y') => { if (!el) return; const y = axis === 'y'; let o = 0; for (let q = el; q && q !== box; q = q.offsetParent) o += y ? q.offsetTop : q.offsetLeft; if (y) box.scrollTop = o - (box.clientHeight - el.offsetHeight) / 2; else box.scrollLeft = o - (box.clientWidth - el.offsetWidth) / 2; };
+// brings a child of a list to its middle. Both are measured from the page: a list need not be the one its children are placed in
+export const center = (box, el, axis = 'y') => { if (!el) return; const y = axis === 'y', far = (q) => { let o = 0; for (; q; q = q.offsetParent) o += y ? q.offsetTop : q.offsetLeft; return o; }, o = far(el) - far(box); if (y) box.scrollTop = o - (box.clientHeight - el.offsetHeight) / 2; else box.scrollLeft = o - (box.clientWidth - el.offsetWidth) / 2; };
