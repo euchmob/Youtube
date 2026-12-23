@@ -44,7 +44,8 @@ vec3 haze(vec3 c,vec3 P){float d=length(P-uCam); float f=clamp((d-uFog.x)/(uFog.
 export const SKINS = `
 vec3 gFlow;
 vec4 n3(vec3 p){return texture(uN3,p);}
-vec2 domUV(vec3 p,vec3 n){vec3 a=abs(n);return a.x>a.y&&a.x>a.z?p.zy:a.y>a.z?p.xz:p.xy;}
+float gFlat=1.; // 0 along the lines where a pattern turns the corner to another side: no bumps there
+vec2 domUV(vec3 p,vec3 n){vec3 a=abs(n);float hi=max(a.x,max(a.y,a.z)),lo=min(a.x,min(a.y,a.z));gFlat=smoothstep(0.,.07,hi*2.+lo-a.x-a.y-a.z);return a.x>a.y&&a.x>a.z?p.zy:a.y>a.z?p.xz:p.xy;}
 float skin(int id,vec3 p,vec3 n,float k,inout Mat m,vec3 V){
   float h=.5;
   if(id==1){ // fur: strands that hang down
@@ -81,8 +82,8 @@ float skin(int id,vec3 p,vec3 n,float k,inout Mat m,vec3 V){
     vec4 t=n3(p*.32); float e=smoothstep(.16,.02,t.w+(n3(p*1.4).y-.5)*.10),pu=.7+.3*sin(uTime*1.6+t.x*14.); h=1.-e; m.col*=mix(1.,.55+.5*n3(p*1.6).y,k); m.em+=mix(vec3(1.,.16,.02),vec3(1.,.72,.18),e*e)*e*2.2*pu*k;
   }else if(id==17){ // glowing circuits
     vec2 u=domUV(p,n)*.9; vec2 c=floor(u),f=fract(u)-.5; float r=fract(sin(dot(c,vec2(12.9,78.2)))*43758.5); float l=r<.33?abs(f.x):r<.66?abs(f.y):min(abs(length(f-.5)-.5),abs(length(f+.5)-.5)); float g=smoothstep(.09,.05,l),d=smoothstep(.16,.12,length(f))*step(.86,r); float pu=.55+.45*sin(uTime*2.+r*20.+u.x+u.y); h=g; m.em+=m.col*(g*.55*pu+d*1.6)*k; m.col*=mix(1.,.55,k*(1.-g));
-  }else if(id==18){ // feathers: rows of little arcs
-    vec2 u=domUV(p,n); u.y=-u.y; float row=floor(u.y); u.x+=mod(row,2.)*.5; vec2 f=vec2(fract(u.x)-.5,fract(u.y)); float d=length(vec2(f.x*1.1,f.y*.9)); float e=smoothstep(.62,.5,d); h=e*(1.-f.y*.5); float sp=n3(vec3(u.x*2.5,row*.31,.2)).y; m.col*=mix(1.,.7+.32*e+.12*(sp-.5),k);
+  }else if(id==18){ // feathers: rows of little arcs, every one lies on the tops of the next row
+    vec2 u=domUV(p,n); u.y=-u.y; float row=floor(u.y),y=u.y-row,x=fract(u.x+mod(row,2.)*.5)-.5,x2=fract(x+1.)-.5,d=length(vec2(x,y*.9)),e=smoothstep(.62,.5,d); h=mix(y/1.65-.12*smoothstep(.07,.0,abs(x2)),(y+1.)/1.65-.12*smoothstep(.07,.0,abs(x)),e); float sp=n3(vec3(u.x*2.5,u.y*.31,.2)).y; m.col*=mix(1.,mix(.70+.32*smoothstep(.60,.92,d),1.02,e)+.12*(sp-.5),k);
   }else if(id==19){ // moss, grass clumps
     float a=n3(p*.9).y,b=n3(p*.25).x; h=a*.7+b*.3; m.col*=mix(1.,.62+.7*h,k); m.ro=1.;
   }else if(id==20){ // chitin, beetle shine
@@ -130,6 +131,9 @@ void main(){
   if(vS.y!=vS.x&&vTA.x>0.){ vec4 a1=texelFetch(uPal,vS.yz,0),b1=texelFetch(uPal,ivec2(vS.y+1,vS.z),0),c1=texelFetch(uPal,ivec2(vS.y+2,vS.z),0); float t=vTA.x; if(!((b0.w>0.&&b1.w>0.)||(a0.a<.1&&a1.a<.1))){float w=max(fwidth(vTA.x)*.75,.015); t=smoothstep(.5-w,.5+w,t);}
     fade=smoothstep(.0,.35,abs(vTA.x-.5)); if(t>.5)c0=c1; a0=mix(a0,a1,t); b0=mix(b0,b1,t); }
   float vSee=max(0.,-c0.w),vPs=c0.y; int vPid=int(c0.x+.5);
+#ifdef VEIL
+  if(vSee<=0.||vSee>.55||vF2.x<.5||vF3.x>0.)discard; oC=vec4(0.); return;
+#endif
 #ifdef GLASS
   if(vSee<=0.)discard;
 #else
@@ -147,7 +151,7 @@ void main(){
   if(vF3.x>0.){float d=n3(vO*2.2).x*.7+n3(vO*5.).y*.3; float e=d-vF3.x*1.05; if(e<0.)discard;}
   Mat m; m.col=a0.rgb*(1.-.72*min(1.,b0.y)); m.ro=a0.a; m.me=b0.x; m.em=a0.rgb*b0.y; m.tr=b0.z; m.fz=b0.w; m.ao=vTA.y; m.th=vTA.z;
   vec3 q=vO*vPs; float fw=length(fwidth(q)),k=c0.z*fade*(1.-smoothstep(.10,.42,fw)); 
-  if(vPid>0&&k>.004){ float h=skin(vPid,q,N,k,m,V); vec3 dx=dFdx(vP),dy=dFdy(vP),r1=cross(dy,N),r2=cross(N,dx); float det=dot(dx,r1); float s=.12*k/max(vPs,.5); vec3 gr=sign(det)*(clamp(dFdx(h),-.3,.3)*r1+clamp(dFdy(h),-.3,.3)*r2)*s; float gm=abs(det)*1.6/max(length(gr),1e-12); vec3 b=abs(det)*N-gr*min(1.,gm); N=normalize(mix(N,normalize(b+N*1e-9),clamp(1.-fw*2.4,0.,1.))); }
+  if(vPid>0&&k>.004){ float h=skin(vPid,q,N,k,m,V); vec3 dx=dFdx(vP),dy=dFdy(vP),r1=cross(dy,N),r2=cross(N,dx); float det=dot(dx,r1); float s=.12*k*gFlat/max(vPs,.5); vec3 gr=sign(det)*(clamp(dFdx(h),-.3,.3)*r1+clamp(dFdy(h),-.3,.3)*r2)*s; float gm=abs(det)*1.6/max(length(gr),1e-12); vec3 b=abs(det)*N-gr*min(1.,gm); N=normalize(mix(N,normalize(b+N*1e-9),clamp(1.-fw*2.4,0.,1.))); }
 #ifdef SHELL
   m.col*=.72+.5*vShell; m.ao=max(m.ao,.6);
 #endif
