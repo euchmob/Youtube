@@ -304,9 +304,14 @@ const DIRS = (() => { const D = [], n = 14; for (let i = 0; i < n; i++) { const 
 
 const top2 = (w, out) => { let a = 0, b = -1; for (let i = 1; i < w.length; i++) if (w[i] > w[a]) a = i; for (let i = 0; i < w.length; i++) if (i !== a && w[i] > 0.004 && (b < 0 || w[i] > w[b])) b = i; if (b < 0) { out[0] = out[1] = a; out[2] = 0; } else { out[0] = a; out[1] = b; out[2] = w[b] / (w[a] + w[b]); } return out; };
 
+// the pieces of a mesh that do not touch each other
+function islands(ix, nv) {
+  const up = Int32Array.from({ length: nv }, (_, i) => i), top = (a) => { while (up[a] !== a) a = up[a] = up[up[a]]; return a; }, by = new Map(); for (let i = 0; i < ix.length; i += 3) { const a = top(ix[i]); up[top(ix[i + 1])] = a; up[top(ix[i + 2])] = a; }
+  for (let i = 0; i < ix.length; i += 3) { const r = top(ix[i]); let L = by.get(r); if (!L) by.set(r, (L = [])); L.push(ix[i], ix[i + 1], ix[i + 2]); } return [...by.values()].map((L) => Uint32Array.from(L));
+}
 // bake one group into plain arrays. occ = everything around it that can shade it
 function bakeGroup(m, g, occ, o) {
-  const V = { p: [], n: [], s: [], b: [], w: [], n0: 0 }, idx = [[], []], size = o.size || 1, lod = o.lod ?? 0.24, nS = m.slots.length, nB = m.bones.length;
+  const V = { p: [], n: [], s: [], b: [], w: [], n0: 0 }, idx = [[], []], size = o.size || 1, lod = o.lod ?? 0.3, nS = m.slots.length, nB = m.bones.length;
   const put = (x, y, z, nx, ny, nz, s0, s1, t, b0, b1, w) => { V.p.push(x, y, z); V.n.push(nx, ny, nz); V.s.push(s0, s1, t); V.b.push(b0, b1, w); return V.n0++; };
   // parts that touch are one mesh: split the clay into islands of shapes only if asked
   if (g.P.length) {
@@ -318,7 +323,8 @@ function bakeGroup(m, g, occ, o) {
     }
     const err = (g.o.err ?? o.err ?? 0.0031) * (g.o.es || 1), tc = g.o.nl ?? 0.016, cw = g.o.cw ?? 0.3, A = [tc, tc, tc, cw, cw, cw];
     const [i0] = MeshoptSimplifier.simplifyWithAttributes(M.tri, M.pos, 3, at, 6, A, null, 60, err, ['ErrorAbsolute', 'Prune']);
-    const [i1] = MeshoptSimplifier.simplifyWithAttributes(i0, M.pos, 3, at, 6, A.map((v) => v * 1.0), null, max(24, floor((i0.length * lod) / 3) * 3), err * 9, ['ErrorAbsolute', 'Prune']);
+    // Seen from afar the colours matter more than the form: a bee must keep its stripes. Every loose piece is thinned by itself, or the small ones (an eye, a button) would be the first to vanish.
+    const i1 = Uint32Array.from(islands(i0, nv).flatMap((ix) => { let size = 0; for (let k = 0; k < 3; k++) { let lo = 9e9, hi = -9e9; for (const v of ix) { const q = M.pos[v * 3 + k]; if (q < lo) lo = q; if (q > hi) hi = q; } size = max(size, hi - lo); } return [...MeshoptSimplifier.simplifyWithAttributes(ix, M.pos, 3, at, 6, [tc, tc, tc, cw * 3, cw * 3, cw * 3], null, min(ix.length, max(24, floor((ix.length * lod) / 3) * 3)), min(err * 9, size * 0.14), ['ErrorAbsolute'])[0]]; }));
     const map = new Map(), use = (ix, L) => { for (const v of ix) { let t = map.get(v); if (t === undefined) { const [s, b] = info[v]; t = put(M.pos[v * 3], M.pos[v * 3 + 1], M.pos[v * 3 + 2], nrm[v * 3], nrm[v * 3 + 1], nrm[v * 3 + 2], s[0], s[1], s[2], b[0], b[1], 1 - b[2]); map.set(v, t); } L.push(t); } };
     use(i0, idx[0]); use(i1, idx[1]);
   }
@@ -341,6 +347,8 @@ const dyGround = (ny) => ny < 0.9;
 const enc16 = (v) => max(0, min(65535, Math.round(v * 8191) * 8));
 function oct(x, y, z) { const l = abs(x) + abs(y) + abs(z) || 1; x /= l; y /= l; z /= l; if (z < 0) { const a = (1 - abs(y)) * (x >= 0 ? 1 : -1), b = (1 - abs(x)) * (y >= 0 ? 1 : -1); x = a; y = b; } return [Math.round(clamp(x, -1, 1) * 1023) * 32, Math.round(clamp(y, -1, 1) * 1023) * 32]; }
 
+// the same triangles in the order a graphics card likes best, corners keep their numbers
+function cached(ix) { if (!ix.length) return ix; const C = Uint32Array.from(ix), [to] = MeshoptEncoder.reorderMesh(C, true, true), back = new Uint32Array(to.length); to.forEach((t, i) => { if (t !== 0xffffffff) back[t] = i; }); return C.map((v) => back[v]); }
 // whole model -> { header, chunks }
 export function bake(m, o = {}) {
   o = { ...m.o, ...o }; const anc = (g, h) => !h.node || (g.node && g.node.startsWith(h.node)) || h.node === g.node; const G = [], box = box3(), cache = new Map();
@@ -355,8 +363,10 @@ export function bake(m, o = {}) {
   const add = (u8) => { const a = at; chunks.push(u8); at += u8.length; return [a, u8.length]; };
   for (const g of G) {
     // order for the vertex cache, then squeeze
-    const A = Uint32Array.from(g.idx[0]), [remap, uniq] = MeshoptEncoder.reorderMesh(A, true, true), n = remap.length, B = Uint32Array.from(g.idx[1], (v) => remap[v]), P = new Uint16Array(uniq * 4), N = new Int16Array(uniq * 2), I = new Uint8Array(uniq * 4), W = new Uint8Array(uniq * 4);
-    for (let i = 0; i < n; i++) { const t = remap[i]; if (t === 0xffffffff) continue; for (let k = 0; k < 3; k++) P[t * 4 + k] = enc16((g.V.p[i * 3 + k] - box[k]) / ext[k]); const q = oct(g.V.n[i * 3], g.V.n[i * 3 + 1], g.V.n[i * 3 + 2]); N[t * 2] = q[0]; N[t * 2 + 1] = q[1]; I[t * 4] = g.V.s[i * 3]; I[t * 4 + 1] = g.V.s[i * 3 + 1]; I[t * 4 + 2] = bmap[g.V.b[i * 3]]; I[t * 4 + 3] = bmap[g.V.b[i * 3 + 1]]; W[t * 4] = Math.round(g.V.s[i * 3 + 2] * 255); W[t * 4 + 1] = Math.round(g.V.b[i * 3 + 2] * 255); W[t * 4 + 2] = Math.round(g.ao[i] * 255); W[t * 4 + 3] = Math.round(g.th[i] * 255); }
+    const A = Uint32Array.from(g.idx[0]), [near, u0] = MeshoptEncoder.reorderMesh(A, true, true), n = g.V.n0, NO = 0xffffffff, remap = new Uint32Array(n).fill(NO); remap.set(near); let uniq = u0;
+    const B = cached(Uint32Array.from(g.idx[1], (v) => (remap[v] === NO ? (remap[v] = uniq++) : remap[v]))); // the far version has corners of its own (other pairs of paint): they come after the near ones
+    const P = new Uint16Array(uniq * 4), N = new Int16Array(uniq * 2), I = new Uint8Array(uniq * 4), W = new Uint8Array(uniq * 4);
+    for (let i = 0; i < n; i++) { const t = remap[i]; if (t === NO) continue; for (let k = 0; k < 3; k++) P[t * 4 + k] = enc16((g.V.p[i * 3 + k] - box[k]) / ext[k]); const q = oct(g.V.n[i * 3], g.V.n[i * 3 + 1], g.V.n[i * 3 + 2]); N[t * 2] = q[0]; N[t * 2 + 1] = q[1]; I[t * 4] = g.V.s[i * 3]; I[t * 4 + 1] = g.V.s[i * 3 + 1]; I[t * 4 + 2] = bmap[g.V.b[i * 3]]; I[t * 4 + 3] = bmap[g.V.b[i * 3 + 1]]; W[t * 4] = Math.round(g.V.s[i * 3 + 2] * 255); W[t * 4 + 1] = Math.round(g.V.b[i * 3 + 2] * 255); W[t * 4 + 2] = Math.round(g.ao[i] * 255); W[t * 4 + 3] = Math.round(g.th[i] * 255); }
     const u8 = (a) => new Uint8Array(a.buffer, a.byteOffset, a.byteLength), e = (a, sz) => add(MeshoptEncoder.encodeVertexBuffer(u8(a), uniq, sz)), ix = (a) => { const c = Uint32Array.from(a); return a.length ? add(MeshoptEncoder.encodeIndexBuffer(u8(c), c.length, 4)) : [0, 0]; };
     groups.push({ g: g.name, ...(g.node ? { at: g.node } : {}), ...(g.hide ? { hide: g.hide } : {}), v: uniq, i: [A.length, B.length], d: [e(P, 8), e(N, 4), e(I, 4), e(W, 4), ix(A), ix(B)] });
   }

@@ -44,10 +44,14 @@ export class Stage {
 
   // ---- the eye -----------------------------------------------------------------------------------------------
   frameView(pad, now) { this.pad = pad; this.R.frame(pad); if (!this.back && (now || !this.R.zoomed)) this.R.reset(now); }
-  // comes close to a hero and keeps it in the part of the screen no panel covers
-  focus(h, pan = this.pan, dist = 5.4) { const R = this.R, e = this.e; if (!this.back) this.back = { x: R.to.x, y: R.to.y, z: R.to.z, pitch: R.to.pitch, dist: R.to.dist }; this.pan = pan; R.set({ x: h.x, z: h.z, y: this.W.y(h.x, h.z) + 0.36, dist, pitch: 0.5, sx: (pan[0] - pan[1]) / e.w, sy: (pan[3] - pan[2]) / e.h_ }); }
-  unfocus() { const b = this.back; if (!b) return; this.back = null; const R = this.R; R.set({ x: b.x, y: 0, z: b.z, pitch: b.pitch, dist: b.dist, sx: R.home.sx, sy: R.home.sy }); if (!R.zoomed) R.reset(); }
-  home() { this.back = null; this.R.reset(); }
+  // comes close to a hero and keeps all of it, hat and wings too, in the part of the screen no panel covers
+  focus(h, pan = this.pan, dist = 5.4, path) {
+    const R = this.R, e = this.e, pitch = 0.5; let y = 0.36; if (!this.back) this.back = { x: R.to.x, y: R.to.y, z: R.to.z, pitch: R.to.pitch, dist: R.to.dist }; this.pan = pan; this.V.star = h;
+    if (h.id) { const [top, wide] = this.V.size(h, path), foot = 0.46, c = Math.cos(pitch), s = Math.sin(pitch), px = (e.h_ * 1.1) / (2 * Math.tan((e.camera.fov * Math.PI) / 360)), need = Math.max((top * c + foot * s) / (e.h_ - pan[2] - pan[3]), (2 * Math.min(wide, 1.3)) / (e.w - pan[0] - pan[1])) * px; y = (top - (foot * s) / c) / 2; dist = clamp(need, dist * 0.86, 10); }
+    R.set({ x: h.x, z: h.z, y: this.W.y(h.x, h.z) + y, dist, pitch, sx: (pan[0] - pan[1]) / e.w, sy: (pan[3] - pan[2]) / e.h_ });
+  }
+  unfocus() { const b = this.back; this.V.star = null; if (!b) return; this.back = null; const R = this.R; R.set({ x: b.x, y: 0, z: b.z, pitch: b.pitch, dist: b.dist, sx: R.home.sx, sy: R.home.sy }); if (!R.zoomed) R.reset(); }
+  home() { this.back = this.V.star = null; this.R.reset(); }
   _fling(dt) { const q = this.spin; if (!q || this.pts.size) return; this.R.turn(q[0] * dt, q[1] * dt); const k = Math.exp(-dt * 4.2); q[0] *= k; q[1] *= k; if (Math.hypot(q[0], q[1]) < 12) this.spin = null; }
 
   // ---- the finger --------------------------------------------------------------------------------------------
