@@ -101,3 +101,6 @@ export const fmt = (n) => {
   if (n < 1e9) return (n / 1e6).toFixed(n < 1e8 ? 1 : 0).replace(/\.0$/, '') + 'M';
   return (n / 1e9).toFixed(1).replace(/\.0$/, '') + 'B';
 };
+// One thing that goes wrong never stops the game: it is written down once, and everything else goes on. Tests are strict
+const OOPS = new Set();
+export const oops = (what, e) => { if (globalThis.STRICT) throw e; if (OOPS.has(what)) return; OOPS.add(what); console.error(what + ':', e); };

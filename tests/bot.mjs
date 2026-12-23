@@ -9,6 +9,7 @@ import { levelWaves, endlessWaves, WAVES, startGold } from '../docs/js/sim/waves
 import { kitOf } from '../docs/js/sim/kits.js';
 import { rng } from '../docs/js/core/util.js';
 import { tx, tz } from '../docs/js/sim/board.js';
+globalThis.STRICT = 1; // a slip that players would never notice is an error here
 
 const ORDER = HERO_IDS; // heroes open in this order
 // what a player owns after so many levels. k: how much of the possible roguelite upgrades is bought (0..1)

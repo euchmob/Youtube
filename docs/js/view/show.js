@@ -5,7 +5,7 @@ import { S as P, D, B, rgb } from '../gfx/fx.js';
 import { bonePoint } from '../gfx/actors.js';
 import { heroPose, bodyPose, eyes } from './anim.js';
 import { auto } from '../gfx/auto.js';
-import { clamp, lerp, smooth, damp, angDiff, TAU } from '../core/util.js';
+import { clamp, lerp, smooth, damp, angDiff, TAU, oops } from '../core/util.js';
 
 const { sin, cos, abs, max, min, PI, exp, floor, hypot, atan2 } = Math, rnd = Math.random;
 // a thin edge of light and a little glow of their own lift the figures off the ground of each world: r, g, b, strength, glow
@@ -22,6 +22,8 @@ const WEAR = {
 };
 const TOP = { mosquito: 0.2, bat: 0.1, owl: 0.05 };
 
+// draws a whole list; one that fails is left out, the others are drawn
+const each = (L, what, f) => { for (const o of L) try { f(o); } catch (e) { oops(`drawing ${what} ${o?.poly?.id || o?.id || o?.type || o?.proj || o?.t || ''}`, e); } };
 export class Show {
   constructor(eng, world, fx) { this.e = eng; this.w = world; this.f = fx; this.g = null; this.M = new WeakMap(); this.dead = []; this.fly = []; this.t = 0; this.sel = null; this.ghost = null; this.numbers = true; this.low = eng.q === 0; this.face = { k: 'calm', t: 0 }; this.cam = null; this.p3 = [0, 0, 0]; const s = eng.models.get('cakestand'); this.standY = s ? s.h.box[4] * 0.8 : 0.5; this.bitten = 0; this.assets = null; }
   bind(g) { this.g = g; this.M = new WeakMap(); this.dead.length = this.fly.length = 0; this.sel = this.ghost = this.try = null; this.mzT = 0; }
@@ -32,7 +34,7 @@ export class Show {
   maybe(rate, dt) { return rnd() < rate * dt * this.f.q; }
 
   draw(dt, gdt, cam) {
-    this.cam = cam; this.t += dt; const g = this.g; this.f.zoom = clamp(15 / cam.dist, 0.8, 1.45); if (g) { for (const h of g.heroes) this.hero(h, dt, gdt); for (const h of g.clones) this.hero(h, dt, gdt, true); for (const m of g.mobs) if (!m.dead) this.mob(m, dt, gdt); for (const s of g.shots) this.shot(s, dt); for (const z of g.zones) this.zone(z, dt, gdt); for (const u of g.units) this.unit(u, dt, gdt); this._ghost(dt); this._sel(); }
+    this.cam = cam; this.t += dt; const g = this.g; this.f.zoom = clamp(15 / cam.dist, 0.8, 1.45); if (g) { each(g.heroes, 'hero', (h) => this.hero(h, dt, gdt)); each(g.clones, 'clone', (h) => this.hero(h, dt, gdt, true)); each(g.mobs, 'mob', (m) => m.dead || this.mob(m, dt, gdt)); each(g.shots, 'shot', (s) => this.shot(s, dt)); each(g.zones, 'zone', (z) => this.zone(z, dt, gdt)); each(g.units, 'helper', (u) => this.unit(u, dt, gdt)); this._ghost(dt); this._sel(); }
     this._dead(dt); this._fly(dt, gdt); this._cookie(dt);
   }
 

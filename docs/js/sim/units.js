@@ -1,4 +1,5 @@
 // Everything a fight throws around: arrows, clouds of gas, and helpers that walk, fly or stand in the way.
+import { oops } from '../core/util.js';
 import { D, strike, effects, blast, digUp, tug, ignite, reach, raise } from './heroes.js';
 
 const BUF = [0, 0, 0, 0, 0];
@@ -14,7 +15,7 @@ export function actShots(g, dt) {
   const S = g.shots; let w = 0;
   for (let i = 0; i < S.length; i++) {
     const s = S[i]; let live = true; s.t += dt;
-    if (s.line) {
+    try { if (s.line) {
       const st = s.spd * dt; s.x += s.vx * st; s.z += s.vz * st; s.left -= st;
       g.near(s.x, s.z, s.w, (m) => { if (s.hit.has(m) || !g.can(s.h, m, s.h.kit.air || s.sub, s.h.kit.ground || s.sub)) return; s.hit.add(m); strike(g, s.h, m, s.mult, { sub: s.sub, fx: s.fx, src: { x: s.x - s.vx, z: s.z - s.vz } }); if (s.zap && !m.dead) { let n = s.zap, q = m; const used = new Set([m]); const pts = []; while (n-- > 0) { let b = null, bd = 1.7; g.near(q.x, q.z, 1.7, (o) => { const d = Math.hypot(o.x - q.x, o.z - q.z); if (!used.has(o) && d < bd) { bd = d; b = o; } }); if (!b) break; pts.push([q.x, q.z, b.x, b.z, 0, 0]); used.add(b); strike(g, s.h, b, s.mult * 0.5, { sub: 1, area: 1, kind: 'shock' }); q = b; } if (pts.length) g.emit('chain', { h: s.h, x: m.x, z: m.z, m, pts, style: 'bolt', from: 1 }); } });
       if (s.left <= 0) { if (s.back > 0) { s.back = 0; s.ret = 1; s.hit.clear(); } else if (!s.ret) live = false; }
@@ -24,7 +25,7 @@ export function actShots(g, dt) {
       if (l <= st + 0.06) { s.x = s.tx; s.z = s.tz; live = false; land(g, s, m); if (s.left > 0) { let b = null, bd = 9; g.near(s.x, s.z, 2.6, (q) => { const d = Math.hypot(q.x - s.x, q.z - s.z); if (q !== m && !(s.hit || []).includes(q) && d < bd && g.can(s.h, q, s.h.kit.air, s.h.kit.ground)) { bd = d; b = q; } }); if (b) { s.hit = (s.hit || []).concat(m); s.m = b; s.left--; s.mult *= 0.8; live = true; g.emit('rico', { x: s.x, z: s.z }); } } }
       else { s.x += (dx / l) * st; s.z += (dz / l) * st; s.dx = dx / l; s.dz = dz / l; if (m.dead && !s.splash) { let b = null, bd = 1.3; g.near(s.x, s.z, 1.3, (q) => { const d = Math.hypot(q.x - s.x, q.z - s.z); if (d < bd && g.can(s.h, q, s.h.kit.air || s.sub, s.h.kit.ground || s.sub)) { bd = d; b = q; } }); if (b) s.m = b; } }
       if (s.t > 5) live = false;
-    }
+    } } catch (e) { live = false; oops('shot ' + s.proj, e); }
     if (live) S[w++] = s;
   }
   S.length = w;
@@ -45,7 +46,7 @@ export function actZones(g, dt) {
   const Z = g.zones, n = Z.length; let w = 0; const STEP = 0.2;
   for (let i = 0; i < n; i++) {
     const z = Z[i], h = z.h; z.t -= dt; z.k -= dt; const go = z.k <= 0; if (go) z.k += STEP; const air = z.air || 0;
-    if (z.follow && !z.follow.dead) { z.x += (z.follow.x - z.x) * Math.min(1, dt * 2.4); z.z += (z.follow.z - z.z) * Math.min(1, dt * 2.4); }
+    try { if (z.follow && !z.follow.dead) { z.x += (z.follow.x - z.x) * Math.min(1, dt * 2.4); z.z += (z.follow.z - z.z) * Math.min(1, dt * 2.4); }
     if (z.pull) g.near(z.x, z.z, z.r, (m) => { tug(g, m, z.x, z.z, z.pull * dt); if (!m.boss && m.steady < 1) { m.slow = Math.max(m.slow, 0.62); m.slowT = Math.max(m.slowT, 0.12); } m.pulled = g.t + 1; }, air, 1);
     switch (z.type) {
       case 'gas': if (go) { let hot = null; g.near(z.x, z.z, z.r, (m) => { g.poison(m, z.dps, 1.4, h); if (z.slow) g.slow(m, z.slow, 0.5); if (h) effects(g, h, m, {}, z.dps * STEP); if (z.touch) { m.sick = Math.max(m.sick, 0.5); g.near(m.x, m.z, 0.6, (q) => { if (q !== m && q.poisT <= 0.4) { g.poison(q, z.dps * 0.7, 2.6, h); g.emit('cough', { m: q }); } }, 0, 1); } if (z.gas && (m.burnT > 0 || (m.lastK === 'shock' && g.t - (m.hurtT || 0) < 0.3))) hot = z; }, h && h.kit.air, 1); if (hot) ignite(g, z); } break;
@@ -67,7 +68,7 @@ export function actZones(g, dt) {
       case 'house': if (go) g.near(z.x, z.z, z.r, (m) => { if (z.in >= z.n || m.boss || m.steady >= 1 || m.giga || m.S.home) return; z.in++; m.S.home = 1; m.off = z.hold; const x = m.x, y = m.z; g.emit('enter', { m, x, z: y }); g.after(z.hold, () => { if (m.dead) return; m.off = 0; g.emit('leave', { m }); strike(g, h, m, z.xd, { sub: 1, area: 1 }); g.poison(m, D(g, h, 1.2), 4, h); }); }, 0, 1); break;
       case 'milk': if (go) g.near(z.x, z.z, z.r, (m) => { m.haste = Math.max(m.haste, 1.35); }, 0, 1); break;
       case 'slime': g.near(z.x, z.z, z.r, (m) => { if (m.def.g !== 'shell') m.haste = Math.max(m.haste, z.fast); }, 0, 1); break;
-    }
+    } } catch (e) { z.t = 0; oops('area ' + z.type, e); }
     if (z.t > 0) Z[w++] = z; else g.emit('zoneend', { z });
   }
   for (let i = n; i < Z.length; i++) Z[w++] = Z[i]; Z.length = w;
@@ -80,7 +81,7 @@ export function runner(g, h, o) { const { x, ...rest } = o, u = spawnUnit(g, { t
 const gone = (g, u, style) => { u.dead = 1; g.emit('unitend', { u, style }); if (u.end) u.end(); };
 
 export function actUnits(g, dt) {
-  const U = g.units, n = U.length; let w = 0; for (let i = 0; i < n; i++) { const u = U[i]; if (!u.dead) { u.tt += dt; u.life -= dt; if (u.life <= 0) gone(g, u); else ACT[u.t](g, u, dt); } if (!u.dead) U[w++] = u; } for (let i = n; i < U.length; i++) if (!U[i].dead) U[w++] = U[i]; U.length = w;
+  const U = g.units, n = U.length; let w = 0; for (let i = 0; i < n; i++) { const u = U[i]; if (!u.dead) { u.tt += dt; u.life -= dt; try { if (u.life <= 0) gone(g, u); else ACT[u.t](g, u, dt); } catch (e) { u.dead = 1; oops('helper ' + (u.look || u.t), e); } } if (!u.dead) U[w++] = u; } for (let i = n; i < U.length; i++) if (!U[i].dead) U[w++] = U[i]; U.length = w;
 }
 const swing = (g, u, dt) => { // what a standing helper does with its weapon
   const G = u.gun; if (!G) return; u.gt = (u.gt || 0) + dt * G.rate; if (u.gt < 1) return; const h = u.h; if (G.melee) { let any = 0; g.near(u.x, u.z, G.range, (m) => { if (m.charm > 0 || (any && !G.all)) return; any++; strike(g, h, m, G.x, { sub: 1, area: G.all ? 1 : 0, kind: G.kind }); if (G.stun) g.stun(m, G.stun); if (any === 1) u.yaw = Math.atan2(m.x - u.x, m.z - u.z); }, 0, 1); if (any) { u.gt = 0; u.atk = g.t; g.emit('uatk', { u, style: G.style || u.look }); } }

@@ -5,6 +5,7 @@ import { apply } from '../docs/js/core/acts.js';
 import { ARENAS } from '../docs/js/data/levels.js';
 import { HERO_IDS, HEROES } from '../docs/js/data/heroes.js';
 import { rng } from '../docs/js/core/util.js';
+globalThis.STRICT = 1; // a slip that players would never notice is an error here
 const N = +process.argv[2];
 for (const arg of process.argv.slice(3)) {
   const o = JSON.parse(arg), W = []; let ups = 0, hs = 0, u3 = 0; for (let seed = 1; seed <= N; seed++) {

@@ -10,7 +10,7 @@ import { kitOf } from '../sim/kits.js';
 import { SPELLS } from '../data/meta.js';
 import { COLS, ROWS, HILL, tx, tz } from '../sim/board.js';
 import { HILLH } from '../world/land.js';
-import { clamp, damp, angDiff } from '../core/util.js';
+import { clamp, damp, angDiff, oops } from '../core/util.js';
 
 const PACKS = ['small.pak', 'crew.pak', 'team.pak'], FIRST = ['cakestand', 'cookie', 'arrow', 'cannonball', 'star', 'bigstar', 'coin', 'spark'];
 export class Stage {
@@ -35,10 +35,10 @@ export class Stage {
   frame(dt, draw = true) {
     const { e, W, R, V, X, F } = this, g = this.g; if (!W) return; let n = 0; this.slow = damp(this.slow, this.slowT, 9, dt);
     if (g && !this.paused) { let q = dt * 60; const r = Math.round(q); if (r >= 1 && Math.abs(q - r) < 0.14 * r) q = r; this.acc += q * this.speed * this.slow; n = Math.min(12, Math.floor(this.acc + 1e-4)); this.acc = Math.min(2, Math.max(0, this.acc - n)); } // whole screen beats give whole steps, so nothing judders
-    if (this.tick) n = Math.min(12, this.tick(n, this)); else for (let i = 0; i < n; i++) { g.step(); this.eat(g); } const gdt = n / 60; // a duel has its own clock
+    if (this.tick) n = Math.min(12, this.tick(n, this)); else for (let i = 0; i < n; i++) { try { g.step(); } catch (e) { oops('step', e); } this.eat(g); } const gdt = n / 60; // a duel has its own clock
     this._fling(dt); W.update(dt, R); R.update(dt); e.beginActors(); W.draw(dt, R); V.draw(dt, gdt, R); X.update(dt, gdt); this.air.update(dt); this.air.draw(dt); e.endActors(); F.update(dt); this._stood(); this.spare?.show(e.fresh > 0); if (draw) e.render(dt); this.on.frame?.(dt, gdt);
   }
-  eat(g) { if (g.ev.length) { this.X.take(g.ev); for (const q of g.ev) if (q.k === 'road') this.W.d?.setDanger(true); else if (q.k === 'wave') this.W.d?.setDanger(true); else if (q.k === 'waveend') this.W.d?.setDanger(false); g.ev.length = 0; } }
+  eat(g) { if (!g.ev.length) return; const L = g.ev.splice(0); for (const q of L) if (q.k === 'road' || q.k === 'wave') this.W.d?.setDanger(true); else if (q.k === 'waveend') this.W.d?.setDanger(false); this.X.take(L); }
   // grass bows under the heroes
   _stood() { const g = this.g; if (!g) return; let k = g.heroes.length; for (const h of g.heroes) k = (k * 31 + h.c * 17 + h.r) | 0; if (k === this.stoodK) return; this.stoodK = k; const at = new Set(g.heroes.map((h) => h.c + h.r * COLS)); for (let r = 0; r < ROWS; r++) for (let c = 0; c < COLS; c++) this.W.stand(c, r, at.has(c + r * COLS)); }
 

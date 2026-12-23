@@ -3,7 +3,7 @@ import { HEROES, DUOS, stepCost, KIND_IDS } from '../data/heroes.js';
 import { MOBS, AFFIX, BOSS_OF, TRAITS } from '../data/mobs.js';
 import { CARD, newMods, drawCards } from '../data/cards.js';
 import { SPELLS } from '../data/meta.js';
-import { rng, clamp } from '../core/util.js';
+import { rng, clamp, oops } from '../core/util.js';
 import { Board, Path, tx, tz, HILL, key } from './board.js';
 import { kitOf } from './kits.js';
 import { actHero, setupHero, dropHero, strike, effects, HEROKILL, waveHelpers, holo } from './heroes.js';
@@ -259,16 +259,17 @@ export class Game {
   step() {
     if (this.phase === 'over') return; this.t += DT; this.tick++;
     if (this.phase === 'build') { if (this.wait > 0 && this.next) { this.wait -= DT; if (this.wait <= 0) { this.wait = 0; if (this.auto) this.startWave(); } } }
-    if (this.phase === 'wave') { this.waveT += DT; while (this.queue.length && this.queue[0].t <= this.waveT) this.spawnGroup(this.queue.shift()); }
+    if (this.phase === 'wave') { this.waveT += DT; while (this.queue.length && this.queue[0].t <= this.waveT) { const q = this.queue.shift(); try { this.spawnGroup(q); } catch (e) { oops('spawn ' + (q.type || q.id || ''), e); } } }
     for (const s in this.spellCd) if (this.spellCd[s] > 0) this.spellCd[s] -= DT; if (this.comboT > 0) { this.comboT -= DT; if (this.comboT <= 0) this.combo = 0; } if (this.stop > 0) this.stop -= DT; if (this.night > 0) this.night -= DT;
-    if (this.timers.length) { let w = 0; const T = this.timers, n = T.length; for (let i = 0; i < n; i++) { const q = T[i]; if (q.t <= this.t) q.f(); else T[w++] = q; } for (let i = n; i < T.length; i++) T[w++] = T[i]; T.length = w; }
+    if (this.timers.length) { let w = 0; const T = this.timers, n = T.length; for (let i = 0; i < n; i++) { const q = T[i]; if (q.t <= this.t) { try { q.f(); } catch (e) { oops('timer', e); } } else T[w++] = q; } for (let i = n; i < T.length; i++) T[w++] = T[i]; T.length = w; }
     this.knights = null; for (const m of this.mobs) if (m.def.g === 'protect') (this.knights = this.knights || []).push(m);
-    for (let i = 0; i < this.heroes.length; i++) actHero(this, this.heroes[i], DT); if (this.clones.length) { let w = 0; for (const c of this.clones) { c.life -= DT; if (c.life > 0 && (!c.owner || this.heroes.includes(c.owner))) { actHero(this, c, DT); this.clones[w++] = c; } else this.emit('unclone', { h: c }); } this.clones.length = w; }
+    for (let i = 0; i < this.heroes.length; i++) this.act1(this.heroes[i]); if (this.clones.length) { let w = 0; for (const c of this.clones) { c.life -= DT; if (c.life > 0 && (!c.owner || this.heroes.includes(c.owner))) { this.act1(c); this.clones[w++] = c; } else this.emit('unclone', { h: c }); } this.clones.length = w; }
     actShots(this, DT); actZones(this, DT); actUnits(this, DT); this.actMobs(); if (this.mods.lag) { this.lagT = (this.lagT || 0) + DT; if (this.lagT > 9 - Math.min(5, this.mods.lag * 2)) { this.lagT = 0; for (const m of this.mobs) this.hard(m, 'stun', 0.8); this.emit('lag', {}); } }
     if (this.mods.storm && this.mobs.length) { this.stormT = (this.stormT || 0) + DT; if (this.stormT > 4) { this.stormT = 0; for (let i = 0; i < this.mods.storm; i++) { let b = null; for (const m of this.mobs) if (!m.dead && !m.off && !m.dug && (!b || m.hp > b.hp)) b = m; if (b) { this.emit('bolt', { x: b.x, z: b.z, big: 1 }); this.hurt(b, this.power() * 6, 'shock', null, { area: 1 }); } } } }
     if (this.mods.bitey && this.mobs.length && this.tick % 45 === 0) { const [ex, ez] = this.board.end; let n = this.mods.bitey; this.near(ex, ez, 1.7, (m) => { if (n > 0) { n--; this.emit('cookiebite', { m }); this.hurt(m, this.power() * 3.2, 'sharp', null, { sure: 1 }); this.stun(m, 0.5); } }); }
     if (this.phase === 'wave' && !this.queue.length && !this.mobs.length && !this.hold) this.endWave();
   }
+  act1(h) { try { actHero(this, h, DT); } catch (e) { oops(`hero ${h.id} ${h.path}`, e); } }
   endWave() {
     this.phase = 'build'; const w = (this.ended = this.wave); let bonus = Math.round((this.wv.purse || 0) * (1 + this.mods.waveGold)); if (this.mods.loan > 0) { this.mods.loan--; bonus = 0; } if (this.mods.salary) bonus += this.mods.salary * this.heroes.length; this.earn(bonus, this.board.end[0], this.board.end[1], 1); if (this.mods.interest) this.earn(Math.min(60 + w * 4, this.gold * this.mods.interest), this.board.end[0], this.board.end[1]); this.stats.best = w; if (this.waveBites === 0) { this.stats.clean = (this.stats.clean || 0) + 1; if (this.mods.clean) this.mods.dmg *= 1 + this.mods.clean; } for (const h of this.heroes) HEROKILL.wave(this, h); if (this.has('granny', 1) && this.count('granny')) this.earn(15, this.board.end[0], this.board.end[1]);
     if (this.mods.mend && w % 2 === 0) this.heal(this.mods.mend);
@@ -276,31 +277,31 @@ export class Game {
     this.emit('waveend', { w, bonus, clean: this.waveBites === 0 }); if (this.last && w >= this.last) { this.phase = 'over'; this.won = true; this.emit('over', { won: true }); } else this.wait = this.restT ?? 22;
   }
   actMobs() {
-    const M = this.mobs, halt = this.stop > 0; for (const m of M) { m.haste = 1; if (m.veil > 0) m.veil -= DT; } for (const m of M) if (!m.dead && m.mute <= 0) { TRICK[m.def.g]?.aura?.(this, m); if (m.chief) this.near(m.x, m.z, 1.5, (q) => { if (q !== m) q.haste = Math.max(q.haste, 1.25); }); }
-    for (let i = 0; i < M.length; i++) {
-      const m = M[i]; if (m.dead) continue;
-      // nobody can be kept waiting forever: after a while a mob loses its temper, runs, and nothing holds it any more
-      m.life += DT; if (m.mad < 1 && m.life > (m.boss ? 120 : 75)) { if (!m.mad) this.emit('mad', { m }); m.mad = Math.min(1, m.mad + DT / 12); }
-      // time runs out on everything
-      if (m.poly) { m.poly.t -= DT; if (m.poly.t <= 0) { const p = m.poly; m.id = p.id; m.def = p.def; m.spd = p.spd; m.armor = p.armor; m.fly = p.fly; m.poly = null; this.emit('unpoly', { m }); } }
-      for (const f of HARD) if (m[f] > 0) { m[f] -= DT; if (m[f] <= 0) { m[f] = 0; if (f === 'lift') this.dropped(m); if (f === 'love') m.mate = null; } }
-      if (m.slowT > 0) { m.slowT -= DT; if (m.slowT <= 0) m.slow = 0; } if (m.tslowT > 0) { m.tslowT -= DT; if (m.tslowT <= 0) m.tslow = 0; } if (m.chill > 0) m.chill = Math.max(0, m.chill - DT * 0.25); if (m.dr > 0) m.dr = Math.max(0, m.dr - DT * 0.11); if (m.fear > 0) m.fear -= DT; if (m.fearCd > 0) m.fearCd -= DT; if (m.conf > 0) m.conf -= DT; if (m.wet > 0) m.wet -= DT; if (m.markT > 0) m.markT -= DT; if (m.vulnT > 0) m.vulnT -= DT; if (m.dblT > 0) m.dblT -= DT; if (m.gnd > 0) m.gnd -= DT; if (m.mute > 0) m.mute -= DT; if (m.laugh > 0) m.laugh -= DT; if (m.rev > 0) m.rev -= DT; if (m.rootCd > 0) m.rootCd -= DT; if (m.brkT > 0) { m.brkT -= DT; if (m.brkT <= 0) m.brk = 0; } if (m.amber > 0) m.amber -= DT; if (m.sick > 0) m.sick -= DT; if (m.off > 0) { m.off -= DT; if (m.off <= 0) { m.off = 0; } else continue; }
-      if (m.charm > 0) { m.charm -= DT; if (m.charm <= 0) { m.charm = 0; if (m.copy) { m.dead = true; this.emit('puff', { x: m.x, z: m.z, r: 0.5 }); continue; } this.emit('uncharm', { m }); } }
-      if (m.burnT > 0) { m.burnT -= DT; m.bk = (m.bk || 0) + DT; if (m.bk >= 0.25) { this.hurt(m, m.burn * m.bk, 'fire', m.burnH, { dot: 1 }); m.bk = 0; } if (m.burnT <= 0) { m.burn = 0; m.burnN = 0; } } if (m.dead) continue;
-      if (m.poisT > 0) { m.poisT -= DT; m.pk = (m.pk || 0) + DT; if (m.pk >= 0.25) { this.hurt(m, m.pois * m.pk, 'poison', m.poisH, { dot: 1, sure: 1 }); m.pk = 0; } if (m.poisT <= 0) { m.pois = 0; m.poisN = 0; } } if (m.dead) continue;
-      if (m.ageT > 0) { m.ageT -= DT; m.brk = Math.min(1, m.brk + DT * 0.3); m.brkT = 2; this.hurt(m, m.max * m.age * DT * (m.boss ? 0.12 : 1), 'true', m.ageH, { dot: 1 }); if (m.dead) continue; }
-      if (m.regen > 0 && m.burnT <= 0 && m.poisT <= 0) m.hp = Math.min(m.max, m.hp + m.max * m.regen * DT);
-      // three seconds of memory, for the turtle
-      if (this.tick % 15 === 0) { m.hist.push(m.d, m.dmg3); if (m.hist.length > 24) m.hist.splice(0, 2); m.dmg3 = 0; }
-      const T = TRICK[m.def.g]; m.still = 0; if (m.mute <= 0 && !halt && T?.tick && m.frz <= 0 && m.stun <= 0 && m.sleep <= 0) T.tick(this, m, DT); if (m.dead) continue;
-      let v = 0; const stuck = halt || m.frz > 0 || m.stun > 0 || m.root > 0 || m.sleep > 0 || m.dance > 0 || m.lift > 0 || m.love > 0 || m.amber > 0 || m.still || m.dead;
-      if (!stuck) { v = m.spd * this.mods.mobSpd * this.spdK * m.haste * (1 + 0.8 * m.mad); if (this.mods.panic && this.lives < 8) v *= 0.75; if (this.mods.fright && m.P.len - m.d < 4.5) v *= 1 - this.mods.fright; if (m.steady < 1) v *= 1 - m.slow * (1 - m.steady); v *= 1 - m.tslow; if (m.fat) v *= 0.72; if (this.mods.banana && !m.boss && this.R() < 0.0016 * this.mods.banana) { this.hard(m, 'stun', 0.9); this.emit('slip', { m }); } }
-      if (m.charm > 0) v = -Math.max(v, 0.5) * 0.9; else if ((m.fear > 0 || m.conf > 0) && m.mad < 1) v = -v * 0.75; if (m.held > 0 && m.charm <= 0 && v > 0 && m.mad < 1) v = 0; m.v = v; m.held = 0; m.d += v * DT; if (m.kb) { const s = Math.sign(m.kb) * Math.min(Math.abs(m.kb), DT * 5.5); if (!halt) { m.d += s; m.kb -= s; } } if (m.d < 0) { m.d = 0; if (m.charm > 0) { m.charm = 0; if (m.copy) { m.dead = true; this.emit('puff', { x: m.x, z: m.z, r: 0.5 }); continue; } } }
-      if (m.love > 0 || m.charm > 0) this.brawl(m); this.place_(m);
-      if (m.d >= m.P.len - 0.12 && m.charm <= 0 && this.trampN < this.mods.tramp && !m.boss) { this.trampN++; const x = m.x, z = m.z; m.d = 0; m.dr = 0; this.place_(m); this.emit('tramp', { m, x, z }); }
-      else if (m.d >= m.P.len - 0.12 && m.charm <= 0) { m.dead = true; m.ate = 1; if (m.id !== 'piggy') this.bite(m.bites, m); if (m.S.stolen) this.emit('robbed', { v: m.S.stolen }); this.emit('leak', { m }); }
-    }
+    const M = this.mobs, halt = this.stop > 0; for (const m of M) { m.haste = 1; if (m.veil > 0) m.veil -= DT; } for (const m of M) if (!m.dead && m.mute <= 0) { try { TRICK[m.def.g]?.aura?.(this, m); } catch (e) { oops('trick ' + m.id, e); } if (m.chief) this.near(m.x, m.z, 1.5, (q) => { if (q !== m) q.haste = Math.max(q.haste, 1.25); }); }
+    for (let i = 0; i < M.length; i++) if (!M[i].dead) try { this.actMob(M[i], halt); } catch (e) { M[i].dead = true; oops('mob ' + M[i].id, e); } // whoever breaks goes home, so the wave always ends
     let w = 0; for (let i = 0; i < M.length; i++) if (!M[i].dead) M[w++] = M[i]; M.length = w;
+  }
+  actMob(m, halt) {
+    // nobody can be kept waiting forever: after a while a mob loses its temper, runs, and nothing holds it any more
+    m.life += DT; if (m.mad < 1 && m.life > (m.boss ? 120 : 75)) { if (!m.mad) this.emit('mad', { m }); m.mad = Math.min(1, m.mad + DT / 12); }
+    // time runs out on everything
+    if (m.poly) { m.poly.t -= DT; if (m.poly.t <= 0) { const p = m.poly; m.id = p.id; m.def = p.def; m.spd = p.spd; m.armor = p.armor; m.fly = p.fly; m.poly = null; this.emit('unpoly', { m }); } }
+    for (const f of HARD) if (m[f] > 0) { m[f] -= DT; if (m[f] <= 0) { m[f] = 0; if (f === 'lift') this.dropped(m); if (f === 'love') m.mate = null; } }
+    if (m.slowT > 0) { m.slowT -= DT; if (m.slowT <= 0) m.slow = 0; } if (m.tslowT > 0) { m.tslowT -= DT; if (m.tslowT <= 0) m.tslow = 0; } if (m.chill > 0) m.chill = Math.max(0, m.chill - DT * 0.25); if (m.dr > 0) m.dr = Math.max(0, m.dr - DT * 0.11); if (m.fear > 0) m.fear -= DT; if (m.fearCd > 0) m.fearCd -= DT; if (m.conf > 0) m.conf -= DT; if (m.wet > 0) m.wet -= DT; if (m.markT > 0) m.markT -= DT; if (m.vulnT > 0) m.vulnT -= DT; if (m.dblT > 0) m.dblT -= DT; if (m.gnd > 0) m.gnd -= DT; if (m.mute > 0) m.mute -= DT; if (m.laugh > 0) m.laugh -= DT; if (m.rev > 0) m.rev -= DT; if (m.rootCd > 0) m.rootCd -= DT; if (m.brkT > 0) { m.brkT -= DT; if (m.brkT <= 0) m.brk = 0; } if (m.amber > 0) m.amber -= DT; if (m.sick > 0) m.sick -= DT; if (m.off > 0) { m.off -= DT; if (m.off <= 0) { m.off = 0; } else return; }
+    if (m.charm > 0) { m.charm -= DT; if (m.charm <= 0) { m.charm = 0; if (m.copy) { m.dead = true; this.emit('puff', { x: m.x, z: m.z, r: 0.5 }); return; } this.emit('uncharm', { m }); } }
+    if (m.burnT > 0) { m.burnT -= DT; m.bk = (m.bk || 0) + DT; if (m.bk >= 0.25) { this.hurt(m, m.burn * m.bk, 'fire', m.burnH, { dot: 1 }); m.bk = 0; } if (m.burnT <= 0) { m.burn = 0; m.burnN = 0; } } if (m.dead) return;
+    if (m.poisT > 0) { m.poisT -= DT; m.pk = (m.pk || 0) + DT; if (m.pk >= 0.25) { this.hurt(m, m.pois * m.pk, 'poison', m.poisH, { dot: 1, sure: 1 }); m.pk = 0; } if (m.poisT <= 0) { m.pois = 0; m.poisN = 0; } } if (m.dead) return;
+    if (m.ageT > 0) { m.ageT -= DT; m.brk = Math.min(1, m.brk + DT * 0.3); m.brkT = 2; this.hurt(m, m.max * m.age * DT * (m.boss ? 0.12 : 1), 'true', m.ageH, { dot: 1 }); if (m.dead) return; }
+    if (m.regen > 0 && m.burnT <= 0 && m.poisT <= 0) m.hp = Math.min(m.max, m.hp + m.max * m.regen * DT);
+    // three seconds of memory, for the turtle
+    if (this.tick % 15 === 0) { m.hist.push(m.d, m.dmg3); if (m.hist.length > 24) m.hist.splice(0, 2); m.dmg3 = 0; }
+    const T = TRICK[m.def.g]; m.still = 0; if (m.mute <= 0 && !halt && T?.tick && m.frz <= 0 && m.stun <= 0 && m.sleep <= 0) T.tick(this, m, DT); if (m.dead) return;
+    let v = 0; const stuck = halt || m.frz > 0 || m.stun > 0 || m.root > 0 || m.sleep > 0 || m.dance > 0 || m.lift > 0 || m.love > 0 || m.amber > 0 || m.still || m.dead;
+    if (!stuck) { v = m.spd * this.mods.mobSpd * this.spdK * m.haste * (1 + 0.8 * m.mad); if (this.mods.panic && this.lives < 8) v *= 0.75; if (this.mods.fright && m.P.len - m.d < 4.5) v *= 1 - this.mods.fright; if (m.steady < 1) v *= 1 - m.slow * (1 - m.steady); v *= 1 - m.tslow; if (m.fat) v *= 0.72; if (this.mods.banana && !m.boss && this.R() < 0.0016 * this.mods.banana) { this.hard(m, 'stun', 0.9); this.emit('slip', { m }); } }
+    if (m.charm > 0) v = -Math.max(v, 0.5) * 0.9; else if ((m.fear > 0 || m.conf > 0) && m.mad < 1) v = -v * 0.75; if (m.held > 0 && m.charm <= 0 && v > 0 && m.mad < 1) v = 0; m.v = v; m.held = 0; m.d += v * DT; if (m.kb) { const s = Math.sign(m.kb) * Math.min(Math.abs(m.kb), DT * 5.5); if (!halt) { m.d += s; m.kb -= s; } } if (m.d < 0) { m.d = 0; if (m.charm > 0) { m.charm = 0; if (m.copy) { m.dead = true; this.emit('puff', { x: m.x, z: m.z, r: 0.5 }); return; } } }
+    if (m.love > 0 || m.charm > 0) this.brawl(m); this.place_(m);
+    if (m.d >= m.P.len - 0.12 && m.charm <= 0 && this.trampN < this.mods.tramp && !m.boss) { this.trampN++; const x = m.x, z = m.z; m.d = 0; m.dr = 0; this.place_(m); this.emit('tramp', { m, x, z }); }
+    else if (m.d >= m.P.len - 0.12 && m.charm <= 0) { m.dead = true; m.ate = 1; if (m.id !== 'piggy') this.bite(m.bites, m); if (m.S.stolen) this.emit('robbed', { v: m.S.stolen }); this.emit('leak', { m }); }
   }
   // a mob on our side (or in love) stands in the way of the others, and a charmed one hits them
   brawl(m) { let n = 0; for (const q of this.mobs) { if (q === m || q.dead || q.charm > 0 || q.love > 0 || (q.fly > 0.3 && !(m.fly > 0.3)) || q.def.g === 'hop') continue; if ((q.x - m.x) ** 2 + (q.z - m.z) ** 2 < 0.2 && n < 6) { n++; if (q.steady < 1 && !q.boss) q.held = 1; if (m.charm > 0) { m.fight = this.t; this.hurt(q, Math.min(m.max * 0.4, m.charmD) * DT * (q.boss ? 0.5 : 1), 'smash', m.charmH, { dot: 1, ally: 1 }); this.hurt(m, Math.min(m.max * 0.08, m.charmD * 0.5) * DT, 'true', null, { dot: 1, ally: 1 }); if (m.dead) return; if (m.charmS && !q.boss && this.R() < 0.012) { this.charm(q, m.charm * 0.8, m.charmH); q.charmS = 1; } } } } }

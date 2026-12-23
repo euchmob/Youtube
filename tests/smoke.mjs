@@ -8,6 +8,7 @@ import { SPELL_IDS } from '../docs/js/data/meta.js';
 import { MAPS, ARENAS } from '../docs/js/data/levels.js';
 import { levelWaves, endlessWaves, WAVES } from '../docs/js/sim/waves.js';
 import { tx, tz } from '../docs/js/sim/board.js';
+globalThis.STRICT = 1; // a slip that players would never notice is an error here
 
 const PATHS = ['', 'L', 'R', 'LL', 'LR', 'RL', 'RR', 'LLL', 'LLR', 'LRL', 'LRR', 'RLL', 'RLR', 'RRL', 'RRR'], what = process.argv[2] || 'all'; let bad = 0; const fail = (...a) => { bad++; console.log('FAIL', ...a); };
 export const wave1 = (list) => (w) => ({ w, groups: list.map((g, i) => ({ n: 6, gap: 0.8, delay: i * 1.5, hp: 1, bounty: 5, path: 0, ...g })), tag: 'test', purse: 50 });
