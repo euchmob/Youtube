@@ -1,0 +1,6 @@
+<!doctype html><body><script type="module">
+import {Fox2D,W,H} from './fox2d.js'; import * as S from './styles.js';
+Fox2D.prototype.wind=function(C){ if(C.w!==undefined)return C.w; let a=0; for(let i=0;i<C.length;i++){const p=C[i],q=C[(i+1)%C.length];a+=p[0]*q[1]-q[0]*p[1];} return C.w=a>0?1:-1; };
+window.frame=(s,q,k)=>{ const st=S[s],c=document.createElement('canvas'); c.width=W*k;c.height=H*k; const x=c.getContext('2d'); x.scale(k,k); const F=new Fox2D(st); F.k=k; F.draw(x,q); if(st.post)st.post(c,x,k); return (s==='pixel'?st.small:c).toDataURL('image/png'); };
+document.title='ok';
+</script>

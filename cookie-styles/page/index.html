@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<title>פוקסי: בחירת סגנון</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<style>
+@font-face{font-family:Fredoka;src:url(fonts/fredoka-he.woff2) format('woff2');font-weight:300 700;unicode-range:U+0590-05FF,U+200E-200F,U+20AA,U+FB1D-FB4F}
+@font-face{font-family:Fredoka;src:url(fonts/fredoka-la.woff2) format('woff2');font-weight:300 700}
+html,body{margin:0;height:100%;overflow:hidden;background:#24102e;color:#fff;font:500 16px Fredoka,system-ui,sans-serif;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
+canvas{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none}
+.top{position:fixed;inset-inline:0;top:0;padding:calc(12px + env(safe-area-inset-top)) 14px 0;display:flex;justify-content:space-between;align-items:flex-start;gap:10px;pointer-events:none}
+.name{background:#2b1236e6;border-radius:18px;padding:9px 16px 10px;max-width:62vw}
+.name b{font-weight:700;font-size:21px;line-height:1.1;display:block}.name span{font-size:14px;opacity:.85;line-height:1.25;display:block;margin-top:2px}
+.views{display:flex;background:#2b1236e6;border-radius:18px;padding:4px;pointer-events:auto}
+.views button,.chips button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
+.views button{padding:0 12px;height:44px;border-radius:14px;font-size:15px}.views [aria-pressed=true]{background:#ffcb4d;color:#3a1430;font-weight:600}
+.chips{position:fixed;inset-inline:0;bottom:0;display:flex;gap:8px;overflow-x:auto;padding:10px 14px calc(12px + env(safe-area-inset-bottom));scrollbar-width:none;touch-action:pan-x}
+.chips::-webkit-scrollbar{display:none}.chips button{flex:none;width:92px;background:#2b1236e6;border-radius:18px;padding:6px 4px 8px;font-size:14px;line-height:1.1;position:relative;box-shadow:inset 0 0 0 2px #ffffff1f}
+.chips img{display:block;height:68px;width:84px;object-fit:contain;margin:0 auto 4px}.chips i{position:absolute;top:5px;inset-inline-start:7px;font-style:normal;font-weight:700;font-size:15px;background:#ffffff26;border-radius:9px;min-width:20px;text-align:center;line-height:20px}
+.chips [aria-pressed=true]{box-shadow:inset 0 0 0 3px #ffcb4d;background:#4a2458}
+.chips button:first-child{margin-inline-start:auto}.chips button:last-child{margin-inline-end:auto}
+button:focus-visible{outline:3px solid #ffcb4d;outline-offset:2px}
+.load{position:fixed;inset:0;background:#24102e;display:grid;place-content:center;gap:16px;text-align:center;font-size:20px;transition:opacity .4s;z-index:3}.load.bye{opacity:0;pointer-events:none}
+.bar{width:220px;height:12px;border-radius:9px;background:#ffffff22;overflow:hidden;margin:auto}.bar i{display:block;height:100%;background:#ffcb4d;transform-origin:right;transform:scaleX(0);transition:transform .2s}
+@media (max-width:560px){.name{max-width:none;padding:12px 14px}.name b{font-size:18px;white-space:nowrap}.name span{display:none}.views button{padding:0 9px}}
+@media (max-height:430px){.chips button{width:76px;font-size:13px}.chips img{height:46px}}
+.tags i{position:fixed;left:0;top:0;width:28px;margin:-34px 0 0 -14px;font:700 17px/28px Fredoka,system-ui,sans-serif;text-align:center;color:#3a1430;border-radius:14px;background:#ffcb4d;box-shadow:0 2px 6px #0006;pointer-events:none}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div class="top"><div class="name" aria-live="polite"><b></b><span></span></div><div class="views" role="group" aria-label="מרחק המצלמה"><button data-v="near">מקרוב</button><button data-v="mid">רגיל</button><button data-v="far">רחוק</button><button data-v="all">כולם</button></div></div>
+<div class="chips" role="group" aria-label="סגנונות"></div>
+<div class="tags" dir="ltr" aria-hidden="true"></div>
+<div class="load"><div>מעירים את פוקסי</div><div class="bar"><i></i></div></div>
+<script type="module">
+import { Lab, STYLES } from './js/lab.js';
+const $ = (q) => document.querySelector(q), Q = new URLSearchParams(location.search), IDS = Object.keys(STYLES), lab = new Lab($('#c')), S = lab.stage; window.lab = lab;
+const ABOUT = { comic: 'קו דיו עבה וצבעים חזקים. דמות מצוירת בעולם תלת־ממד.', anime: 'עיניים גדולות, צללים חדים ואור על הקצוות.', story: 'משיכות מכחול של גואש, כמו ספר ילדים.', paper: 'שכבות של נייר גזור עם צל אמיתי ומסגרת מדבקה.', pixel: 'פיקסלים גדולים, משחק רטרו בעולם תלת־ממד.', toon: 'פרווה אמיתית ועיניים גדולות, כמו בסרט אנימציה.', real: 'שועלה אמיתית: פרווה, בד, עור ועץ.', now: 'הדמות כמו שהיא היום, להשוואה.' };
+let cur = null, view = Q.get('v') || 'mid';
+const size = () => { const w = innerWidth, h = innerHeight; lab.e.resize(w, h); S.R.frame([10, 10, 76, h < 430 ? 84 : 124]); if (lab.main) look(view, true); if (lab.row.length) lab.place(); };
+function look(v, now) {
+  view = v; const R = S.R, m = lab.main, e = lab.e, tall = e.w < e.h_; for (const b of document.querySelectorAll('.views button')) b.setAttribute('aria-pressed', b.dataset.v === v); const y = S.W.y(m.x0 ? m.x0[0] : m.x, m.x0 ? m.x0[1] : m.z), x = m.x0 ? m.x0[0] : m.x, z = m.x0 ? m.x0[1] : m.z, yaw = now ? R.to.yaw : R.to.yaw, sy = 0.06;
+  if (v === 'far') { R.reset(now); if (tall) R.set({ x, z, dist: R.home.dist * 0.62 }, now); } else if (v === 'all') R.set({ x: tall ? 0.1 : 0.57, z: tall ? 3.7 : 3.1, y: 0.45, dist: tall ? 9.6 * e.h_ / e.w : Math.max(6, 18.6 * e.h_ / e.w), pitch: tall ? 0.86 : 0.42, yaw: 0, sx: 0, sy }, now); else R.set({ x, z, y: y + (v === 'near' ? 0.52 : 0.42), dist: (v === 'near' ? 3.6 : 7.2) * (tall ? 1.12 : 1), pitch: v === 'near' ? 0.36 : 0.62, yaw, sx: 0, sy }, now);
+}
+async function pick(id) { cur = id; for (const b of document.querySelectorAll('.chips button')) b.setAttribute('aria-pressed', b.dataset.s === id); $('.name b').textContent = STYLES[id].n; $('.name span').textContent = ABOUT[id]; if (view === 'all') await setView('mid'); await lab.pick(id); }
+async function setView(v) { if (v === 'all') { await lab.line(IDS); $('.name b').textContent = 'כל הסגנונות'; $('.name span').textContent = 'לחצו על שועלה כדי לראות אותה לבד.'; for (const b of document.querySelectorAll('.chips button')) b.setAttribute('aria-pressed', false); } else if (lab.row.length) { lab.unline(); if (cur) { $('.name b').textContent = STYLES[cur].n; $('.name span').textContent = ABOUT[cur]; for (const b of document.querySelectorAll('.chips button')) b.setAttribute('aria-pressed', b.dataset.s === cur); } } look(v); }
+IDS.forEach((id, i) => { const b = document.createElement('button'); b.dataset.s = id; b.innerHTML = `${id === 'now' ? '' : `<i>${i + 1}</i>`}<img alt="" src="spr/t-${id}.webp">${STYLES[id].n}`; b.onclick = () => pick(id); $('.chips').append(b); });
+for (const b of document.querySelectorAll('.views button')) b.onclick = () => setView(b.dataset.v);
+size(); addEventListener('resize', size);
+await lab.open((f) => { $('.bar i').style.transform = `scaleX(${f})`; }); S.attach($('#c'), (e) => [e.clientX, e.clientY]); S.tap = (x, y) => { if (!lab.row.length) return; let best = null, d0 = 70; for (const h of lab.row) { const p = S.R.screen(h.x, S.W.y(h.x, h.z) + 0.5, h.z), d = Math.hypot(p[0] - x, p[1] - y); if (d < d0) { d0 = d; best = h; } } if (best) pick(best.style); }; size(); { const v = view; view = 'mid'; await pick(Q.get('s') || 'comic'); await setView(v); } look(view, true);
+const tags = $('.tags'); S.on.frame = () => { if (tags.children.length !== lab.row.length) { tags.replaceChildren(...lab.row.map((h, i) => { const b = document.createElement('i'); b.textContent = h.style === 'now' ? '★' : i + 1; return b; })); } lab.row.forEach((h, i) => { const p = S.R.screen(h.x, S.W.y(h.x, h.z) + 1.22, h.z); tags.children[i].style.transform = `translate(${p[0].toFixed(1)}px,${p[1].toFixed(1)}px)`; }); };
+let last = 0, slow = 0, n = 0; const loop = (t) => { const raw = last ? (t - last) / 1000 : 0.016, dt = Math.min(0.05, raw); last = t;
+  if (raw < 0.4 && !window.hold) { slow += raw; if (++n === 90) { if (slow / n > 0.029 && lab.e.q > 0 && !Q.has('q')) { lab.e.setQuality(lab.e.q - 1); } n = slow = 0; } } // a phone that cannot keep up gets a lighter picture
+  if (!document.hidden && !window.hold) lab.tick(dt); requestAnimationFrame(loop); }; requestAnimationFrame(loop); $('.load').classList.add('bye'); document.title = document.title; window.ready = 1;
+</script>
+</body>
+</html>
