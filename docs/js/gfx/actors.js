@@ -66,9 +66,9 @@ export class Spare {
   show(on) { for (const m of this.m) m.visible = on; }
 }
 export class Batch {
-  constructor(eng, v, o = {}) { this.eng = eng; this.v = v; this.b = v.b; this.pose = new Pose(v.n); this.fx = new Fx(); this.hi = new Rows(eng, v, 0, o.cap || 2); this.lo = new Rows(eng, v, 1, o.cap || 4); if (o.noShadow) this.hi.noShadow = this.lo.noShadow = true; this.still = !!o.still; this.h = v.hi[1]; this.age = 0; this.lk = Math.min(1, Math.max(0.3, v.tris / 9000)); }
+  constructor(eng, v, o = {}) { this.eng = eng; this.v = v; this.b = v.b; this.pose = new Pose(v.n); this.fx = new Fx(); this.hi = new Rows(eng, v, 0, o.cap || 2); this.lo = new Rows(eng, v, 1, o.cap || 4); if (o.noShadow) this.hi.noShadow = this.lo.noShadow = true; this.still = !!o.still; this.h = Math.max(v.hi[1], 0.6 * Math.max(v.hi[0] - v.lo[0], v.hi[2] - v.lo[2])); this.age = 0; this.lk = Math.min(1, Math.max(0.3, v.tris / (v.model.h.prop ? 18000 : 9000))); }
   begin() { if (this.still) return; this.hi.n = this.lo.n = 0; }
-  // pose and fx are filled in by the caller first
+  // pose and fx are filled in by the caller first. h: how big it looks, so that a plate or a rug, which is wide but not high, is not drawn poor from near
   add(x, y, z, yaw, scale, tx = 0, tz = 0, close = false) { const e = this.eng, near = close || e.pixels(x, y, z, this.h * scale) > e.lodPx * this.lk, R = near ? this.hi : this.lo; const off = R.next(); writeActor(R.data, off, this.v, this.pose, x, y, z, yaw, scale, this.fx, tx, tz); return near; }
   end() { if (this.still) return; this.hi.end(); this.lo.end(); this.age = this.hi.n + this.lo.n ? 0 : this.age + 1; }
   seal() { this.still = false; this.end(); this.still = true; }

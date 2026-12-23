@@ -1,7 +1,9 @@
 // Scenery starts here: a still thing that stands on the ground, one unit is one tile.
 export { C, S, TAU, ring, shapes, spline, P, limbs, eyes, smile, rig, mob } from '../mobs/_kit.mjs'; import { FACE } from '../body.mjs'; import { P } from '../props.mjs';
 const C = Math.cos, S = Math.sin;
-export const R = (pal, f, { res = 0.02, err = 0.0046, lod = 0.42, bones, ...meta } = {}) => (m) => { m.o = { ...m.o, res, err, lod }; Object.assign(m.meta, { prop: 1, ...meta }); m.pal({ ...FACE, ...pal }); if (bones) for (const [n, p, x, y, z] of bones) m.bone(n, p, x, y, z); f(m.g('a', { k: 0.02 }), m); };
+// The eye can come right up to everything, so the near version is made much finer than what is needed from the usual distance; the far one stays light.
+const FINE = 0.6;
+export const R = (pal, f, { res = 0.02, err = 0.0046, lod = 0.42, fine = FINE, bones, ...meta } = {}) => (m) => { m.o = { ...m.o, res: res * fine, err: err * fine * 0.9, lod: lod * fine * 0.9, errFar: err * 9 }; Object.assign(m.meta, { prop: 1, ...meta }); m.pal({ ...FACE, ...pal }); if (bones) for (const [n, p, x, y, z] of bones) m.bone(n, p, x, y, z); f(m.g('a', { k: 0.02 }), m); };
 // a bumpy boulder made of a few lumps
 export const lump = (g, b, L, s, nz) => { for (const [x, y, z, a, c = a, d = a] of L) g.ball(b, [x, y, z], [a, c, d], s, { nz }); return g; };
 // a room cut open, seen from +z. sq: square walls

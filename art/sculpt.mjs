@@ -60,6 +60,11 @@ export class Group {
     const iv = p.inv || [1, 0, 0, 0, 1, 0, 0, 0, 1], k = 1 / S; if (p.type === CONE) { const q = p.prm; p.prm = [...X(q.slice(0, 3)), ...X(q.slice(3, 6)), q[6] * S, q[7] * S]; } else { const o = []; for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) o.push((iv[i * 3] * F[j * 3] + iv[i * 3 + 1] * F[j * 3 + 1] + iv[i * 3 + 2] * F[j * 3 + 2]) * k); p.inv = o; const q = p.prm; if (p.type === ELL) p.prm = [q[0] * S, q[1] * S, q[2] * S, q[3], q[4] / S]; else if (p.type === BOX) p.prm = [q[0] * S, q[1] * S, q[2] * S, q[3] * S, q[4]]; else if (p.type === CYL) p.prm = q.map((v) => v * S); else if (p.type === TOR) p.prm = [q[0] * S, q[1] * S, q[2], q[3], q[4]]; else if (p.type === POLY) { p.prm = [q[0] * S, q[1] * S, q[2] * S, q[3] / S]; const V = Float64Array.from(p.poly); let i = 0; while (i < V.length) { const n = V[i]; for (let j = 1; j <= n * 2; j++) V[i + j] *= S; i += n * 2 + 1; } p.poly = V; } else { const f = p.fn; p.fn = (a, b, c) => f(a / S, b / S, c / S) * S; } }
     p.R *= S; p.k *= S; if (p.kc > 0) p.kc *= S; p.w *= S; if (p.nz) p.nz = [p.nz[0] * S, p.nz[1], p.nz[2]]; return p;
   }
+  // A flame gets a bone of its own, right where it stands: many on one bone would circle around each other. One that leans only flickers and never turns.
+  lick(bone, c = [0, 0, 0]) {
+    if (!bone.startsWith('fl_')) return bone; const { F, P } = this.T || { F: [1, 0, 0, 0, 1, 0, 0, 0, 1], P: [0, 0, 0] }, up = abs(F[4]) / hypot(F[1], F[4], F[7]), from = this._bn(bone), L = this.m.licks, name = `${up > 0.96 ? 'fl' : 'fs'}_${from.slice(3)}~${L.length}`;
+    L.push([name, from, [0, 1, 2].map((i) => F[i * 3] * c[0] + F[i * 3 + 1] * c[1] + F[i * 3 + 2] * c[2] + P[i])]); return name;
+  }
   _raw(fn) {
     const T = this.T; if (!T) { this.raw.push(fn); return; } const { F, P, S, flip } = T;
     this.raw.push((out) => { const w = { get n() { return out.n; }, v: (x, y, z, a, b, c, ...r) => out.v(F[0] * x + F[1] * y + F[2] * z + P[0], F[3] * x + F[4] * y + F[5] * z + P[1], F[6] * x + F[7] * y + F[8] * z + P[2], (F[0] * a + F[1] * b + F[2] * c) / S, (F[3] * a + F[4] * b + F[5] * c) / S, (F[6] * a + F[7] * b + F[8] * c) / S, ...r), t: (a, b, c) => (flip ? out.t(a, c, b) : out.t(a, b, c)) }; fn(w); });
@@ -178,7 +183,7 @@ export const COMMON = {};
 export class Model {
   // copy bones to another place: heads, arms, wings. eyeL + '2' -> eye2L
   clone(names, sfx, t, parent) { const s = t.s ?? 1, R = t.r ? rotInv(t.r) : [1, 0, 0, 0, 1, 0, 0, 0, 1], p = t.p || [0, 0, 0], nm = (n) => (/[LR]$/.test(n) ? n.slice(0, -1) + sfx + n.slice(-1) : n + sfx); for (const n of names) { const b = this.bones[this.b(n)], v = b.p, q = [0, 1, 2].map((i) => (R[i] * v[0] + R[3 + i] * v[1] + R[6 + i] * v[2]) * s + p[i]), pn = this.bones[b.parent]?.name; this.bone(nm(n), names.includes(pn) ? nm(pn) : parent || pn, ...q); } return (n) => (names.includes(n) ? nm(n) : n); }
-  constructor(id, o = {}) { this.id = id; this.o = o; this.bones = []; this.bi = {}; this.si = {}; this.slots = []; this.groups = []; this.meta = {}; this.bone('root', null, 0, 0, 0); this.pal({ eyeW: ['#ffffff', { r: 0.12, g: 1 }], iris: ['#4a7bd0', { r: 0.1 }], pupil: ['#0c0a14', { r: 0.05 }], shine: ['#ffffff', { r: 0.2, e: 0.9 }] }); }
+  constructor(id, o = {}) { this.id = id; this.o = o; this.bones = []; this.bi = {}; this.si = {}; this.slots = []; this.groups = []; this.licks = []; this.meta = {}; this.bone('root', null, 0, 0, 0); this.pal({ eyeW: ['#ffffff', { r: 0.12, g: 1 }], iris: ['#4a7bd0', { r: 0.1 }], pupil: ['#0c0a14', { r: 0.05 }], shine: ['#ffffff', { r: 0.2, e: 0.9 }] }); }
   bone(name, parent, x, y, z) { let i = this.bi[name]; if (i === undefined) { i = this.bi[name] = this.bones.length; this.bones.push({ name }); } else if (this.bones[i].p) throw Error('bone twice: ' + name); const p = parent === null ? -1 : this.b(parent); Object.assign(this.bones[i], { parent: p, p: [x, y, z] }); return this; }
   // { name: [parent, x, y, z], armL: [...] } - names ending in L are mirrored to R when asked
   rig(o) { for (const k in o) { const [p, x, y, z, m] = o[k]; this.bone(k, p, x, y, z); if (m) this.bone(k.slice(0, -1) + 'R', /L$/.test(p) ? p.slice(0, -1) + 'R' : p, -x, y, z); } return this; }
@@ -309,13 +314,19 @@ function islands(ix, nv) {
   const up = Int32Array.from({ length: nv }, (_, i) => i), top = (a) => { while (up[a] !== a) a = up[a] = up[up[a]]; return a; }, by = new Map(); for (let i = 0; i < ix.length; i += 3) { const a = top(ix[i]); up[top(ix[i + 1])] = a; up[top(ix[i + 2])] = a; }
   for (let i = 0; i < ix.length; i += 3) { const r = top(ix[i]); let L = by.get(r); if (!L) by.set(r, (L = [])); L.push(ix[i], ix[i + 1], ix[i + 2]); } return [...by.values()].map((L) => Uint32Array.from(L));
 }
+// A part that turns all the way round (see js/gfx/auto.js) is a body of its own: melted together with something that stands still, the clay between them would be wrung like a cloth.
+const TURNS = /^(s[xyz]|o[xyz]|orb|f[ls])_/;
+function bodies(m, P) {
+  const fam = (i) => { for (; i >= 0; i = m.bones[i].parent) if (TURNS.test(m.bones[i].name)) return i; return -1; }, F = [...new Set(P.filter((p) => p.op === ADD).map((p) => fam(p.bone)))]; if (F.length < 2) return [P];
+  return F.map((f) => { const had = new Set(); return P.filter((p) => (p.op === ADD ? fam(p.bone) === f && !!had.add(p.cl || 0).add('any') : had.has(p.cl || 'any'))); }); // cuts and paint work on every body that was there before them
+}
 // bake one group into plain arrays. occ = everything around it that can shade it
 function bakeGroup(m, g, occ, o) {
   const V = { p: [], n: [], s: [], b: [], w: [], n0: 0 }, idx = [[], []], size = o.size || 1, lod = o.lod ?? 0.3, nS = m.slots.length, nB = m.bones.length;
   const put = (x, y, z, nx, ny, nz, s0, s1, t, b0, b1, w) => { V.p.push(x, y, z); V.n.push(nx, ny, nz); V.s.push(s0, s1, t); V.b.push(b0, b1, w); return V.n0++; };
   // parts that touch are one mesh: split the clay into islands of shapes only if asked
-  if (g.P.length) {
-    const res = g.o.res || o.res || 0.012, M = mesh(g.P, res), nv = M.pos.length / 3 || (() => { throw Error(`${m.id}/${g.name}: nothing to show`); })(), nrm = new Float32Array(nv * 3), at = new Float32Array(nv * 6), ws = new Float64Array(nS), wb = new Float64Array(nB), G = [0, 0, 0], info = [], q = [0, 0, 0];
+  if (g.P.length) for (const P of bodies(m, g.P)) {
+    const res = g.o.res || o.res || 0.012, M = mesh(P, res), nv = M.pos.length / 3 || (() => { throw Error(`${m.id}/${g.name}: nothing to show`); })(), nrm = new Float32Array(nv * 3), at = new Float32Array(nv * 6), ws = new Float64Array(nS), wb = new Float64Array(nB), G = [0, 0, 0], info = [], q = [0, 0, 0];
     for (let i = 0; i < nv; i++) {
       const x = M.pos[i * 3], y = M.pos[i * 3 + 1], z = M.pos[i * 3 + 2]; M.F.grad(x, y, z, M.vl[i], G, res * (g.o.ne || 0.3)); nrm.set(G, i * 3); M.F.skin(x, y, z, M.vl[i], ws, wb); const s = [...top2(ws, q)], b = [...top2(wb, q)]; info.push([s, b]);
       // a fake colour per paint, so that borders between paints survive the diet
@@ -324,7 +335,7 @@ function bakeGroup(m, g, occ, o) {
     const err = (g.o.err ?? o.err ?? 0.0031) * (g.o.es || 1), tc = g.o.nl ?? 0.016, cw = g.o.cw ?? 0.3, A = [tc, tc, tc, cw, cw, cw];
     const [i0] = MeshoptSimplifier.simplifyWithAttributes(M.tri, M.pos, 3, at, 6, A, null, 60, err, ['ErrorAbsolute', 'Prune']);
     // Seen from afar the colours matter more than the form: a bee must keep its stripes. Every loose piece is thinned by itself, or the small ones (an eye, a button) would be the first to vanish.
-    const i1 = Uint32Array.from(islands(i0, nv).flatMap((ix) => { let size = 0; for (let k = 0; k < 3; k++) { let lo = 9e9, hi = -9e9; for (const v of ix) { const q = M.pos[v * 3 + k]; if (q < lo) lo = q; if (q > hi) hi = q; } size = max(size, hi - lo); } return [...MeshoptSimplifier.simplifyWithAttributes(ix, M.pos, 3, at, 6, [tc, tc, tc, cw * 3, cw * 3, cw * 3], null, min(ix.length, max(24, floor((ix.length * lod) / 3) * 3)), min(err * 9, size * 0.14), ['ErrorAbsolute'])[0]]; }));
+    const i1 = Uint32Array.from(islands(i0, nv).flatMap((ix) => { let size = 0; for (let k = 0; k < 3; k++) { let lo = 9e9, hi = -9e9; for (const v of ix) { const q = M.pos[v * 3 + k]; if (q < lo) lo = q; if (q > hi) hi = q; } size = max(size, hi - lo); } return [...MeshoptSimplifier.simplifyWithAttributes(ix, M.pos, 3, at, 6, [tc, tc, tc, cw * 3, cw * 3, cw * 3], null, min(ix.length, max(24, floor((ix.length * lod) / 3) * 3)), min(o.errFar ?? err * 9, size * 0.14), ['ErrorAbsolute'])[0]]; }));
     const map = new Map(), use = (ix, L) => { for (const v of ix) { let t = map.get(v); if (t === undefined) { const [s, b] = info[v]; t = put(M.pos[v * 3], M.pos[v * 3 + 1], M.pos[v * 3 + 2], nrm[v * 3], nrm[v * 3 + 1], nrm[v * 3 + 2], s[0], s[1], s[2], b[0], b[1], 1 - b[2]); map.set(v, t); } L.push(t); } };
     use(i0, idx[0]); use(i1, idx[1]);
   }
@@ -352,6 +363,7 @@ function cached(ix) { if (!ix.length) return ix; const C = Uint32Array.from(ix),
 // whole model -> { header, chunks }
 export function bake(m, o = {}) {
   o = { ...m.o, ...o }; const anc = (g, h) => !h.node || (g.node && g.node.startsWith(h.node)) || h.node === g.node; const G = [], box = box3(), cache = new Map();
+  for (const [name, from, p] of m.licks.splice(0)) m.bone(name, m.bones[m.bones[m.b(from)].parent]?.name || 'root', ...p);
   for (const g of m.groups) {
     if (!g.P.length && !g.raw.length) continue; const key = g.node, hid = new Set(); for (const h of m.groups) if (anc(g, h) && h.o.hide) h.o.hide.forEach((n) => hid.add(n)); for (let i = 1; i <= g.node.length; i++) m.meta.nodes?.[g.node.slice(0, i)]?.hide?.forEach((n) => hid.add(n));
     let occ = cache.get(key); if (!occ) { const P = m.groups.filter((h) => anc(g, h) && !hid.has(h.name) && !h.o.noOcc).flatMap((h) => h.P); occ = P.length ? new Coarse(P) : { at: () => 1 }; cache.set(key, occ); }
