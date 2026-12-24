@@ -1,17 +1,17 @@
 <!doctype html><meta charset="utf-8"><script type="module">
-import { Px, frame, mframe, FRAMES, MFRAMES } from './kit.js';
+import { Px, frame, mframe, FRAMES, MFRAMES, MRUN } from './kit.js';
 const b64 = (u) => { let s = ''; for (let i = 0; i < u.length; i += 32768) s += String.fromCharCode(...u.subarray(i, i + 32768)); return btoa(s); };
 // every picture of one figure. forms: { name: drawing variant }. gives back the numbers and the dots (one byte each, 0 = nothing)
 window.bake = async (kind, id, forms, o = {}) => {
   const P = new Px(o.px), all = kind === 'heroes' ? (await import(`./heroes/${id}.js`)).default : (await import(`./${kind}/all.js`)).default[id]; if (!all) throw new Error('nobody called ' + id);
-  const D = typeof all === 'function' && all.prototype?.draw ? new all(P) : null, seen = new Map(), F = [], bytes = [], pals = [], out = {}, n = kind === 'heroes' ? FRAMES : o.n || MFRAMES; let size = 0;
+  const D = typeof all === 'function' && all.prototype?.draw ? new all(P) : null, seen = new Map(), F = [], bytes = [], pals = [], out = {}, n = kind === 'heroes' ? FRAMES : o.n || (kind === 'mobs' || /walk|quad|hop/.test(o.mv?.mv) ? MRUN : MFRAMES); let size = 0;
   for (const name in forms) {
-    P.fresh(); const f = forms[name], L = [], pics = []; for (let v = 0; v < (o.back ? 2 : 1); v++) for (let i = 0; i < n; i++) { P.begin(kind === 'heroes' ? frame(i, f) : mframe(i, v === 1)); if (D) D.draw(f, P.q); else all(P, P.q, f); const q = P.small(), [x0, y0, x1, y1] = q.box; if (x1 <= x0) throw new Error(`${id} ${name} ${i} is empty`); if (x0 < 1 || y0 < 1 || x1 > P.W - 1 || y1 > P.H - 1) console.log(`${id} ${name} ${i} touches the edge ${q.box}`); pics.push({ D: q.img.data, x0, y0, w: x1 - x0, h: y1 - y0 }); }
+    P.fresh(); const f = forms[name], L = [], pics = []; for (let v = 0; v < (o.back ? 2 : 1); v++) for (let i = 0; i < n; i++) { P.begin(kind === 'heroes' ? frame(i, f, id) : mframe(i, v === 1, o.mv)); if (D) D.draw(f, P.q); else all(P, P.q, f); const q = P.small(), [x0, y0, x1, y1] = q.box; if (x1 <= x0) throw new Error(`${id} ${name} ${i} is empty`); if (x0 < 1 || y0 < 1 || x1 > P.W - 1 || y1 > P.H - 1) console.log(`${id} ${name} ${i} touches the edge ${q.box}`); pics.push({ D: q.img.data, x0, y0, w: x1 - x0, h: y1 - y0 }); }
     const map = new Map(), cols = [], bare = new Set(P.bare), pi = pals.length; for (const q of pics) { const u = new Uint8Array(q.w * q.h); for (let j = 0; j < q.h; j++) for (let i = 0; i < q.w; i++) { const k = ((q.y0 + j) * P.W + q.x0 + i) * 4; if (!q.D[k + 3]) continue; const c = (q.D[k] << 16) | (q.D[k + 1] << 8) | q.D[k + 2]; let t = map.get(c); if (t === undefined) { map.set(c, (t = cols.length)); const s = '#' + (c + (1 << 24)).toString(16).slice(1); cols.push(bare.has(s) && s !== '#ffffff' ? s + '*' : s); } if (t > 254) throw new Error('too many colours: ' + id); u[j * q.w + i] = t + 1; }
       const key = pi + '|' + q.w + '|' + (q.x0 - P.cx) + '|' + q.y0 + '|' + b64(u); let at = seen.get(key); if (at === undefined) { at = F.length; seen.set(key, at); F.push([q.w, q.h, q.x0 - P.cx, P.H - P.fy - q.y0, pi]); bytes.push(u); size += u.length; } L.push(at); }
     pals.push(cols.join('')); out[name] = L;
     if (kind === 'heroes') { // where the shots leave: the foremost dots of the picture in which it lets go
-      const q = pics[12], T = []; for (let i = q.w - 1; i >= 0 && T.length < 6; i--) for (let j = 0; j < q.h; j++) if (q.D[((q.y0 + j) * P.W + q.x0 + i) * 4 + 3]) T.push(q.y0 + j); T.sort((a, b) => a - b); (o.mz ||= {})[name] = [q.x0 + q.w - 2 - P.cx, P.H - P.fy - T[T.length >> 1]]; }
+      const q = pics[13], T = []; for (let i = q.w - 1; i >= 0 && T.length < 6; i--) for (let j = 0; j < q.h; j++) if (q.D[((q.y0 + j) * P.W + q.x0 + i) * 4 + 3]) T.push(q.y0 + j); T.sort((a, b) => a - b); (o.mz ||= {})[name] = [q.x0 + q.w - 2 - P.cx, P.H - P.fy - T[T.length >> 1]]; }
   }
   const u = new Uint8Array(size); let k = 0; for (const q of bytes) { u.set(q, k); k += q.length; } return { F, pals, forms: out, n, mz: o.mz, dots: b64(u) };
 };

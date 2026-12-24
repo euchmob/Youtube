@@ -6,6 +6,7 @@ import { Batch, Pose, Fx, writeActor, HEAD, glassy, veil } from './actors.js';
 import { Palette, geometry, lin } from './model.js';
 import { noiseBlock, slopeBlock } from './noise.js';
 import { Sprites, Facing } from './sprites.js';
+import { Table, table } from './table.js';
 
 const v3 = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z), u = (value) => ({ value });
 export const QUALITY = [
@@ -22,7 +23,7 @@ export class Engine {
     this.w = this.h_ = 1; this.q = 2; this.dprMax = 3; this.time = 0; this.scene = new T.Scene(); this.top = new T.Scene(); this.top.matrixWorldAutoUpdate = false; this.shadowScene = new T.Scene(); this.scene.matrixWorldAutoUpdate = this.shadowScene.matrixWorldAutoUpdate = false; this.camera = new T.PerspectiveCamera(30, 1, 0.1, 260); this.lightCam = new T.OrthographicCamera(-10, 10, 10, -10, 1, 80);
     const N = 64, block = (D) => { const t = new T.Data3DTexture(D, N, N, N); t.format = T.RGBAFormat; t.type = T.UnsignedByteType; t.wrapS = t.wrapT = t.wrapR = T.RepeatWrapping; t.minFilter = T.LinearMipmapLinearFilter; t.magFilter = T.LinearFilter; t.generateMipmaps = true; t.unpackAlignment = 4; t.needsUpdate = true; return t; }, { D: nd, C: cd } = noiseBlock(N), nt = (this.noise = block(nd)), ns = (this.slope = block(slopeBlock(nd, N))), nc = (this.cells = new T.Data3DTexture(cd, N, N, N + 1)); nc.format = T.RGBAFormat; nc.type = T.UnsignedByteType; nc.minFilter = nc.magFilter = T.NearestFilter; nc.generateMipmaps = false; nc.unpackAlignment = 4; nc.needsUpdate = true;
     this.U = { uSun: u(v3(0, 1, 0)), uSunCol: u(v3(1, 1, 1)), uSky: u(v3()), uGnd: u(v3()), uTop: u(v3()), uRim: u(v3()), uFogCol: u(v3()), uCam: u(v3()), uFog: u(new T.Vector4(60, 120, -2, 0.1)), uSM: u(null), uSMat: u(new T.Matrix4()), uSMTexel: u(1 / 1024), uShOn: u(1), uTime: u(0), uClouds: u(0), uN3: u(nt), uG3: u(ns), uC3: u(nc), uLamp: u([0, 1, 2, 3].map(() => new T.Vector4())), uLampC: u([0, 1, 2, 3].map(() => v3())), uWind: u(1), uPortrait: u(0) };
-    this.pal = new Palette(); this.batches = new Map(); this.models = new Map(); this.facing = new Facing(); this.lamps = [];
+    this.pal = new Palette(); this.batches = new Map(); this.models = new Map(); this.facing = new Facing(); this.lamps = []; this.table = new Table(); this.hot = []; this.scale = 1;
     const tri = (this.tri = new T.BufferGeometry()); tri.setAttribute('position', new T.BufferAttribute(new Float32Array([-1, -1, 0, 3, -1, 0, -1, 3, 0]), 3)); this.quadCam = new T.OrthographicCamera(-1, 1, 1, -1, 0, 1); this.quadScene = new T.Scene(); this.quad = new T.Mesh(tri, null); this.quad.frustumCulled = false; this.quadScene.add(this.quad);
     const V2 = () => new T.Vector2(), pass = (fs, un) => new T.ShaderMaterial(S.program({ vertexShader: S.quadVS, fragmentShader: fs, uniforms: un, depthTest: false, depthWrite: false, blending: T.NoBlending })); const dof = u(new T.Vector4(20, 10, 0, 0));
     this.P = { pre: pass(S.prefilterFS, { tMap: u(null), uPx: u(V2()), uTh: u(0.95) }), down: pass(S.downFS, { tMap: u(null), uPx: u(V2()) }), up: pass(S.upFS, { tMap: u(null), tAdd: u(null), uPx: u(V2()), uK: u(1) }), coc: pass(S.cocFS, { tMap: u(null), uPx: u(V2()), uDof: dof }), blur: pass(S.blurFS, { tMap: u(null), uPx: u(V2()) }),
@@ -47,12 +48,14 @@ export class Engine {
   resize(w, h) {
     this.w = Math.max(1, w); this.h_ = Math.max(1, h); const dpr = Math.min(this.dprMax, window.devicePixelRatio || 1, this.Q.dpr); this.pw = Math.max(2, Math.floor(this.w * dpr)); this.ph = Math.max(2, Math.floor(this.h_ * dpr)); this.stale = true; this.camera.aspect = this.w / this.h_; this.camera.updateProjectionMatrix(); this.P.comp.uniforms.uAspect.value = this.w / this.h_; this.onResize?.();
   }
+  // how fine the island is painted, 1 as fine as the screen. Letters, bars and everything that is pressed stay sharp
+  setScale(s) { if (s === this.scale) return; this.scale = s; this.stale = true; }
   // A canvas that gets another size is wiped. Done right after a frame was drawn, the phone would show the wiped, black one: so it waits here until the next frame is about to be drawn
   _fit() {
-    this.stale = false; const W = this.pw, H = this.ph, c = this.canvas; if (c.width !== W || c.height !== H) { this.r.setPixelRatio(1); this.r.setSize(W, H, false); } if (this.rt && this.rt.width === W && this.rt.height === H && this.rt.samples === this.Q.msaa && !!this.rtB === !!this.Q.dof) return;
+    this.stale = false; const W = this.pw, H = this.ph, c = this.canvas; if (c.width !== W || c.height !== H) { this.r.setPixelRatio(1); this.r.setSize(W, H, false); } const w = Math.max(2, Math.round(W * this.scale)), h = Math.max(2, Math.round(H * this.scale)); if (this.rt && this.rt.width === w && this.rt.height === h && this.rt.samples === this.Q.msaa && !!this.rtB === !!this.Q.dof) return;
     this.rt?.dispose(); this.mips?.forEach((m) => m.dispose()); this.rtB?.forEach((m) => m.dispose()); const type = this.hdr ? T.HalfFloatType : T.UnsignedByteType, opt = { depthBuffer: false, stencilBuffer: false, minFilter: T.LinearFilter, magFilter: T.LinearFilter, generateMipmaps: false, type };
-    this.rt = new T.WebGLRenderTarget(W, H, { ...opt, depthBuffer: true, samples: this.Q.msaa }); this.mips = []; if (this.Q.bloom) { let a = W >> 1, b = H >> 1; for (let i = 0; i < 6 && a > 6 && b > 6; i++) { this.mips.push(new T.WebGLRenderTarget(a, b, opt), new T.WebGLRenderTarget(a, b, opt)); a >>= 1; b >>= 1; } }
-    this.rtB = this.Q.dof ? [new T.WebGLRenderTarget(W >> 1, H >> 1, opt), new T.WebGLRenderTarget(W >> 1, H >> 1, opt)] : null;
+    this.rt = new T.WebGLRenderTarget(w, h, { ...opt, depthBuffer: true, samples: this.Q.msaa }); this.mips = []; if (this.Q.bloom) { let a = w >> 1, b = h >> 1; for (let i = 0; i < 6 && a > 6 && b > 6; i++) { this.mips.push(new T.WebGLRenderTarget(a, b, opt), new T.WebGLRenderTarget(a, b, opt)); a >>= 1; b >>= 1; } }
+    this.rtB = this.Q.dof ? [new T.WebGLRenderTarget(w >> 1, h >> 1, opt), new T.WebGLRenderTarget(w >> 1, h >> 1, opt)] : null;
   }
   setBounds(cx, cy, cz, r) { this.boundsC.set(cx, cy, cz); this.boundsR = r; }
   // how tall something looks on screen, in device pixels
@@ -63,8 +66,12 @@ export class Engine {
     const m = this.models.get(id); if (!m) return null; if (m.px) return { v: m.form(path), row: 0 }; const v = m.variant(path, hide); return { v, row: this.pal.row(`${id}|${path}|${skin ? skin.key : ''}`, () => m.paints(path, skin?.pal || null)) };
   }
   batch(id, path = '', o) { const key = `${id}|${path}|${o?.tag || ''}`; let b = this.batches.get(key); if (!b) { const m = this.models.get(id); if (!m) return null; b = m.px ? new Sprites(this, m.form(path, o?.tag), o) : new Batch(this, m.variant(path, o?.hide), o); this.batches.set(key, b); } return b; }
-  beginActors() { this.facing.update(this.camera, this.U.uSun.value); for (const b of this.batches.values()) b.begin(); }
-  endActors() { for (const [k, b] of this.batches) { b.end(); if (b.age > 1800 && !b.still) { b.dispose(); this.batches.delete(k); } } }
+  beginActors() { this.table.begin(); this.facing.update(this.camera, this.U.uSun.value); for (const b of this.batches.values()) b.begin(); }
+  endActors() { for (const [k, b] of this.batches) { b.end(); if (b.age > (b.px ? 18000 : 1800) && !b.still) { b.dispose(); this.batches.delete(k); } } }
+  // Pictures of dots are painted onto their sheets and sent before they are needed: at once behind the curtain, else one figure a frame. They stay until cool() lets go of them
+  warm(ids, now = false) { for (const id of ids) { const m = this.models.get(id); if (!m?.px) continue; m.hold(true); if (m.tx?.sent || this.hot.includes(m)) continue; if (now) this._warm(m); else this.hot.push(m); } }
+  _warm(m) { const t = m.sheet(); t.sent = true; this.r.initTexture(t.dots); this.r.initTexture(t.pal); }
+  cool(keep = []) { const K = new Set(keep); this.hot = this.hot.filter((m) => K.has(m.id)); for (const m of this.models.values()) if (m.px && m.held && !K.has(m.id)) m.hold(false); }
   clearBatches(f) { for (const [k, b] of this.batches) if (!f || f(k, b)) { b.dispose(); this.batches.delete(k); } }
   lamp(x, y, z, r, col, k = 1) { this.lamps.push([x, y, z, r, col, k]); }
 
@@ -81,7 +88,7 @@ export class Engine {
 
   render(dt) {
     if (this.lost) return; if (this.stale) this._fit(); this.time += dt; this.U.uTime.value = this.time % 3600; const r = this.r, cam = this.camera; r.info.reset(); cam.updateMatrixWorld(); this.U.uCam.value.copy(cam.position); this._lamps(); this.sky?.update?.(cam); this.U.uShOn.value = 1; this.U.uPortrait.value = 0;
-    this._shadow(); r.setRenderTarget(this.rt); r.setClearColor(0x000000, 0); r.clear(true, true, false); r.render(this.scene, cam);
+    if (this.hot.length) this._warm(this.hot.shift()); this.table.send(r); this._shadow(); r.setRenderTarget(this.rt); r.setClearColor(0x000000, 0); r.clear(true, true, false); r.render(this.scene, cam);
     const M = this.mips, C = this.P.comp.uniforms; let bloomTex = this.black;
     if (M.length) {
       const pre = this.P.pre, dn = this.P.down, up = this.P.up; pre.uniforms.tMap.value = this.rt.texture; pre.uniforms.uPx.value.set(1 / this.rt.width, 1 / this.rt.height); this._pass(pre, M[0]); const L = M.length / 2;
@@ -97,9 +104,9 @@ export class Engine {
   // o: path, size [w,h] or number, yaw, el (camera height angle), t, pose(pose, b, v), zoom, cy, theme, skin, far (the version for a distance)
   portrait(id, o = {}) {
     const m = this.models.get(id), W = Array.isArray(o.size) ? o.size[0] : o.size || 256, H = Array.isArray(o.size) ? o.size[1] : o.size || 256, out = o.canvas || document.createElement('canvas'); if (out.width !== W) out.width = W; if (out.height !== H) out.height = H; if (!m || this.lost) return out;
-    const L = this.look(id, o.path || '', o.skin, o.hide), v = L.v, pose = new Pose(v.n), fx = new Fx(); fx.row = L.row; o.pose?.(pose, v.b, v, fx); const stride = (HEAD + v.n * 3) * 4, data = new Float32Array(stride); writeActor(data, 0, v, pose, 0, 0, 0, o.yaw ?? 0.42, 1, fx); const tex = new T.DataTexture(data, stride / 4, 1, T.RGBAFormat, T.FloatType); tex.needsUpdate = true;
+    const L = this.look(id, o.path || '', o.skin, o.hide), v = L.v, pose = new Pose(v.n), fx = new Fx(); fx.row = L.row; o.pose?.(pose, v.b, v, fx); const stride = (HEAD + v.n * 3) * 4, data = new Float32Array(stride); writeActor(data, 0, v, pose, 0, 0, 0, o.yaw ?? 0.42, 1, fx); const tex = table(data);
     const far = o.far ? 1 : 0, g = geometry(v, far); g.instanceCount = 1; const bx = m.box, keep = this.theme, st = { ...this.saveU() }; this.setTheme({ ...STUDIO, ...(o.theme || {}) }); this.U.uShOn.value = 1; this.U.uPortrait.value = 1; for (let i = 0; i < 4; i++) this.U.uLamp.value[i].w = 0;
-    const un = { ...this.U, uBones: u(tex), uPal: u(this.pal.tex), uBox0: u(v3(bx[0], bx[1], bx[2])), uBoxS: u(v3(bx[3] - bx[0], bx[4] - bx[1], bx[5] - bx[2])) }, sc = new T.Scene(), mt = this.mat('actor', S.actorVS, S.actorFS, un), q = new T.Mesh(g, mt); q.frustumCulled = false; sc.add(q); let sh = []; if (v.g0) { const gg = geometry(v, 2 + far); gg.instanceCount = 1; const k = new T.Mesh(gg, this.mat('glass', S.actorVS, S.actorFS, un, glassy(true))); k.frustumCulled = false; k.renderOrder = 6; const z = new T.Mesh(gg, this.mat('veil', S.actorVS, S.actorFS, un, veil())); z.frustumCulled = false; z.renderOrder = 5; sc.add(k, z); sh.push(k, z); }
+    const un = { ...this.U, uBones: u(tex), uBase: u(0), uStep: u(stride / 4), uPal: u(this.pal.tex), uBox0: u(v3(bx[0], bx[1], bx[2])), uBoxS: u(v3(bx[3] - bx[0], bx[4] - bx[1], bx[5] - bx[2])) }, sc = new T.Scene(), mt = this.mat('actor', S.actorVS, S.actorFS, un), q = new T.Mesh(g, mt); q.frustumCulled = false; sc.add(q); let sh = []; if (v.g0) { const gg = geometry(v, 2 + far); gg.instanceCount = 1; const k = new T.Mesh(gg, this.mat('glass', S.actorVS, S.actorFS, un, glassy(true))); k.frustumCulled = false; k.renderOrder = 6; const z = new T.Mesh(gg, this.mat('veil', S.actorVS, S.actorFS, un, veil())); z.frustumCulled = false; z.renderOrder = 5; sc.add(k, z); sh.push(k, z); }
     if (o.fur && m.h.fur) for (let i = 1; i <= o.fur; i++) { const k = new T.Mesh(g, new T.ShaderMaterial(S.program({ vertexShader: S.actorVS, fragmentShader: S.actorFS, uniforms: { ...un, uShell: u(i / o.fur) }, defines: { SHELL: 1 } }))); k.frustumCulled = false; sc.add(k); sh.push(k); }
     const fov = 22, tan = Math.tan((fov * Math.PI) / 360), hi = v.hi, lo = v.lo, asp = W / H, hh = (hi[1] - lo[1]) / 2, ww = Math.max(hi[0] - lo[0], (hi[2] - lo[2]) * 0.8) / 2, R = o.R ?? Math.max(hh, ww / asp) * 1.12, cy = o.cy ?? (hi[1] + lo[1]) / 2, dist = R / tan / (o.zoom || 1), el = o.el ?? 0.16, cam = new T.PerspectiveCamera(fov, asp, 0.05, 80); cam.position.set(o.cx || 0, cy + Math.sin(el) * dist, Math.cos(el) * dist); cam.lookAt(o.cx || 0, cy, 0); cam.updateMatrixWorld(); this.U.uCam.value.copy(cam.position);
     const shs = new T.Scene(), sm = this.mat('actorS', S.actorShadowVS, S.shadowFS, un, { side: T.BackSide, colorWrite: false }), sg = geometry(v, 0), sq = new T.Mesh((sg.instanceCount = 1, sg), sm); sq.frustumCulled = false; shs.add(sq); this._shadow(shs, v3(0, (hi[1] + lo[1]) / 2, 0), Math.hypot(hi[0] - lo[0], hi[1] - lo[1], hi[2] - lo[2]) * 0.62);

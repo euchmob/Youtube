@@ -1,4 +1,5 @@
 // Everything the graphics card runs. One light model for clay, ground and water, so the whole world sits in the same air.
+import { CELL } from './table.js';
 export const glsl = (s) => s;
 
 // In front of every program: by the book smoothstep is undefined when its edges come the wrong way round or fall together. Cards mostly draw it all the same; this one always does.
@@ -119,9 +120,9 @@ float skin(int id,vec3 p,vec3 n,float k,inout Mat m,vec3 V){
 
 const VS_ACTOR_HEAD = `
 in vec4 aPos,aId,aW; in vec2 aNrm;
-uniform highp sampler2D uBones,uPal; uniform vec3 uBox0,uBoxS;
+uniform highp sampler2D uBones,uPal; uniform int uBase,uStep; uniform vec3 uBox0,uBoxS;
 vec3 deoct(vec2 e){vec3 v=vec3(e,1.-abs(e.x)-abs(e.y));float t=max(-v.z,0.);v.x+=v.x>=0.?-t:t;v.y+=v.y>=0.?-t:t;return normalize(v);}
-vec4 hd(int i){return texelFetch(uBones,ivec2(i,gl_InstanceID),0);}
+${CELL}vec4 hd(int i){return texelFetch(uBones,cell(uBase+gl_InstanceID*uStep+i),0);}
 mat4 bone(int b){int o=6+b*3;vec4 a=hd(o),c=hd(o+1),d=hd(o+2);return mat4(a.x,c.x,d.x,0.,a.y,c.y,d.y,0.,a.z,c.z,d.z,0.,a.w,c.w,d.w,1.);}
 `;
 // instance head: 0 flash frost burn poison | 1 tint rgb a | 2 alpha glow gray palette row | 3 dissolve shock wet dark | 4 rim rgb a | 5 seed inflate - -

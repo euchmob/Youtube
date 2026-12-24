@@ -6,16 +6,21 @@ import { Spare } from '../gfx/actors.js';
 import { Show, HS } from './show.js';
 import { Events } from './events.js';
 import { Air } from './air.js';
+import { Fingers } from './fingers.js';
 import { kitOf } from '../sim/kits.js';
 import { SPELLS } from '../data/meta.js';
 import { COLS, ROWS, HILL, tx, tz } from '../sim/board.js';
 import { HILLH } from '../world/land.js';
-import { clamp, damp, angDiff, oops } from '../core/util.js';
+import { clamp, damp, oops } from '../core/util.js';
 
 const PACKS = ['p-shots.pak', 'p-crew.pak', 'p-team.pak', 'p-things.pak', 'p-beast.pak'], FIRST = ['cakestand', 'cookie', 'arrow', 'cannonball', 'star', 'bigstar', 'coin', 'spark'];
 export class Stage {
   constructor({ eng, assets, audio = null, lang = 0 }) {
-    this.e = eng; this.A = assets; this.audio = audio; this.lang = lang; this.F = new FxSys(eng); this.R = new Rig(eng); this.R.dof = 0.8; this.W = this.V = this.X = this.air = this.g = null; this.speed = 1; this.slow = 1; this.slowT = 1; this.paused = false; this.acc = 0; this.pts = new Map(); this.aim = null; this.on = {}; this.numbers = true; this.free = true; this.lastTap = { t: 0, x: 0, y: 0 }; this.back = null; this.pan = [0, 0, 0, 0]; this.punch = 0; this.taps = 0; this.tick = null;
+    this.e = eng; this.A = assets; this.audio = audio; this.lang = lang; this.F = new FxSys(eng); this.R = new Rig(eng); this.R.dof = 0.8; this.W = this.V = this.X = this.air = this.g = null; this.speed = 1; this.slow = 1; this.slowT = 1; this.paused = false; this.acc = 0; this.hand = new Fingers(this); this.aim = null; this.on = {}; this.numbers = true; this.free = true; this.back = null; this.pan = [0, 0, 0, 0]; this.punch = 0; this.taps = 0; this.tick = null;
+  }
+  // Everything a battle may need is fetched, painted and sent while the curtain is down, so that nothing has to be made in the middle of a fight
+  async prep(ids, step = () => {}) {
+    const A = this.A, L = [...new Set([...FIRST, ...ids, ...(await A.names([...PACKS, `p-mobs${this.W?.w ?? 0}.pak`, 'p-mobsx.pak']))])]; await A.need(L, (a, b) => step(a / b)); this.e.cool(L); this.e.warm(L, true); this.F.spell();
   }
   // builds the island for a game. o: { game, w, seed, heroes, mute, quiet }; step(0..1) moves the loading bar
   async open(o, step = () => {}) {
@@ -36,7 +41,7 @@ export class Stage {
     const { e, W, R, V, X, F } = this, g = this.g; if (!W) return; let n = 0; this.slow = damp(this.slow, this.slowT, 9, dt);
     if (g && !this.paused) { let q = dt * 60; const r = Math.round(q); if (r >= 1 && Math.abs(q - r) < 0.14 * r) q = r; this.acc += q * this.speed * this.slow; n = Math.min(12, Math.floor(this.acc + 1e-4)); this.acc = Math.min(2, Math.max(0, this.acc - n)); } // whole screen beats give whole steps, so nothing judders
     if (this.tick) n = Math.min(12, this.tick(n, this)); else for (let i = 0; i < n; i++) { try { g.step(); } catch (e) { oops('step', e); } this.eat(g); } const gdt = n / 60; // a duel has its own clock
-    this._fling(dt); W.update(dt, R); R.update(dt); e.beginActors(); W.draw(dt, R); V.draw(dt, gdt, R); X.update(dt, gdt); this.air.update(dt); this.air.draw(dt); e.endActors(); F.update(dt); this._stood(); this.spare?.show(e.fresh > 0); if (draw) e.render(dt); this.on.frame?.(dt, gdt);
+    this.hand.fling(dt); W.update(dt, R); R.update(dt); e.beginActors(); W.draw(dt, R); V.draw(dt, gdt, R); X.update(dt, gdt); this.air.update(dt); this.air.draw(dt); e.endActors(); F.update(dt * (1 + 0.4 * Math.max(0, V.pace - 1))); this._stood(); this.spare?.show(e.fresh > 0); if (draw) e.render(dt); this.on.frame?.(dt, gdt);
   }
   eat(g) { if (!g.ev.length) return; const L = g.ev.splice(0); for (const q of L) if (q.k === 'road' || q.k === 'wave') this.W.d?.setDanger(true); else if (q.k === 'waveend') this.W.d?.setDanger(false); this.X.take(L); }
   // grass bows under the heroes
@@ -52,32 +57,20 @@ export class Stage {
   }
   unfocus() { const b = this.back; this.V.star = null; if (!b) return; this.back = null; const R = this.R; R.set({ x: b.x, y: 0, z: b.z, pitch: b.pitch, dist: b.dist, sx: R.home.sx, sy: R.home.sy }); if (!R.zoomed) R.reset(); }
   home() { this.back = this.V.star = null; this.R.reset(); }
-  _fling(dt) { const q = this.spin; if (!q || this.pts.size) return; this.R.turn(q[0] * dt, q[1] * dt); const k = Math.exp(-dt * 4.2); q[0] *= k; q[1] *= k; if (Math.hypot(q[0], q[1]) < 12) this.spin = null; }
 
   // ---- the finger --------------------------------------------------------------------------------------------
-  // A note that lies over the island: a tap puts it away, and a finger that slides over it turns the island all the same
-  through(note, hide) {
-    let p = null; const off = () => { p = null; }; note.addEventListener('pointerdown', (e) => { p = { id: e.pointerId, x: e.clientX, y: e.clientY }; }); note.addEventListener('pointercancel', off); note.addEventListener('pointerup', () => { if (p) hide(); off(); });
-    note.addEventListener('pointermove', (e) => { if (!p || e.pointerId !== p.id || Math.hypot(e.clientX - p.x, e.clientY - p.y) < 8) return; const { x, y } = p; off(); hide(); this.el?.dispatchEvent(new PointerEvent('pointerdown', { pointerId: e.pointerId, pointerType: e.pointerType, clientX: x, clientY: y, button: 0, buttons: 1, isPrimary: e.isPrimary })); });
-  }
-  // el: what is touched; map(event) gives the place on the game's own (maybe turned) screen
+  through(note, hide) { this.hand.through(note, hide); }
   attach(el, map) {
-    const at = (ev) => map(ev), P0 = this.pts; el.style.touchAction = 'none'; this.el = el;
-    el.addEventListener('pointerdown', (ev) => { if (!this.W || !this.free) return; const [x, y] = at(ev); try { el.setPointerCapture(ev.pointerId); } catch { /* a made-up pointer */ } P0.set(ev.pointerId, { x, y, x0: x, y0: y, t: performance.now(), far: 0, b: ev.button, touch: ev.pointerType !== 'mouse' }); this.spin = null; if (P0.size === 2) { this.two = this._two(); if (this.aim && !this.aim.drag) this.aim.hold = 1; } else if (P0.size === 1 && this.aim && !this.aim.drag) { this.aim.hold = 0; this.aimAt(x, y, 0); } this.on.touch?.(); });
-    el.addEventListener('pointermove', (ev) => { const p = P0.get(ev.pointerId); if (!p) { if (ev.pointerType === 'mouse' && this.aim && !this.aim.drag && this.free) { const [x, y] = at(ev); this.aimAt(x, y, 0); } return; } const [x, y] = at(ev), dx = x - p.x, dy = y - p.y; p.x = x; p.y = y; p.far = Math.max(p.far, Math.hypot(x - p.x0, y - p.y0)); if (P0.size >= 2) { this._pinch(); return; } if (this.aim && !this.aim.drag && !this.aim.hold) { this.aimAt(x, y, 0); return; } if (p.far < 7 || this.noturn) return; const now = performance.now(), d = Math.max(4, now - (p.mt || now - 16)); p.mt = now; p.vx = (p.vx || 0) * 0.6 + (dx / d) * 400; p.vy = (p.vy || 0) * 0.6 + (dy / d) * 400; if (p.b === 2 || ev.shiftKey) this.R.pan(dx, dy); else this.R.turn(dx, dy); });
-    const up = (ev) => { const p = P0.get(ev.pointerId); if (!p) return; P0.delete(ev.pointerId); if (P0.size) { this.two = this._two(); for (const q of P0.values()) q.far = 99; return; } this.two = null; if (ev.type === 'pointercancel') { if (this.aim && !this.aim.drag) this.aim.hold = 0; return; } if (this.aim && !this.aim.drag) { if (this.aim.hold) { this.aim.hold = 0; return; } this.on.drop?.(this.aim); return; } if (p.far < (p.touch ? 11 : 6) && performance.now() - p.t < 650) this.tap(p.x, p.y); else if (performance.now() - (p.mt || 0) < 60 && Math.hypot(p.vx || 0, p.vy || 0) > 90 && p.b !== 2) this.spin = [clamp(p.vx, -2600, 2600), clamp(p.vy, -1200, 1200)]; };
-    el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up); el.addEventListener('contextmenu', (ev) => ev.preventDefault());
-    el.addEventListener('wheel', (ev) => { if (!this.W || !this.free) return; ev.preventDefault(); const [x, y] = at(ev); if (ev.ctrlKey || Math.abs(ev.deltaY) >= Math.abs(ev.deltaX)) this.R.zoom(Math.exp(clamp(ev.deltaY, -120, 120) * (ev.ctrlKey ? 0.01 : 0.0022)), x, y); else this.R.turn(-ev.deltaX * 0.6, 0); this.on.zoom?.(); }, { passive: false });
+    this.hand.attach(el, map); this.el = el;
+    el.addEventListener('wheel', (ev) => { if (!this.W || !this.free) return; ev.preventDefault(); const [x, y] = map(ev); if (ev.ctrlKey || Math.abs(ev.deltaY) >= Math.abs(ev.deltaX)) this.R.zoom(Math.exp(clamp(ev.deltaY, -120, 120) * (ev.ctrlKey ? 0.01 : 0.0022)), x, y); else this.R.turn(-ev.deltaX * 0.6, 0); this.on.zoom?.(); }, { passive: false });
   }
-  _two() { const [a, b] = [...this.pts.values()]; return a && b ? { d: Math.hypot(a.x - b.x, a.y - b.y), x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, a: Math.atan2(b.y - a.y, b.x - a.x) } : null; }
-  _pinch() { const o = this.two, n = this._two(); if (!o || !n) return; this.R.zoom(clamp(o.d / Math.max(20, n.d), 0.8, 1.25), n.x, n.y); this.R.pan(n.x - o.x, n.y - o.y); this.R.to.yaw += angDiff(o.a, n.a) * 1.0; this.two = n; this.on.zoom?.(); }
 
   // which hero, monster or thing is under a point
   heroAt(px, py) { let best = null, bd = 1e9; const R = this.R, e = this.e, s = this.s3 || (this.s3 = [0, 0, 0]), k = e.h_ / (2 * Math.tan((e.camera.fov * Math.PI) / 360)); for (const h of this.g.heroes) { const y = this.W.y(h.x, h.z), M = this.V.st(h); R.screen(h.x, y, h.z, s); const x0 = s[0], y0 = s[1], w = s[2]; if (w < 0.2) continue; R.screen(h.x, Math.max(y + 0.4, (M.top || y + 0.8) - 0.1), h.z, s); const x1 = s[0], y1 = s[1], vx = x1 - x0, vy = y1 - y0, l = vx * vx + vy * vy || 1, t = clamp(((px - x0) * vx + (py - y0) * vy) / l), d = Math.hypot(px - x0 - vx * t, py - y0 - vy * t), r = Math.max(19, (0.37 * k) / w); if (d < r && d + w * 0.6 < bd) { bd = d + w * 0.6; best = h; } } return best; }
   mobAt(px, py, wide = 1) { let best = null, bd = 1e9; const R = this.R, e = this.e, s = this.s3 || (this.s3 = [0, 0, 0]), k = e.h_ / (2 * Math.tan((e.camera.fov * Math.PI) / 360)); for (const m of this.g.mobs) { if (m.dead) continue; const M = this.V.st(m), y = M.y ?? 0, h = Math.max(0.2, (M.top ?? y + 0.5) - y); R.screen(M.x ?? m.x, y + h * 0.5, M.z ?? m.z, s); if (s[2] < 0.2) continue; const d = Math.hypot(px - s[0], py - s[1]), r = Math.max(16 * wide, (Math.max(h * 0.55, m.r * 1.3) * k) / s[2]); if (d < r && d / r < bd) { bd = d / r; best = m; } } return best; }
   tileAt(px, py) { const R = this.R, b = this.g.board; for (const y of [HILLH, 0]) { const p = R.ground(px, py, y); if (!p) continue; const c = Math.floor(p[0] + COLS / 2), r = Math.floor(p[2] + ROWS / 2); if (c < 0 || r < 0 || c >= COLS || r >= ROWS) continue; if (y > 0 !== (b.type(c, r) === HILL)) continue; return { c, r, x: p[0], z: p[2] }; } return null; }
   tap(x, y) {
-    this.taps++; const now = performance.now(), L = this.lastTap, twice = now - L.t < 330 && Math.hypot(x - L.x, y - L.y) < 30; this.lastTap = { t: twice ? 0 : now, x, y }; const g = this.g, h = g ? this.heroAt(x, y) : null, m = g ? this.mobAt(x, y) : null, ray = this.R.ray(x, y);
+    this.taps++; const twice = this.hand.twice(x, y), g = this.g, h = g ? this.heroAt(x, y) : null, m = g ? this.mobAt(x, y) : null, ray = this.R.ray(x, y);
     // helping a hero in trouble comes first, then monsters that ask for a finger
     if (h && this.on.poke?.(h)) return; if (m && this.on.mob?.(m, x, y)) return; if (h && this.on.hero?.(h)) return;
     const t = this.W.d?.tap(ray.o, ray.d); if (t?.gold) { t.gold.got = true; t.gold.t = 0; const q = t.gold; this.X.s('chip', q.x, 1); this.X.s('star', q.x, 0.8, 1.2, 0.08); this.F.burst(P.star, 16, q.x, q.y + 0.1, q.z, 1.6, { s: [0.14, 0.03], c: '#ffd84a', k: 2, add: 0.8, life: 0.9 }, { up: 1.2 }); this.on.gold?.(q); return; }

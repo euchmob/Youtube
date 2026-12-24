@@ -1,6 +1,6 @@
 // How everybody moves. Nothing is recorded: every pose is worked out each frame from what the body is doing.
 import { auto, flap } from '../gfx/auto.js';
-import { clamp, lerp, smooth, TAU } from '../core/util.js';
+import { clamp, lerp, smooth, damp, TAU } from '../core/util.js';
 
 const { sin, cos, abs, max, min, PI, exp, floor } = Math, H = PI / 2;
 const EYES = [['eyeL', 'eyeR', 'lidL', 'lidR'], ['eye2L', 'eye2R', 'lid2L', 'lid2R'], ['eye3L', 'eye3R', 'lid3L', 'lid3R'], ['eye4L', 'eye4R', 'lid4L', 'lid4R'], ['eye5L', 'eye5R', 'lid5L', 'lid5R'], ['eye6L', 'eye6R', 'lid6L', 'lid6R']];
@@ -88,16 +88,30 @@ export function bodyPose(p, v, mv, M, a, o = {}) {
   const b = v.b, { t, s } = M; (MOVE[mv.mv] || MOVE.still)(p, b, M.ph, a, t, s, { ...mv, ...o, v }); auto(p, v, t, s, 1, 1); ears(p, b, t, s, 0); if (mv.mv !== 'glide') cape(p, b, t, s, a * 0.4); if (mv.mv === 'walk') tail(p, b, t, s, 0.25, 2.4);
 }
 
-// ---- figures made of dots: which picture to show. Heroes: 0-7 breathing, 8 eyes shut, 9-11 getting ready, 12-14 letting go
+// ---- figures made of dots --------------------------------------------------------------------------------------
+// The rhythm of a fighter. The game may run at three times its speed, but an eye never does: a blow is only seen when every picture of it stays long enough.
+// So a blow has its own time, in real seconds. When the blows come faster than that, one swing stands for two or three of them, and it starts exactly on one that is real.
+const PIC = 0.042, SWING = 0.25, GO = { 4: [13, 14, 16, 18], 5: [13, 14, 15, 16, 18], 6: [13, 14, 15, 16, 17, 18], 7: [13, 14, 15, 16, 17, 18, 19] }, UP = { 2: [10, 11], 3: [10, 11, 12], 4: [9, 10, 11, 12] }, REST = { rel: 0.44, up: 0.24 };
+export function rhythm(Q, now, hit, next, still) {
+  if (hit) { const gap = now - (Q.last ?? -9); Q.last = now; Q.every = gap > 2.5 ? 9 : Q.every < 2.5 ? lerp(Q.every, gap, 0.35) : gap; const n = Q.every < SWING ? Math.ceil(SWING / Q.every) : 1, C = Q.every * n; if (now - (Q.t0 ?? -9) >= (n > 1 ? C - Q.every * 0.5 : min(0.2, C * 0.8))) { Q.t0 = now; Q.C = C; Q.R = clamp(C * 0.56, 0.17, REST.rel); Q.U = clamp(C - Q.R, 0.084, REST.up); } }
+  if (still) { Q.t0 = -9; Q.held = 0; return -1; } const u = now - (Q.t0 ?? -9), since = now - (Q.last ?? -9); if (Q.every < 0.07 && since < 0.16) return 20 + (floor(now * 13) & 1); // a ray, or a gun that never stops
+  if (u < Q.R) { const L = GO[clamp(floor(Q.R / PIC + 0.3), 4, 7)], n = L.length + 0.1; let k = (u / Q.R) * n; k = k < 0.75 ? 0 : k < 2.1 ? 1 : 2 + (k - 2.1); return L[min(L.length - 1, floor(k))]; }
+  const L = UP[clamp(floor(Q.U / PIC + 0.3), 2, 4)] || UP[4]; if (Q.every < SWING && since < max(0.3, Q.every * 2.4)) return L[min(L.length - 1, floor(((u - Q.R) / PIC) * 0.9))];
+  const W = Q.U || REST.up; if (next < W) { Q.held = now; return L[clamp(floor((1 - next / W) * L.length), 0, L.length - 1)]; } const h = now - (Q.held ?? -9); return h < 0.1 ? 12 : h < 0.15 ? 10 : h < 0.2 ? 9 : -1; // nobody came: it lets its arms down again
+}
+// Heroes: 0-7 breathing, 8 eyes shut, 9-12 getting ready, 13-19 letting go, 20-21 a ray. S.pic: what the rhythm asks for, -1 nothing
 export function heroFrame(p, id, path, S) {
-  const { t, s, a } = S; let f; p.who = S; if (!(a < 0.05)) S.hot = t; const run = t - (S.hot ?? t) > 0.14; // run: it never stops, like a ray
-  if (S.shut > 0) f = 8; else if (S.off) f = 0; else if (S.cast < 1) { f = S.cast < 0.4 ? 9 + floor(S.cast / 0.14) : S.cast < 0.75 ? 12 : 13; const k = sin(S.cast * PI); p.mov(0, 0, k * 0.14, 0).scl(0, 1 - k * 0.04, 1 + k * 0.09, 1 - k * 0.04); } else if (run) { f = 12 + (floor(t * 11) & 1); p.mov(0, sin(t * 43) * 0.006, 0, 0); } else if (a < 0.24) { f = a < 0.08 ? 12 : a < 0.16 ? 13 : 14; const k = exp(-a * 12); p.scl(0, 1 + k * 0.05, 1 - k * 0.05, 1 + k * 0.05); } else if (S.w > 0.12) f = 9 + min(2, floor(S.w * 3.2)); else if (id === 'panda' && S.on > 0.3) f = floor(t * 16.8) % 8; else { const b = (t * 1 + s * 1.7) % 3.7; f = b < 0.12 || (s % 1 > 0.6 && b > 0.24 && b < 0.34) ? 8 : floor(t * 7 + s * 3) % 8; }
+  const { t, s } = S; let f; p.who = S.M || S; if (S.shut > 0) f = 8; else if (S.off) f = 0; else if (S.cast < 1) { const c = S.cast * 0.75; f = c < 0.24 ? 9 + floor(c / 0.06) : min(19, 13 + floor((c - 0.24) / 0.073)); const k = sin(smooth(0.2, 1, S.cast) * PI); p.mov(0, 0, k * 0.16, 0).scl(0, 1 - k * 0.04, 1 + k * 0.07, 1 - k * 0.04); } else if (S.pic >= 0) { f = S.pic; if (f > 19) p.mov(0, sin(t * 43) * 0.006, 0, 0); }
+  else if (id === 'panda' && S.on > 0.3) f = floor(t * 16.8) % 8; else { const b = (t * 1 + s * 1.7) % 3.7; f = b < 0.12 || (s % 1 > 0.6 && b > 0.24 && b < 0.34) ? 8 : floor(t * 7 + s * 3) % 8; }
   p.f = f;
 }
-// Everybody else: 0-7 a step, 8 it hurts, 9-10 something special, 11 eyes shut
+// Everybody else: 0-7 a step, 8 it hurts, 9-10 something special, 11 eyes shut, 12-19 a step at a run. M.v: tiles in a second of the game, M.pace: how fast the game runs
 const AIR = { fly: 1, glide: 0.75, float: 0.6, dragon: 0.8, spin: 2, plant: 0.8, still: 0.8, tentacle: 0.9, hand: 0.7, boat: 0.5, wave: 1.2, machine: 1.6 }, PACE = { walk: 1, hop: 1.6, blob: 0.62, crawl: 1, quad: 0.9, slide: 1, chomp: 0.9 };
+// legs keep up with the ground until they would only flicker; from there on the stride gets longer instead
+const calm = (x) => (x < 11 ? x : 11 + 9.5 * (1 - exp(-(x - 11) / 13)));
+export function stride(M, mv, dt, dist, size, o = {}) { const n = (mv.wheel ? 1 / (9 * mv.wheel) : (PACE[mv.mv] || 1) * (mv.heavy ? 0.82 : 1) * (o.step || mv.step || 1)) / TAU, want = dt > 0 ? ((dist * 9) / size) * n * 8 / dt : 0; M.want = damp(M.want || 0, want, 9, dt); M.leg = (M.leg ?? M.s * 3) + dt * calm(M.want); if (AIR[mv.mv]) { const w = (M.v || 0) * (M.pace || 1); M.run = w > (M.run ? 1.7 : 2.1) ? 1 : 0; } else M.run = M.want > (M.run ? 14 : 17) ? 1 : 0; }
 export function bodyFrame(p, mv, M, a, o) {
-  const { t, s } = M, k = AIR[mv.mv], n = (mv.wheel ? 1 / (9 * mv.wheel) : (PACE[mv.mv] || 1) * (mv.heavy ? 0.82 : 1) * (o.step || mv.step || 1)) / TAU; let f; p.who = M; if (mv.n < 9) { p.f = k ? floor(t * 9 * k + s * 3) % mv.n : floor(M.ph * n * 8 + s * 3) % mv.n; if (mv.mv === 'float') p.mov(0, 0, sin(t * 2.3 + s) * 0.03, 0); return; } if (M.hit > 0.5 && t - (M.hurt ?? -9) > 0.5) M.hurt = t;
-  if (o.dead || t - (M.hurt ?? -9) < 0.12) f = 8; else if (M.act > 0) f = M.act > 0.8 || M.act < 0.2 ? 9 : 10; else if (o.curl) f = 9 + (sin(t * 5 + s) > -0.6 ? 1 : 0); else if (o.busy) f = 9 + (floor(t * 7) & 1); else if (o.shut) f = 11; else if (o.bite > 0) f = o.bite > 0.7 || o.bite < 0.25 ? 9 : 10; else if (k) f = floor(t * (mv.mv === 'fly' ? min(16, 7 + (mv.flap || 8) * 0.4) : 9 * k) + s * 3) % 8; else if (a > 0.07 || mv.wheel) f = floor(M.ph * n * 8 + s * 3) % 8; else { f = (t + s) % 3.3 < 0.13 ? 11 : 0; const q = sin(t * 2.6 + s) * 0.012; p.scl(0, 1 - q, 1 + q, 1 - q); }
+  const { t, s } = M, k = AIR[mv.mv], leg = M.leg ?? M.ph * 1.2 + s * 3, go = (q) => (M.run && mv.n > 19 ? 12 : 0) + (floor(q) & 7); let f; p.who = M; if (mv.n < 9) { p.f = k ? floor(t * 9 * k + s * 3) % mv.n : floor(leg) % mv.n; if (mv.mv === 'float') p.mov(0, 0, sin(t * 2.3 + s) * 0.03, 0); return; } if (M.hit > 0.5 && t - (M.hurt ?? -9) > 0.7) M.hurt = t;
+  if (o.dead || t - (M.hurt ?? -9) < 0.12) f = 8; else if (M.act > 0) f = M.act > 0.8 || M.act < 0.2 ? 9 : 10; else if (o.curl) f = 9 + (sin(t * 5 + s) > -0.6 ? 1 : 0); else if (o.busy) f = 9 + (floor(t * 7) & 1); else if (o.shut) f = 11; else if (o.bite > 0) f = o.bite > 0.72 || o.bite < 0.25 ? 9 : 10; else if (k) f = go(t * (mv.mv === 'fly' ? min(16, 7 + (mv.flap || 8) * 0.4) : 9 * k) + s * 3); else if (a > 0.07 || mv.wheel) f = go(leg); else { f = (t + s) % 3.3 < 0.13 ? 11 : 0; const q = sin(t * 2.6 + s) * 0.012; p.scl(0, 1 - q, 1 + q, 1 - q); }
   if (mv.mv === 'fly' || mv.mv === 'float' || mv.mv === 'glide') p.mov(0, 0, sin(t * 2.3 + s) * 0.03, 0); p.f = f;
 }

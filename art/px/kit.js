@@ -1,5 +1,6 @@
 // The pixel kit. Figures are drawn with smooth shapes on a big sheet and brought down to a small grid with their own few colours and one dark outline.
 // Eyes, mouths and thin lines are set dot by dot. Unit: one dot. x = 0 is the middle, y = 0 the ground, y goes up.
+import { howOf, body, DRAWN, GONE, SWOOSH, CLOTH, RUN } from './motion.js';
 export const INK = '#2a1226';
 export const lerp = (a, b, t) => a + (b - a) * t, clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), TAU = Math.PI * 2;
 export function rng(s) { let a = s >>> 0; return () => { a = (a + 0x6d2b79f5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
@@ -26,16 +27,28 @@ const path = (C, close = true) => { const p = new Path2D(); C.forEach(([x, y], i
 export function ik(ax, ay, bx, by, l1, l2, bend) { let dx = bx - ax, dy = by - ay, d = Math.hypot(dx, dy) || 0.01; const m = l1 + l2 - 0.1; if (d > m) { bx = ax + (dx / d) * m; by = ay + (dy / d) * m; dx = bx - ax; dy = by - ay; d = m; } const a = Math.acos(clamp((l1 * l1 + d * d - l2 * l2) / (2 * l1 * d), -1, 1)), b = Math.atan2(dy, dx) + a * bend; return [ax + Math.cos(b) * l1, ay + Math.sin(b) * l1, bx, by]; }
 
 const BOB = [0, 0, 0, -1, -1, -1, -1, 0], HOB = [0, 0, 0, 0, -1, -1, -1, -1];
-export const FRAMES = 15; // 0-7 breathing, 8 a blink, 9-11 getting ready, 12-14 letting go
-export function frame(i, f = '') { const q = { n: i, f, i: 0, w: 0, k: 0, blink: 0 }; if (i < 8) q.i = i; else if (i === 8) q.blink = 1; else if (i < 12) q.w = [0.4, 0.8, 1][i - 9]; else q.k = [1, 0.55, 0.2][i - 12]; q.b = BOB[q.i]; q.hb = HOB[q.i]; q.ph = (q.i / 8) * TAU; q.s = Math.sin(q.ph); q.c = Math.cos(q.ph); return q; }
-// eight steps, then hurt, then the special move (two pictures), then a blink
-export const MFRAMES = 12;
-export function mframe(i, back) { const q = { n: i, back, i: 0, w: 0, k: 0, blink: 0, hurt: 0, act: 0, walk: 1 }; if (i < 8) q.i = i; else if (i === 8) q.hurt = 1; else if (i === 9) q.act = 0.5; else if (i === 10) q.act = 1; else q.blink = 1; q.ph = (q.i / 8) * TAU; q.s = Math.sin(q.ph); q.c = Math.cos(q.ph); q.b = [0, 1, 2, 1, 0, 1, 2, 1][q.i]; q.hb = [1, 0, 1, 2, 1, 0, 1, 2][q.i] - 0; if (i > 7) q.b = q.hb = 0; return q; }
+// Heroes: 0-7 breathing, 8 a blink, 9-12 getting ready, 13-19 letting go and coming back, 20-21 while a ray goes on and on
+export const FRAMES = 22;
+export function frame(i, f = '', id = '') {
+  const q = { n: i, f, i: 0, w: 0, k: 0, blink: 0, sm: 0, T: null }; if (i < 8) q.i = i; else if (i === 8) q.blink = 1; q.b = BOB[q.i]; q.hb = HOB[q.i]; q.ph = (q.i / 8) * TAU; q.s = Math.sin(q.ph); q.c = Math.cos(q.ph); if (i < 9) return q;
+  const how = howOf(id, f); let T; if (i < 13) { q.w = DRAWN[i - 9]; T = body(how, 'w', i - 9); } else if (i < 20) { q.k = GONE[i - 13]; T = body(how, 'r', i - 13); if (how === 'push') q.sm = SWOOSH[i - 13]; } else { q.k = i === 20 ? 0.9 : 0.72; T = { lean: i === 20 ? -0.045 : -0.03, sy: i === 20 ? 0.97 : 0.985, sx: 1.015, dx: i === 20 ? -1 : 0, dy: 0, b: 0, hb: i === 20 ? 0 : 1 }; }
+  q.T = T; q.b = T.b; q.hb = T.hb; q.i = i % 8; q.s = i < 20 ? CLOTH[i - 9] : i === 20 ? 0.9 : 0.3; q.c = 0.3; return q;
+}
+// The others: 0-7 a step, 8 it hurts, 9-10 the special move, 11 a blink, 12-19 a step at a run
+export const MFRAMES = 12, MRUN = 20;
+export function mframe(i, back, m = {}) {
+  const q = { n: i, back, i: 0, w: 0, k: 0, blink: 0, hurt: 0, act: 0, walk: 1, run: 0, T: null }; if (i < 8) q.i = i; else if (i === 8) q.hurt = 1; else if (i === 9) q.act = 0.5; else if (i === 10) q.act = 1; else if (i === 11) q.blink = 1; else { q.i = i - 12; q.run = 1; } q.ph = (q.i / 8) * TAU; q.s = Math.sin(q.ph); q.c = Math.cos(q.ph); q.b = [0, 1, 2, 1, 0, 1, 2, 1][q.i]; q.hb = [1, 0, 1, 2, 1, 0, 1, 2][q.i] - 0; if (i > 7) q.b = q.hb = 0; const way = back ? 0.35 : 1;
+  if (i < 8 && (m.mv === 'walk' || m.mv === 'quad')) { const g = m.mv === 'quad' ? 0.4 : 1; q.T = { lean: 0.042 * Math.sin(q.ph) * g + 0.012, sy: [0.985, 1, 1.012, 1][i % 4], sx: [1.012, 1, 0.992, 1][i % 4], dx: 0, dy: 0 }; } else if (i < 8 && m.mv === 'blob') q.T = { lean: 0.03 * q.c, sy: 1, sx: 1, dx: 0, dy: Math.max(0, -q.s) * 3 }; else if (i < 8 && m.mv === 'hop') q.T = { lean: 0.05 * q.c, sy: 1 + 0.05 * Math.cos(2 * q.ph), sx: 1 - 0.04 * Math.cos(2 * q.ph), dx: 0, dy: Math.abs(q.s) * 3 };
+  if (i === 8) q.T = { lean: -0.13 * way, sy: 0.93, sx: 1.06, dx: -2 * way, dy: 0 }; else if (i === 9) q.T = { lean: -0.05 * way, sy: 0.95, sx: 1.04, dx: 0, dy: 0 }; else if (i === 10) q.T = { lean: 0.07 * way, sy: 1.05, sx: 0.98, dx: 1, dy: 1 };
+  if (q.run) { const h = Math.min(1, m.heavy || 0), k = 1 - h * 0.55, up = m.mv === 'walk' || m.mv === 'quad' || m.mv === 'hop' ? 1 : 0, sy = 1 + (RUN.tall[q.i] - 1) * (up ? 1 - h * 0.2 : 0.4); q.b = RUN.b[q.i]; q.hb = RUN.hb[q.i]; q.T = { lean: (m.mv === 'roll' ? 0.05 : m.mv === 'blob' || m.mv === 'slide' ? 0.09 : 0.15) * (1 - h * 0.45) * way, sy, sx: 1 + (1 - sy) * 0.8, dx: 0, dy: RUN.lift[q.i] * k * up };
+    if (m.mv === 'blob') { q.T.dy = Math.max(0, -q.s) * 7; q.T.sy = 1 - 0.14 * q.s; q.T.sx = 1 + 0.10 * q.s; } else if (m.mv === 'hop') { const a = Math.abs(q.s); q.T.dy = a * 7; q.T.sy = 0.9 + a * 0.16; q.T.sx = 1.08 - a * 0.12; } }
+  return q;
+}
 
 export class Px {
-  constructor(o = {}) { this.K = o.K || 5; this.W = o.W || 176; this.H = o.H || 160; this.cx = o.cx || 84; this.fy = o.fy || 16; const cv = (this.cv = document.createElement('canvas')); cv.width = this.W * this.K; cv.height = this.H * this.K; this.c = cv.getContext('2d', { willReadFrequently: true }); this.u = 1; this.dn = 1; this.lw = 1.18; this.fresh(); }
+  constructor(o = {}) { this.K = o.K || 5; this.W = o.W || 208; this.H = o.H || 172; this.cx = o.cx || 98; this.fy = o.fy || 16; const cv = (this.cv = document.createElement('canvas')); cv.width = this.W * this.K; cv.height = this.H * this.K; this.c = cv.getContext('2d', { willReadFrequently: true }); this.u = 1; this.dn = 1; this.lw = 1.18; this.fresh(); }
   fresh() { this.pal = new Map([[INK, 0]]); this.near = new Map(); this.bare = new Set(); this.map = null; }
-  begin(q) { const { c, K } = this; this.q = q; c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, this.cv.width, this.cv.height); c.setTransform(K, 0, 0, -K, K * this.cx, K * (this.H - this.fy)); }
+  begin(q) { const { c, K } = this; this.q = q; c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, this.cv.width, this.cv.height); const T = q.T || { sx: 1, sy: 1, lean: 0, dx: 0, dy: 0 }; c.setTransform(K * T.sx, 0, K * T.lean, -K * T.sy, K * (this.cx + T.dx), K * (this.H - this.fy - T.dy)); }
   // every colour goes through here: the palette of the figure, and a way to dye a whole copy (twins, ghosts)
   col(c) { if (!c) throw new Error('no colour'); if (this.map) c = this.map(c); if (!this.pal.has(c)) { this.pal.set(c, this.pal.size); this.near.clear(); } return c; }
   dye(f, fn) { const o = this.map; this.map = o ? (c) => o(f(c)) : f; fn(); this.map = o; }

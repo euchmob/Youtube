@@ -8,7 +8,7 @@ const secs = +(process.argv[2] || 60), parts = +(process.argv[3] || 2), URL_ = p
 
 // the island with all its pictures, without the screen around it
 const pictures = async ([P, N, secs]) => {
-  app.eng.setQuality(1); app.autoQ = false; app.eng.render = () => {}; app.frame = () => {}; const T = app.stage;
+  app.eng.setQuality(1); app.watch = () => {}; app.eng.render = () => {}; app.frame = () => {}; const T = app.stage;
   const [{ Game }, { HEROES, HERO_IDS, PATHS }, { MOBS, MOB_IDS }, { CARD, CARDS, drawCards }, { MAPS }, { rng }, { spots }, meta] = await Promise.all(['sim/game.js', 'data/heroes.js', 'data/mobs.js', 'data/cards.js', 'data/levels.js', 'core/util.js', 'ui/demo.js', 'data/meta.js'].map((p) => import('/docs/js/' + p)));
   const all = Object.keys(MOBS), bosses = all.filter((k) => MOBS[k].boss), small = all.filter((k) => !MOBS[k].boss), FORMS = []; for (const a of 'LR') for (const b of 'LR') for (const c of 'LR') FORMS.push(a + b + c);
   const jobs = []; for (let i = 0; i < 20; i++) for (let k = 0; k < 8; k++) jobs.push([HERO_IDS[(i * 7 + k * 3) % 20], FORMS[k]]); const t0 = performance.now(); let rounds = 0, games = 0, seen = new Set(), kinds = {}, mobs = new Set(), frames = 0, worst = 0;
@@ -31,7 +31,7 @@ const pictures = async ([P, N, secs]) => {
 
 // the whole screen, touched everywhere
 const screen = async ([P, N, secs]) => {
-  app.eng.setQuality(0); app.autoQ = false; app.eng.render = () => {}; for (const k of Object.keys(app.save.d.tut || {})) app.save.d.tut[k] = 1; const T = app.stage, frame = app.frame.bind(app); app.frame = () => {};
+  app.eng.setQuality(0); app.watch = () => {}; app.eng.render = () => {}; for (const k of Object.keys(app.save.d.tut || {})) app.save.d.tut[k] = 1; const T = app.stage, frame = app.frame.bind(app); app.frame = () => {};
   const [{ HERO_IDS }, { MOBS }, { drawCards }, { rng }, { spots }, meta] = await Promise.all(['data/heroes.js', 'data/mobs.js', 'data/cards.js', 'core/util.js', 'ui/demo.js', 'data/meta.js'].map((p) => import('/docs/js/' + p))), sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   const all = Object.keys(MOBS), bosses = all.filter((k) => MOBS[k].boss), small = all.filter((k) => !MOBS[k].boss), FORMS = []; for (const a of 'LR') for (const b of 'LR') for (const c of 'LR') FORMS.push(a + b + c);
   const t0 = performance.now(), out = { rounds: 0, frames: 0, trees: 0, cards: 0, ends: {}, bad: [] };

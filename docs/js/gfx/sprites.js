@@ -3,6 +3,7 @@
 import * as T from '../vendor/three.js';
 import { LIGHT } from './shaders.js';
 import { Fx } from './actors.js';
+import { table, CELL } from './table.js';
 
 export const DOT = 0.0138, CELLS = 9; // one dot in the world; cells of numbers for one copy
 const LEAN = 0.86, { sin, cos, abs, max, min } = Math, u = (value) => ({ value });
@@ -23,7 +24,10 @@ export class PixelModel {
     const P = new Uint8Array(256 * pals.length * 4); pals.forEach((s, j) => { let i = 1; for (const m of s.matchAll(/#(..)(..)(..)(\*?)/g)) P.set([parseInt(m[1], 16), parseInt(m[2], 16), parseInt(m[3], 16), m[4] ? 128 : 255], (j * 256 + i++) * 4); }); // half see-through in the table means: shines by itself
     return (this.tx = { dots: flat(S, W, H, T.RedFormat), pal: flat(P, 256, pals.length, T.RGBAFormat), n: 0 });
   }
-  drop() { if (this.tx && !--this.tx.n) { this.tx.dots.dispose(); this.tx.pal.dispose(); this.tx = null; } }
+  // held: ready for a battle even while nobody of its kind is on the island
+  hold(on) { this.held = on; if (!on && this.tx && this.tx.n <= 0) this.free(); }
+  drop() { if (this.tx && --this.tx.n <= 0 && !this.held) this.free(); }
+  free() { this.tx.dots.dispose(); this.tx.pal.dispose(); this.tx = null; }
 }
 
 // The pose of a card. It takes the same orders as a body with bones, and does what a card can do of them: move, lean, stretch, turn like a coin
@@ -37,9 +41,9 @@ export class Flat {
 }
 
 // ---- the programs. cells: 0 foot xyz, roll | 1 place in the sheet | 2 left, top, size of a dot | 3 flash frost burn poison | 4 tint | 5 alpha glow gray palette | 6 dissolve shock wet dark | 7 line around it | 8 seed
-const VS = `
-uniform highp sampler2D uInst; uniform vec3 uRt,uUp,uUz,uNr; out vec2 vUv,vD; out vec3 vP; flat out vec3 vFt; flat out vec4 vF3,vF4,vF5,vF6,vF7; flat out float vSeed;
-vec4 hd(int i){return texelFetch(uInst,ivec2(i,gl_InstanceID),0);}
+const VS = CELL + `
+uniform highp sampler2D uInst; uniform int uBase; uniform vec3 uRt,uUp,uUz,uNr; out vec2 vUv,vD; out vec3 vP; flat out vec3 vFt; flat out vec4 vF3,vF4,vF5,vF6,vF7; flat out float vSeed;
+vec4 hd(int i){return texelFetch(uInst,cell(uBase+gl_InstanceID*${CELLS}+i),0);}
 void main(){
   vec4 a=hd(0),b=hd(1),c=hd(2); vF3=hd(3);vF4=hd(4);vF5=hd(5);vF6=hd(6);vF7=hd(7);vSeed=hd(8).x; vec2 q=position.xy; vUv=b.xy+q*b.zw; vD=vec2(c.x+q.x*b.z,c.y-q.y*b.w); vec2 d=vD*c.zw; float s=sin(a.w),k=cos(a.w); d=vec2(d.x*k-d.y*s,d.x*s+d.y*k); vFt=a.xyz;
   // it stands leaning to the eye, but it is as near as if it stood upright, so nothing behind it cuts into it; toes lie on the ground in front
@@ -104,11 +108,11 @@ export class Facing {
 // all copies of one look
 export class Sprites {
   constructor(eng, v, o = {}) {
-    this.eng = eng; this.v = v; this.b = v.b; this.px = 1; this.pose = new Flat(); this.fx = new Fx(); this.still = !!o.still; this.age = 0; this.n = 0; this.last = [0, 0, 0, DOT, DOT, 0]; const tx = v.model.sheet(), F = eng.facing; tx.n++; this.uI = u(null); this.alloc(o.cap || 4); const un = { ...eng.U, uInst: this.uI, uDots: u(tx.dots), uPal: u(tx.pal), uK: u(1.14) }, g = (this.geo = quad());
+    this.eng = eng; this.v = v; this.b = v.b; this.px = 1; this.pose = new Flat(); this.fx = new Fx(); this.still = !!o.still; this.age = 0; this.n = 0; this.last = [0, 0, 0, DOT, DOT, 0]; const tx = v.model.sheet(), F = eng.facing; tx.n++; this.own = this.still; this.uI = this.own ? u(null) : eng.table.u; this.at = u(0); this.alloc(o.cap || 16); const un = { ...eng.U, uInst: this.uI, uBase: this.at, uDots: u(tx.dots), uPal: u(tx.pal), uK: u(1.14) }, g = (this.geo = quad());
     this.main = new T.Mesh(g, eng.mat('dots', VS, FS, { ...un, ...F.eye }, { side: T.DoubleSide })); this.main.renderOrder = 2; this.soft = new T.Mesh(g, eng.mat('dotsE', VS, FS, { ...un, ...F.eye }, { defines: { EDGE: 1 }, side: T.DoubleSide, transparent: true, depthWrite: false, blending: T.CustomBlending, blendEquation: T.AddEquation, blendSrc: T.OneFactor, blendDst: T.OneMinusSrcAlphaFactor, blendSrcAlpha: T.ZeroFactor, blendDstAlpha: T.OneFactor })); this.soft.renderOrder = 5;
     this.shad = new T.Mesh(g, eng.mat('dotsS', VS, SFS, { ...un, ...F.sun }, { defines: { SHADE: 1 }, side: T.DoubleSide, colorWrite: false })); this.noShadow = !!o.noShadow; for (const m of [this.main, this.soft, this.shad]) { m.frustumCulled = false; m.matrixAutoUpdate = false; m.visible = false; } eng.scene.add(this.main, this.soft); eng.shadowScene.add(this.shad);
   }
-  alloc(cap) { const old = this.data; this.cap = cap; this.data = new Float32Array(CELLS * 4 * cap); if (old) this.data.set(old); this.tex?.dispose(); this.tex = new T.DataTexture(this.data, CELLS, cap, T.RGBAFormat, T.FloatType); this.tex.needsUpdate = true; this.uI.value = this.tex; }
+  alloc(cap) { const old = this.data; this.cap = cap; this.data = new Float32Array(CELLS * 4 * cap); if (old) this.data.set(old); }
   begin() { if (!this.still) this.n = 0; }
   add(x, y, z, yaw, scale) {
     const { eng: e, v, pose: p, fx: q, last: K } = this, F = e.facing, H = v.model.h, rt = F.eye.uRt.value, W = p.who; let fl = 1, bk = 0, roll = p.rz; if (this.n >= this.cap) this.alloc(this.cap * 2);
@@ -121,7 +125,7 @@ export class Sprites {
   }
   // where a dot of the copy added last is in the world
   point(a, b, out) { const K = this.last, E = this.eng.facing.eye, r = E.uRt.value, w = E.uUp.value, c = cos(K[5]), s = sin(K[5]), X = a * K[3], Y = b * K[4], x = X * c - Y * s, y = X * s + Y * c; out[0] = K[0] + r.x * x + w.x * y; out[1] = K[1] + w.y * y; out[2] = K[2] + r.z * x + w.z * y; return out; }
-  end() { if (this.still) return; const on = this.n > 0; this.geo.instanceCount = this.n; this.main.visible = this.soft.visible = on; this.shad.visible = on && !this.noShadow; if (on) this.tex.needsUpdate = true; this.age = on ? 0 : this.age + 1; }
+  end() { if (this.still) return; const on = this.n > 0; this.geo.instanceCount = this.n; this.main.visible = this.soft.visible = on; this.shad.visible = on && !this.noShadow; if (on) { const l = this.n * CELLS * 4; if (this.own) { this.tex?.dispose(); this.uI.value = this.tex = table(this.data.subarray(0, l)); } else this.at.value = this.eng.table.put(this.data, l); } this.age = on ? 0 : this.age + 1; }
   seal() { this.still = false; this.end(); this.still = true; }
-  dispose() { this.eng.scene.remove(this.main, this.soft); this.eng.shadowScene.remove(this.shad); this.geo.dispose(); this.tex.dispose(); this.main.material.dispose(); this.soft.material.dispose(); this.shad.material.dispose(); this.v.model.drop(); }
+  dispose() { this.eng.scene.remove(this.main, this.soft); this.eng.shadowScene.remove(this.shad); this.geo.dispose(); this.tex?.dispose(); this.main.material.dispose(); this.soft.material.dispose(); this.shad.material.dispose(); this.v.model.drop(); }
 }

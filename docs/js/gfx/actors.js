@@ -2,6 +2,7 @@
 import * as T from '../vendor/three.js';
 import * as S from './shaders.js';
 import { geometry } from './model.js';
+import { table } from './table.js';
 
 export const HEAD = 6; // table cells of effect data in front of the bones
 export class Pose {
@@ -46,27 +47,27 @@ export const glassy = (portrait) => ({ defines: { GLASS: 1 }, transparent: true,
 // Milky bodies (ghosts, slimes) first mark how near they are, so that only their nearest skin is painted and never the folds behind it.
 export const veil = () => ({ defines: { GLASS: 1, VEIL: 1 }, transparent: true, colorWrite: false, depthWrite: true, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 2 });
 class Rows {
-  constructor(eng, v, lod, cap) {
-    this.eng = eng; this.v = v; this.n = 0; this.stride = (HEAD + v.n * 3) * 4; this.uB = { value: null }; this.geo = geometry(v, lod); this.alloc(cap); const bx = v.model.box, un = { ...eng.U, uBones: this.uB, uPal: { value: eng.pal.tex }, uBox0: { value: new T.Vector3(bx[0], bx[1], bx[2]) }, uBoxS: { value: new T.Vector3(bx[3] - bx[0], bx[4] - bx[1], bx[5] - bx[2]) } }; this.un = un;
+  constructor(eng, v, lod, cap, own) { // own: it never moves, so its numbers are sent only once
+    this.eng = eng; this.v = v; this.n = 0; this.stride = (HEAD + v.n * 3) * 4; this.own = own; this.uB = own ? { value: null } : eng.table.u; this.at = { value: 0 }; this.geo = geometry(v, lod); this.alloc(cap); const bx = v.model.box, un = { ...eng.U, uBones: this.uB, uBase: this.at, uStep: { value: this.stride / 4 }, uPal: { value: eng.pal.tex }, uBox0: { value: new T.Vector3(bx[0], bx[1], bx[2]) }, uBoxS: { value: new T.Vector3(bx[3] - bx[0], bx[4] - bx[1], bx[5] - bx[2]) } }; this.un = un;
     this.main = new T.Mesh(this.geo, eng.mat('actor', S.actorVS, S.actorFS, un)); this.main.renderOrder = 2; this.sgeo = lod === 1 ? this.geo : geometry(v, 1); this.shad = new T.Mesh(this.sgeo, eng.mat('actorS', S.actorShadowVS, S.shadowFS, un, { side: T.BackSide, colorWrite: false }));
     if (v['g' + lod]) { this.ggeo = geometry(v, 2 + lod); this.glass = new T.Mesh(this.ggeo, eng.mat('glass', S.actorVS, S.actorFS, un, glassy(false))); this.glass.renderOrder = 6; eng.scene.add(this.glass); this.veil = new T.Mesh(this.ggeo, eng.mat('veil', S.actorVS, S.actorFS, un, veil())); this.veil.renderOrder = 5.9; eng.scene.add(this.veil); }
     for (const m of [this.main, this.shad, this.glass, this.veil]) if (m) { m.frustumCulled = false; m.matrixAutoUpdate = false; m.visible = false; } eng.scene.add(this.main); eng.shadowScene.add(this.shad);
   }
-  alloc(cap) { const old = this.data; this.cap = cap; this.data = new Float32Array(this.stride * cap); if (old) this.data.set(old); this.tex?.dispose(); this.tex = new T.DataTexture(this.data, this.stride / 4, cap, T.RGBAFormat, T.FloatType); this.tex.needsUpdate = true; this.uB.value = this.tex; }
+  alloc(cap) { const old = this.data; this.cap = cap; this.data = new Float32Array(this.stride * cap); if (old) this.data.set(old); }
   next() { if (this.n >= this.cap) this.alloc(this.cap * 2); return this.n++ * this.stride; }
-  end(touch = true) { const on = this.n > 0; this.geo.instanceCount = this.sgeo.instanceCount = this.n; this.main.visible = on; if (this.glass) { this.ggeo.instanceCount = this.n; this.glass.visible = this.veil.visible = on; } this.shad.visible = on && !this.noShadow; if (on && touch) this.tex.needsUpdate = true; }
-  dispose() { if (this.glass) { this.eng.scene.remove(this.glass, this.veil); this.ggeo.dispose(); this.glass.material.dispose(); this.veil.material.dispose(); } this.eng.scene.remove(this.main); this.eng.shadowScene.remove(this.shad); this.geo.dispose(); if (this.sgeo !== this.geo) this.sgeo.dispose(); this.tex.dispose(); this.main.material.dispose(); this.shad.material.dispose(); }
+  end() { const on = this.n > 0; this.geo.instanceCount = this.sgeo.instanceCount = this.n; this.main.visible = on; if (this.glass) { this.ggeo.instanceCount = this.n; this.glass.visible = this.veil.visible = on; } this.shad.visible = on && !this.noShadow; if (on) { const l = this.n * this.stride; if (this.own) { this.tex?.dispose(); this.uB.value = this.tex = table(this.data.subarray(0, l)); } else this.at.value = this.eng.table.put(this.data, l); } }
+  dispose() { if (this.glass) { this.eng.scene.remove(this.glass, this.veil); this.ggeo.dispose(); this.glass.material.dispose(); this.veil.material.dispose(); } this.eng.scene.remove(this.main); this.eng.shadowScene.remove(this.shad); this.geo.dispose(); if (this.sgeo !== this.geo) this.sgeo.dispose(); this.tex?.dispose(); this.main.material.dispose(); this.shad.material.dispose(); }
 }
 // One empty copy of the milky skins, drawn for a moment behind the curtain, so that the first ghost of a fight costs nothing.
 export class Spare {
   constructor(eng, v) {
-    const w = HEAD + v.n * 3, tex = new T.DataTexture(new Float32Array(w * 4), w, 1, T.RGBAFormat, T.FloatType), g = geometry(v, 1), un = { ...eng.U, uBones: { value: tex }, uPal: { value: eng.pal.tex }, uBox0: { value: new T.Vector3() }, uBoxS: { value: new T.Vector3(1, 1, 1) } }; tex.needsUpdate = true; g.instanceCount = 1;
+    const w = HEAD + v.n * 3, tex = table(new Float32Array(w * 4)), g = geometry(v, 1), un = { ...eng.U, uBones: { value: tex }, uBase: { value: 0 }, uStep: { value: w }, uPal: { value: eng.pal.tex }, uBox0: { value: new T.Vector3() }, uBoxS: { value: new T.Vector3(1, 1, 1) } }; g.instanceCount = 1;
     this.m = [['glass', glassy(false), 6], ['veil', veil(), 5.9]].map(([n, o, z]) => { const m = new T.Mesh(g, eng.mat(n, S.actorVS, S.actorFS, un, o)); m.frustumCulled = false; m.matrixAutoUpdate = false; m.visible = false; m.renderOrder = z; eng.scene.add(m); return m; });
   }
   show(on) { for (const m of this.m) m.visible = on; }
 }
 export class Batch {
-  constructor(eng, v, o = {}) { this.eng = eng; this.v = v; this.b = v.b; this.pose = new Pose(v.n); this.fx = new Fx(); this.hi = new Rows(eng, v, 0, o.cap || 2); this.lo = new Rows(eng, v, 1, o.cap || 4); if (o.noShadow) this.hi.noShadow = this.lo.noShadow = true; this.still = !!o.still; this.h = Math.max(v.hi[1], 0.6 * Math.max(v.hi[0] - v.lo[0], v.hi[2] - v.lo[2])); this.age = 0; this.lk = Math.min(1, Math.max(0.3, v.tris / (v.model.h.prop ? 18000 : 9000))); }
+  constructor(eng, v, o = {}) { this.eng = eng; this.v = v; this.b = v.b; this.pose = new Pose(v.n); this.fx = new Fx(); this.hi = new Rows(eng, v, 0, o.cap || 2, !!o.still); this.lo = new Rows(eng, v, 1, o.cap || 4, !!o.still); if (o.noShadow) this.hi.noShadow = this.lo.noShadow = true; this.still = !!o.still; this.h = Math.max(v.hi[1], 0.6 * Math.max(v.hi[0] - v.lo[0], v.hi[2] - v.lo[2])); this.age = 0; this.lk = Math.min(1, Math.max(0.3, v.tris / (v.model.h.prop ? 18000 : 9000))); }
   begin() { if (this.still) return; this.hi.n = this.lo.n = 0; }
   // pose and fx are filled in by the caller first. h: how big it looks, so that a plate or a rug, which is wide but not high, is not drawn poor from near
   add(x, y, z, yaw, scale, tx = 0, tz = 0, close = false) { const e = this.eng, near = close || e.pixels(x, y, z, this.h * scale) > e.lodPx * this.lk, R = near ? this.hi : this.lo; const off = R.next(); writeActor(R.data, off, this.v, this.pose, x, y, z, yaw, scale, this.fx, tx, tz); return near; }

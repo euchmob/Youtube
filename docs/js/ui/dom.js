@@ -14,6 +14,8 @@ export const add = (e, kids) => { for (const k of kids) { if (k === null || k ==
 export const clear = (e) => { e.textContent = ''; return e; };
 export const wait = (t) => new Promise((r) => setTimeout(r, t * 1000));
 export const kick = (e, c) => { e.classList.remove(c); void e.offsetWidth; e.classList.add(c); };
+// the same without making the page measure itself at once: for things that jump in the middle of a fight. It begins a frame or two later
+export const nudge = (e, c) => { if (!e.classList.contains(c)) { e.classList.add(c); return; } e.classList.remove(c); requestAnimationFrame(() => requestAnimationFrame(() => e.classList.add(c))); };
 export const txt = (e, s) => { if (e.textContent !== s) e.textContent = s; };
 
 // ---- pictures ----------------------------------------------------------------------------------------------
