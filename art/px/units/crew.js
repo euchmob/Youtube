@@ -1,4 +1,5 @@
 // The small ones that stay with a hero: bees, buds, robots, bats, a moon.
+import { baby } from '../heroes/draky.js';
 import * as K from '../mobs/kit.js';
 const { INK, dk, lt, mix, TAU, tool, legs, sw, eye, brow, star, flame } = K, { sin, cos, PI, abs, max } = Math, WING = '#e4f6ff';
 // two wings on the back that beat twice as fast as the pictures change
@@ -20,12 +21,7 @@ function bud(P, q, C, teeth = 4) {
 export default {
   bee: (P, q) => bug(P, q), beeK: (P, q) => bug(P, q, { c: '#9ade3a', mad: 1, jaw: '#4f8f1e', eye: '#d0342c' }), wasp: (P, q) => bug(P, q, { c: '#ff9a1e', s: 1.22, mad: 1, sting: 3, jaw: '#3a2230', eye: '#d0342c' }),
   flytrap: (P, q) => bud(P, q, '#f0484a'), magicsprout: (P, q) => bud(P, q, '#9a5cf0'), sprout: (P, q) => bud(P, q, '#6fd034'),
-  babydragon(P, q) {
-    const b = q.b * 0.5 + 3, R = '#ff6a35', f = q.i % 4 < 2 ? 1 : -0.35; for (const [x, k] of [[-3, 0.8], [-6, 1]]) P.s([[x, 13 + b, 1], [x - 5, 20 + b + f * 7 * k], [x - 17 * k, 21 + b + f * 10 * k, 1], [x - 14 * k, 15 + b + f * 5], [x - 15 * k, 10 + b + f * 4, 1], [x - 8, 10 + b]], '#ffb52e', { s: '#e8842a' });
-    P.rope([[-4, 5 + b], [-12, 3 + b], [-17, 7 + b + q.s]], [5, 2], R); P.s([[-20, 6 + b + q.s], [-17, 12 + b + q.s, 1], [-14, 7 + b + q.s]], '#ffd23a', { h: 1, w: 0.7 }); P.e(-1, 7 + b, 8, 8, R); P.e(2, 6 + b, 5, 6, '#ffd98a', { l: 0, w: 0 }); for (const x of [-4, 4]) P.e(x, 0.5 + b, 3, 2.4, R);
-    P.e(5, 19 + b, 10, 9, R); P.s([[9, 21 + b], [16, 20 + b], [18, 16 + b], [14, 13 + b - q.act * 2], [8, 14 + b]], R); P.dot(16, 18 + b, INK); for (const [x, y] of [[0, 27], [7, 28]]) P.s([[x - 2.4, y + b - 1], [x - 1, y + b + 6, 1], [x + 2.4, y + b - 1]], '#ffd23a', { h: 1, w: 0.8 }); P.eye(3, 20 + b, 5, 6, { c: '#3aa0e0', side: -1 }); P.eye(10.5, 20 + b, 4, 6, { c: '#3aa0e0', side: 1 });
-    if (q.act) flame(P, 23, 10 + b, 8 + q.act * 5); else P.ln([[11, 15 + b], [15, 15.4 + b]], INK);
-  },
+  babydragon: (P, q) => { baby(P, q, 1, 20 + q.b * 0.5, 0.86, '#ff6a35', '#ffb52e'); if (q.act) flame(P, 27, 18, 8 + q.act * 5); },
   minibot(P, q) {
     const b = q.b * 0.6, C = '#4aa4f0'; legs(P, q, { x: [-4, 5], h: 7, w: 2, c: '#5a6078', sh: C, fw: 8, fh: 4, st: 4, up: 3 }); P.ln([[0, 27 + b], [0, 32 + b]], '#8a94a8', 1); P.e(0.5, 33 + b, 2.4, 2.4, '#ff5a5a', { w: 0.8 }); P.r(-10, 7 + b, 20, 20, C, { r: 4 }); P.r(-6, 13 + b, 15, 9, '#1c2340', { r: 2, w: 0.6, l: 0, s: 0 }); P.shine('#6affd8'); const g = q.blink ? 1 : 4; P.dot(-3, 18 + b + g * 0.4, '#6affd8', 2, g); P.dot(4, 18 + b + g * 0.4, '#6affd8', 2, g); if (!q.blink) P.ln([[0, 14.6 + b], [3, 14.6 + b]], '#6affd8');
     P.e(-10.5, 14 + b, 3, 3, C); P.limb(-10, 12 + b, -12 + sw(q, 0, 2), 6 + b, 2, 2, dk(C)); P.e(-12 + sw(q, 0, 2), 5 + b, 2.6, 2.6, C); P.limb(9, 11 + b, 14 - q.act * 2, 11 + b, 2.4, 2.4, dk(C)); tool.gun(P, 14 - q.act * 3, 11 + b, 0.05, 12, 3, '#3d4358', { trim: '#ff9a3a' }); if (q.act === 1) K.spark(P, 25, 12 + b, '#ffe27a', 3);
