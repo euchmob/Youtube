@@ -1,0 +1,40 @@
+<!doctype html><meta charset="utf-8"><title>…</title><script type="module">
+// Pictures of the baked figures for the menus, the app icon and the picture that links show. Used by pics.cjs only.
+const IX = await (await fetch('/docs/assets/index.json')).json(), files = {}, figs = {}, TAU = Math.PI * 2;
+async function load(id) { if (figs[id]) return figs[id]; const [f, o, n] = IX[id], b = await (files[f] ||= fetch('/docs/assets/' + f).then((r) => r.arrayBuffer())), u = new Uint8Array(await new Response(new Blob([b.slice(o, o + n)]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).arrayBuffer()), h = new DataView(u.buffer).getUint32(0, true); return (figs[id] = { h: JSON.parse(new TextDecoder().decode(u.subarray(4, 4 + h))), d: u.subarray(4 + h) }); }
+const canvas = (w, h) => Object.assign(document.createElement('canvas'), { width: Math.round(w), height: Math.round(h) });
+// one picture, one pixel for every dot
+async function dots(id, form = '', frame = 0) { const { h, d } = await load(id); if (!h.at) { h.at = []; for (let j = 0, o = 0; j < h.f.length; j += 7) { h.at.push(o); o += h.f[j] * h.f[j + 1]; } } const i = (h.forms[form] || h.forms[''])[frame] * 7, [w, H, , , p] = h.f.slice(i, i + 7), at = h.at[i / 7], pal = h.pals[p].match(/#[0-9a-f]{6}/g).map((c) => parseInt(c.slice(1), 16)), c = canvas(w, H), x = c.getContext('2d'), m = x.createImageData(w, H); for (let j = 0; j < H; j++) for (let k = 0; k < w; k++) { const v = d[at + j * w + k]; if (!v) continue; const q = pal[v - 1], o = (j * w + k) * 4; m.data[o] = q >> 16; m.data[o + 1] = (q >> 8) & 255; m.data[o + 2] = q & 255; m.data[o + 3] = 255; } x.putImageData(m, 0, 0); return c; }
+// dots of any size with clean edges: first much bigger, then down to size
+const big = (c, k) => { const z = Math.ceil(k) * 2, b = canvas(c.width * z, c.height * z), x = b.getContext('2d'); x.imageSmoothingEnabled = false; x.drawImage(c, 0, 0, b.width, b.height); return b; };
+const put = (x, c, cx, cy, k, o = {}) => { x.save(); x.translate(cx, cy); if (o.r) x.rotate(o.r); if (o.flip) x.scale(-1, 1); if (o.sh) { x.shadowColor = 'rgba(40,0,60,.55)'; x.shadowBlur = o.sh; x.shadowOffsetY = o.sh * 0.5; } x.imageSmoothingEnabled = true; x.imageSmoothingQuality = 'high'; const w = c.width * k, h = c.height * k; x.drawImage(k === Math.round(k) && !o.r ? big(c, k / 2) : big(c, k), -w / 2, o.foot ? -h : -h / 2, w, h); x.restore(); };
+const rays = (x, cx, cy, R, n, col, a0 = 0) => { x.fillStyle = col; for (let i = 0; i < n; i++) { const a = a0 + (i / n) * TAU, b = a + TAU / n / 2; x.beginPath(); x.moveTo(cx, cy); x.lineTo(cx + Math.cos(a) * R, cy + Math.sin(a) * R); x.lineTo(cx + Math.cos(b) * R, cy + Math.sin(b) * R); x.fill(); } };
+const glow = (x, cx, cy, r, c0, c1) => { const g = x.createRadialGradient(cx, cy, 0, cx, cy, r); g.addColorStop(0, c0); g.addColorStop(1, c1); x.fillStyle = g; x.fillRect(cx - r, cy - r, r * 2, r * 2); };
+const img = (src) => new Promise((r, j) => { const i = new Image(); i.onload = () => r(i); i.onerror = j; i.src = src; });
+const TITLE = { he: ['העוגייה', 'האחרונה'], en: ['THELAST', 'COOKIE'] };
+const title = async (x, lang, cx, cy, H, max) => { // the sculpted letters on one line. The sheet holds two rows of seven letters, 300 x 330 each
+  const sheet = await img('/docs/img/logo-' + lang + '.webp'), L = [], t = canvas(300, 330), q = t.getContext('2d', { willReadFrequently: true });
+  TITLE[lang].forEach((w, r) => { [...w].forEach((_, i) => { q.clearRect(0, 0, 300, 330); q.drawImage(sheet, i * 300, r * 330, 300, 330, 0, 0, 300, 330); const d = q.getImageData(0, 0, 300, 330).data; let a = 300, b = 0; for (let X = 0; X < 300; X++) for (let Y = 0; Y < 330; Y += 3) if (d[(Y * 300 + X) * 4 + 3] > 60) { a = Math.min(a, X); b = Math.max(b, X); } L.push({ sx: i * 300 + a, sy: r * 330, w: b - a + 1 }); if (lang === 'en' && r === 0 && i === 2) L.push({ gap: 90 }); }); if (r === 0) L.push({ gap: 100 }); });
+  let k = H / 330; const G = -6, W = L.reduce((n, l) => n + (l.gap || l.w + G), 0); k = Math.min(k, max / W); let X = lang === 'he' ? cx + (W * k) / 2 : cx - (W * k) / 2; x.save(); x.shadowColor = 'rgba(40,0,60,.6)'; x.shadowBlur = 22; x.shadowOffsetY = 9;
+  L.forEach((l, i) => { const w = (l.gap || l.w) * k; if (l.gap) { X += lang === 'he' ? -w : w; return; } const px = lang === 'he' ? X - w : X; x.drawImage(sheet, l.sx, l.sy, l.w, 330, px, cy - 165 * k + (i % 2 ? 5 : -5) * k * 2, w, 330 * k); X += (lang === 'he' ? -1 : 1) * (w + G * k); }); x.restore();
+};
+window.make = {
+  // cells: [id, form], each fitted into its place, but dots never bigger than `top`
+  async sheet(cells, w, cols, top) { const c = canvas(w * cols, w * Math.ceil(cells.length / cols)), x = c.getContext('2d'); for (let i = 0; i < cells.length; i++) { const f = await dots(...cells[i]), k = Math.min(top, (w * 0.97) / f.width, (w * 0.97) / f.height); put(x, f, ((i % cols) + 0.5) * w, (Math.floor(i / cols) + 0.5) * w, k); } return c; },
+  // zoom < 1 leaves the wider border that round Android icons need
+  async icon(S, zoom = 1, small = 0) {
+    const c = canvas(S, S), x = c.getContext('2d'), g = x.createRadialGradient(S * 0.5, S * 0.4, 0, S * 0.5, S * 0.5, S * 0.78); g.addColorStop(0, '#ffb0dc'); g.addColorStop(0.42, '#d94cc0'); g.addColorStop(1, '#4a1a96'); x.fillStyle = g; x.fillRect(0, 0, S, S); rays(x, S / 2, S * 0.5, S, 12, 'rgba(255,255,255,.13)', 0.13); glow(x, S / 2, S * 0.46, S * 0.5, 'rgba(255,244,200,.75)', 'rgba(255,220,180,0)');
+    x.save(); x.translate(S / 2, S / 2); x.scale(zoom, zoom); x.translate(-S / 2, -S / 2); const ck = await dots('cookie', '0scared'), k = (S * (small ? 1.02 : 0.9)) / ck.height; put(x, ck, S * 0.5, S * (small ? 0.5 : 0.47), k, { sh: S * 0.045 });
+    if (!small) { const a = await dots('goblin', '', 1), b = await dots('slime'); put(x, a, S * 0.17, S * 0.86, k * 0.78, { sh: S * 0.03 }); put(x, b, S * 0.84, S * 0.87, k * 0.85, { flip: 1, sh: S * 0.03 }); } x.restore(); return c;
+  },
+  async boot(S) { const c = canvas(S, S), f = await dots('cookie', '0happy'); put(c.getContext('2d'), f, S / 2, S / 2, Math.min((S * 0.97) / f.width, (S * 0.97) / f.height)); return c; },
+  // everybody around the last cookie
+  async share(lang = 'he') {
+    const W = 1200, H = 630, c = canvas(W, H), x = c.getContext('2d'), g = x.createRadialGradient(W / 2, H * 0.5, 0, W / 2, H * 0.55, W * 0.62); g.addColorStop(0, '#ffb8de'); g.addColorStop(0.4, '#c048c8'); g.addColorStop(1, '#2c1068'); x.fillStyle = g; x.fillRect(0, 0, W, H); rays(x, W / 2, H * 0.62, W, 20, 'rgba(255,255,255,.10)', 0.1);
+    const isle = await img('/docs/img/map-24.webp'); x.save(); x.shadowColor = 'rgba(20,0,50,.6)'; x.shadowBlur = 40; x.shadowOffsetY = 20; const iw = 1360, ih = (iw * isle.height) / isle.width; x.drawImage(isle, (W - iw) / 2, H - ih * 0.74, iw, ih); x.restore();
+    const L = [['draky', 'LL', 215, 420, 2.7], ['blobert', '', 985, 440, 2.6, 1], ['viking', 'LLL', 78, 480, 2.5], ['robo', 'LLL', 340, 440, 2.2], ['yeti', '', 1120, 500, 2.5, 1], ['knight', '', 862, 440, 2.3, 1], ['foxy', 'RL', 330, 604, 2.4], ['pengwiz', 'LRL', 440, 540, 2], ['panda', 'LL', 170, 612, 2.4], ['goblin', '', 780, 560, 2.2, 1], ['slime', '', 900, 604, 2.4, 1], ['popup', '', 1040, 612, 2.3, 1]];
+    for (const [id, f, px, py, k, flip] of L) put(x, await dots(id, f), px, py, k, { foot: 1, flip, sh: 16 }); glow(x, W / 2, 440, 250, 'rgba(255,244,190,.85)', 'rgba(255,230,170,0)'); const ck = await dots('cookie', '0scared'); put(x, ck, W / 2, 420, 300 / ck.height, { sh: 26 }); await title(x, lang, W / 2, 112, 215, 1130); return c;
+  },
+};
+window.data = (c, t, q) => c.toDataURL(t, q); document.title = 'ok';
+</script>

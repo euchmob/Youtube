@@ -12,7 +12,7 @@ import { COLS, ROWS, HILL, tx, tz } from '../sim/board.js';
 import { HILLH } from '../world/land.js';
 import { clamp, damp, angDiff, oops } from '../core/util.js';
 
-const PACKS = ['small.pak', 'crew.pak', 'team.pak'], FIRST = ['cakestand', 'cookie', 'arrow', 'cannonball', 'star', 'bigstar', 'coin', 'spark'];
+const PACKS = ['p-shots.pak', 'p-crew.pak', 'p-team.pak', 'p-things.pak', 'p-beast.pak'], FIRST = ['cakestand', 'cookie', 'arrow', 'cannonball', 'star', 'bigstar', 'coin', 'spark'];
 export class Stage {
   constructor({ eng, assets, audio = null, lang = 0 }) {
     this.e = eng; this.A = assets; this.audio = audio; this.lang = lang; this.F = new FxSys(eng); this.R = new Rig(eng); this.R.dof = 0.8; this.W = this.V = this.X = this.air = this.g = null; this.speed = 1; this.slow = 1; this.slowT = 1; this.paused = false; this.acc = 0; this.pts = new Map(); this.aim = null; this.on = {}; this.numbers = true; this.free = true; this.lastTap = { t: 0, x: 0, y: 0 }; this.back = null; this.pan = [0, 0, 0, 0]; this.punch = 0; this.taps = 0; this.tick = null;

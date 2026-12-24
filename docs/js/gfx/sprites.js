@@ -28,8 +28,8 @@ export class PixelModel {
 
 // The pose of a card. It takes the same orders as a body with bones, and does what a card can do of them: move, lean, stretch, turn like a coin
 export class Flat {
-  constructor() { this.flat = 1; this.reset(); }
-  reset() { this.x = this.y = this.z = this.rx = this.ry = this.rz = 0; this.sx = this.sy = 1; this.f = 0; this.who = null; return this; }
+  constructor() { this.flat = 1; this.nose = undefined; this.reset(); }
+  reset() { this.x = this.y = this.z = this.rx = this.ry = this.rz = 0; this.sx = this.sy = 1; this.f = 0; this.who = null; this.nose = undefined; return this; }
   rot(i, x, y = 0, z = 0) { if (i === 0) { this.rx += x; this.ry += y; this.rz += z; } else if (i === 1) { this.rx += x * 0.35; this.rz += z * 0.6; } return this; }
   mov(i, x, y = 0, z = 0) { if (i === 0 || i === 1) { this.x += x; this.y += y; this.z += z; } return this; }
   scl(i, x, y = x, z = x) { if (i === 0 || i === 1) { this.sx *= (x + z) / 2; this.sy *= y; } return this; }
