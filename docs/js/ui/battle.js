@@ -31,7 +31,7 @@ export const battleScreen = (run, o = {}) => (app) => {
     app.pace.round(); T.speed = duel ? 1 : d.set.speed || 1; T.R.auto = 0; T.free = true; T.paused = false; T.slow = T.slowT = 1; app.options(); g.auto = d.set.auto !== 0 || !!duel; T.tick = duel ? (n) => duel.tick(n) : null;
   };
   // the pictures of what comes later arrive while playing
-  const ahead = () => { const ids = whoComes(g, Math.min(g.wave + 3, g.last || 1e9)).slice(-14); T.A.need(ids, () => {}).then(() => { if (app.scr === scr) T.e.warm(ids); }).catch(() => {}); };
+  const ahead = () => { const ids = whoComes(g, Math.min(g.wave + 3, g.last || 1e9)).slice(-14); T.A.need(ids, () => {}).then(() => { if (app.scr === scr) T.soon(ids); }).catch(() => {}); };
 
   // ---- the hand -----------------------------------------------------------------------------------------------
   const heroCard = (id, i) => { const H = HEROES[id], price = h('span.num'), e = h('button.hc', { 'data-quiet': 1, style: { '--c': H.col }, 'aria-label': tr(H.n) }, h('i.fill'), heroPic(id), h('i.kd', ic(KIC[H.k])), h('b.pr', ic('coins'), price)); const q = { id, e, price, i, p: -1 }; grab(e, { kind: 'hero', id }, q); return q; };

@@ -3,7 +3,7 @@ import { World } from '../world/world.js';
 import { FxSys, S as P } from '../gfx/fx.js';
 import { Rig } from '../gfx/camera.js';
 import { Spare } from '../gfx/actors.js';
-import { Show, HS } from './show.js';
+import { Show, HS, dress } from './show.js';
 import { Events } from './events.js';
 import { Air } from './air.js';
 import { Fingers } from './fingers.js';
@@ -13,15 +13,17 @@ import { COLS, ROWS, HILL, tx, tz } from '../sim/board.js';
 import { HILLH } from '../world/land.js';
 import { clamp, damp, oops } from '../core/util.js';
 
-const PACKS = ['p-shots.pak', 'p-crew.pak', 'p-team.pak', 'p-things.pak', 'p-beast.pak'], FIRST = ['cakestand', 'cookie', 'arrow', 'cannonball', 'star', 'bigstar', 'coin', 'spark'];
+const PACKS = ['small.pak', 'crew.pak', 'team.pak'], FIRST = ['cakestand', 'cookie', 'arrow', 'cannonball', 'star', 'bigstar', 'coin', 'spark'];
 export class Stage {
   constructor({ eng, assets, audio = null, lang = 0 }) {
     this.e = eng; this.A = assets; this.audio = audio; this.lang = lang; this.F = new FxSys(eng); this.R = new Rig(eng); this.R.dof = 0.8; this.W = this.V = this.X = this.air = this.g = null; this.speed = 1; this.slow = 1; this.slowT = 1; this.paused = false; this.acc = 0; this.hand = new Fingers(this); this.aim = null; this.on = {}; this.numbers = true; this.free = true; this.back = null; this.pan = [0, 0, 0, 0]; this.punch = 0; this.taps = 0; this.tick = null;
   }
   // Everything a battle may need is fetched, painted and sent while the curtain is down, so that nothing has to be made in the middle of a fight
   async prep(ids, step = () => {}) {
-    const A = this.A, L = [...new Set([...FIRST, ...ids, ...(await A.names([...PACKS, `p-mobs${this.W?.w ?? 0}.pak`, 'p-mobsx.pak']))])]; await A.need(L, (a, b) => step(a / b)); this.e.cool(L); this.e.warm(L, true); this.F.spell();
+    const A = this.A, L = [...new Set([...FIRST, ...ids, ...(await A.names([...PACKS, `mobs${this.W?.w ?? 0}.pak`, 'mobsx.pak']))])]; await A.need(L, (a, b) => step(a / b)); this.e.cool(L); this.e.warm(dress(L), true); this.F.spell();
   }
+  // these come in a few waves
+  soon(ids) { this.e.warm(dress(ids)); }
   // builds the island for a game. o: { game, w, seed, heroes, mute, quiet }; step(0..1) moves the loading bar
   async open(o, step = () => {}) {
     const my = (this.job = (this.job || 0) + 1), { game: g, w } = o, e = this.e; step(0.03);
