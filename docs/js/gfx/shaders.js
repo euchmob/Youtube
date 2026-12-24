@@ -198,10 +198,10 @@ export const actorShadowVS = VS_ACTOR_HEAD + `
 void main(){ vec4 f2=hd(2),f3=hd(3); vec3 o=uBox0+aPos.xyz*uBoxS; mat4 M=bone(int(aId.z+.5)); if(aW.y<.999)M=M*aW.y+bone(int(aId.w+.5))*(1.-aW.y); gl_Position=(f2.x<.4||f3.x>.5)?vec4(2.,2.,2.,1.):projectionMatrix*viewMatrix*(M*vec4(o,1.)); }`;
 export const shadowFS = `void main(){}`;
 
-// ---- fullscreen passes
+// ---- fullscreen passes. A dot that came out of a sum as "not a number" is taken as black by max(0, it) wherever the picture is read: left alone, the glow and the soft focus would spread it over half the screen
 export const quadVS = `out vec2 vUv; void main(){vUv=position.xy*.5+.5;gl_Position=vec4(position.xy,0.,1.);}`;
 export const prefilterFS = `in vec2 vUv; uniform sampler2D tMap; uniform vec2 uPx; uniform float uTh; layout(location=0) out vec4 oC;
-void main(){vec3 s=vec3(0.);float w=0.; for(int i=0;i<4;i++){vec2 o=vec2(float(i&1)*2.-1.,float(i>>1)*2.-1.)*uPx; vec3 c=min(texture(tMap,vUv+o).rgb,vec3(12.)); float k=1./(1.+max(c.r,max(c.g,c.b))); s+=c*k;w+=k;} s/=w; float b=max(s.r,max(s.g,s.b)); s*=smoothstep(uTh,uTh+.9,b); oC=vec4(s,1.);}`;
+void main(){vec3 s=vec3(0.);float w=0.; for(int i=0;i<4;i++){vec2 o=vec2(float(i&1)*2.-1.,float(i>>1)*2.-1.)*uPx; vec3 c=min(vec3(12.),max(vec3(0.),texture(tMap,vUv+o).rgb)); float k=1./(1.+max(c.r,max(c.g,c.b))); s+=c*k;w+=k;} s/=w; float b=max(s.r,max(s.g,s.b)); s*=smoothstep(uTh,uTh+.9,b); oC=vec4(s,1.);}`;
 export const downFS = `in vec2 vUv; uniform sampler2D tMap; uniform vec2 uPx; layout(location=0) out vec4 oC;
 void main(){vec3 s=texture(tMap,vUv).rgb*4.; s+=texture(tMap,vUv+vec2(1.,1.)*uPx).rgb+texture(tMap,vUv+vec2(-1.,1.)*uPx).rgb+texture(tMap,vUv+vec2(1.,-1.)*uPx).rgb+texture(tMap,vUv+vec2(-1.,-1.)*uPx).rgb; oC=vec4(s/8.,1.);}`;
 export const upFS = `in vec2 vUv; uniform sampler2D tMap,tAdd; uniform vec2 uPx; uniform float uK; layout(location=0) out vec4 oC;
@@ -209,7 +209,7 @@ void main(){vec3 s=vec3(0.); s+=texture(tMap,vUv+vec2(-2.,0.)*uPx).rgb+texture(t
 // soft focus for the miniature look: colour + how blurred it should be
 export const cocFS = `in vec2 vUv; uniform sampler2D tMap; uniform vec4 uDof; uniform vec2 uPx; layout(location=0) out vec4 oC;
 float coc(float d){float z=d*50.; float a=(z-uDof.x)/uDof.y; return clamp(abs(a)-.0,0.,1.);}
-void main(){vec4 s=vec4(0.); for(int i=0;i<4;i++){vec2 o=vec2(float(i&1)-.5,float(i>>1)-.5)*uPx; vec4 c=texture(tMap,vUv+o); float k=coc(c.a); s+=vec4(min(c.rgb,vec3(6.))*(.05+k),0.); s.a+=(.05+k);} oC=vec4(s.rgb/s.a,clamp(s.a/4.-.05,0.,1.));}`;
+void main(){vec4 s=vec4(0.); for(int i=0;i<4;i++){vec2 o=vec2(float(i&1)-.5,float(i>>1)-.5)*uPx; vec4 c=max(vec4(0.),texture(tMap,vUv+o)); float k=coc(c.a); s+=vec4(min(c.rgb,vec3(6.))*(.05+k),0.); s.a+=(.05+k);} oC=vec4(s.rgb/s.a,clamp(s.a/4.-.05,0.,1.));}`;
 export const blurFS = `in vec2 vUv; uniform sampler2D tMap; uniform vec2 uPx; layout(location=0) out vec4 oC;
 void main(){vec4 a=texture(tMap,vUv); vec3 s=a.rgb*(a.a+.1); float w=a.a+.1,m=a.a; for(int i=0;i<16;i++){float f=float(i)*2.399963,r=sqrt(float(i)+.8)/4.; vec2 o=vec2(cos(f),sin(f))*r*uPx*5.; vec4 c=texture(tMap,vUv+o); float k=c.a+.02; s+=c.rgb*k; w+=k; m+=c.a;} oC=vec4(s/w,max(a.a,m/17.));}`;
 export const NEUTRAL = `vec3 neutral(vec3 c){ // keeps strong colours strong
@@ -218,7 +218,7 @@ export const NEUTRAL = `vec3 neutral(vec3 c){ // keeps strong colours strong
 export const compositeFS = `in vec2 vUv; uniform sampler2D tScene,tBloom,tBlur; uniform float uBloom,uVig,uTime,uAspect,uSat,uExp,uDofK,uAb,uLift; uniform vec3 uVigCol,uTintLo,uTintHi; uniform vec4 uFlash,uDim,uWave[4],uDof; layout(location=0) out vec4 oC;
 ${NEUTRAL}
 void main(){ vec2 u=vUv; for(int i=0;i<4;i++){vec4 w=uWave[i]; if(w.w<=0.)continue; vec2 d=(u-w.xy)*vec2(uAspect,1.); float l=length(d),q=l-w.z; if(abs(q)<.06)u-=normalize(d+1e-5)*w.w*(1.-abs(q)/.06)*sign(q)*-1./vec2(uAspect,1.);}
-  vec4 s=texture(tScene,u); vec3 c=s.rgb; if(uAb>0.){vec2 e=(u-.5)*uAb; c.r=texture(tScene,u+e).r;c.b=texture(tScene,u-e).b;}
+  vec4 s=max(vec4(0.),texture(tScene,u)); vec3 c=s.rgb; if(uAb>0.){vec2 e=(u-.5)*uAb; c.r=max(0.,texture(tScene,u+e).r);c.b=max(0.,texture(tScene,u-e).b);}
   if(uDofK>0.){vec4 b=texture(tBlur,u); float z=s.a*50.,k=clamp(abs(z-uDof.x)/uDof.y,0.,1.); k=max(k,b.a*.6); c=mix(c,b.rgb,smoothstep(.12,.6,k)*uDofK);}
   c+=texture(tBloom,u).rgb*uBloom; c*=uExp; float l=dot(c,vec3(.25,.6,.15)); c=max(vec3(0.),mix(vec3(l),c,uSat)); c*=mix(uTintLo,uTintHi,smoothstep(0.,.8,l)); c=neutral(c);
   vec2 q=vUv-.5; float v=smoothstep(.32,.92,length(q*vec2(1.,.92))); c=mix(c,c*uVigCol,v*uVig); c*=mix(vec3(1.),uDim.rgb,uDim.a); c=mix(c,uFlash.rgb,uFlash.a);

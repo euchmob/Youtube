@@ -6,6 +6,7 @@ import { L, lang, num, tr } from '../core/lang.js';
 import { LEAGUES, WORLDS } from '../data/meta.js';
 import { HERO_IDS } from '../data/heroes.js';
 import { pointAt } from './tutor.js';
+import { canInstall } from './settings.js';
 
 const TITLE = { 0: ['העוגייה', 'האחרונה'], 1: ['THELAST', 'COOKIE'] };
 // widths of the letters in units of their height, so they stand close together like real type
@@ -35,7 +36,7 @@ export const homeScreen = (o = {}) => (app) => {
     h('div.tiles', big('endless', 'loop', L('אינסוף', 'Endless'), best, go('endless')), big('duel', 'swords', L('1 נגד 1', '1 v 1'), tro, go('duel'))),
     h('div.tiles.small', big('levels', 'map', L('שלבים', 'Levels'), h('small', S.done < 24 ? L(`הבא: שלב ${nx + 1}`, `Next: level ${nx + 1}`) : L(`${S.stars} כוכבים`, `${S.stars} stars`)), go('levels')), big('bakery', 'hat', L('שיפורים', 'Upgrades'), h('small', S.shop ? L('יש מה לשפר!', 'Go upgrade!') : L('חוזרים חזקים', 'Get stronger')), go('bakery'), S.shop), big('album', 'book', L('אלבום', 'Album'), h('small', h('span.num', `${Object.keys(d.mobs).length + S.nodes}`), L(' תגליות', ' found')), go('album'), Object.keys(d.fresh).length || 0)));
   chips = h('span.num', num(d.chips)); const st = () => (S.safe === 2 ? ['save', L('ההתקדמות נשמרת גם בענן', 'Progress is saved in the cloud too')] : S.safe === 1 ? ['save', L('ההתקדמות נשמרת במכשיר', 'Progress is saved on this device')] : ['nosave', L('ההתקדמות לא נשמרת כאן!', 'Progress is not kept here!')]), sv = h('button.rb.cream.savest', { click: () => app.menu('settings', { tab: 'save' }) }), svUp = () => { const [k, t] = st(); sv.textContent = ''; sv.append(line(k)); sv.title = t; sv.classList.toggle('bad', k === 'nosave'); }; svUp(); scr.sv = svUp;
-  return [h('div.topbar', h('button.rb.cream', { click: go('settings'), 'aria-label': L('הגדרות', 'Settings') }, ic('gear')), sv, h('button.chip', { click: go('bakery') }, ic('chip'), chips), h('button.chip', { click: go('duel') }, ic('trophy'), h('span.num', num(d.duel.tr)))),
+  return [h('div.topbar', h('button.rb.cream', { click: go('settings'), 'aria-label': L('הגדרות', 'Settings') }, ic('gear')), sv, h('button.chip', { click: go('bakery') }, ic('chip'), chips), h('button.chip', { click: go('duel') }, ic('trophy'), h('span.num', num(d.duel.tr))), canInstall() ? h('button.btn.sm.blue.toph', { click: () => app.menu('settings', { tab: 'phone' }) }, line('down'), L('לטלפון', 'On your phone')) : null),
     runs ? h('button.btn.green.lg.resume', { click: () => app.resume?.() }, line('play'), h('span', L('להמשיך', 'Continue'), h('small', runs.kind === 'level' ? tr(WORLDS[runs.L >> 2].l[runs.L % 4]) : L('אינסוף', 'Endless'), ' · ', L('גל', 'wave'), ' ', h('span.num', runs.g.wave + 1)))) : null, menu].filter(Boolean); };
   scr.el = h('div.home' + (o.first ? '.intro' : ''), ...draw()); S.on = (other) => (other ? scr.sync() : scr.sv());
   // the first time there is something to buy, the cookie shows where

@@ -28,7 +28,7 @@ export class Engine {
     this.P = { pre: pass(S.prefilterFS, { tMap: u(null), uPx: u(V2()), uTh: u(0.95) }), down: pass(S.downFS, { tMap: u(null), uPx: u(V2()) }), up: pass(S.upFS, { tMap: u(null), tAdd: u(null), uPx: u(V2()), uK: u(1) }), coc: pass(S.cocFS, { tMap: u(null), uPx: u(V2()), uDof: dof }), blur: pass(S.blurFS, { tMap: u(null), uPx: u(V2()) }),
       comp: pass(S.compositeFS, { tScene: u(null), tBloom: u(null), tBlur: u(null), uBloom: u(0.5), uVig: u(0.5), uVigCol: u(v3(0.6, 0.5, 0.8)), uTime: this.U.uTime, uAspect: u(1), uSat: u(1), uExp: u(1), uDofK: u(0), uDof: dof, uAb: u(0), uLift: u(0), uTintLo: u(v3(1, 1, 1)), uTintHi: u(v3(1, 1, 1)), uFlash: u(new T.Vector4(1, 1, 1, 0)), uDim: u(new T.Vector4(1, 1, 1, 0)), uWave: u([0, 1, 2, 3].map(() => new T.Vector4())) }) };
     this.black = new T.DataTexture(new Uint8Array([0, 0, 0, 255]), 1, 1); this.black.needsUpdate = true; this.waves = []; this.flash = 0; this.flashCol = [1, 1, 1]; this.dim = 0; this.dimCol = [0.3, 0.3, 0.6]; this.ab = 0; this.boundsR = 9; this.boundsC = v3(); this.dofAmt = 0; this.focus = 20; this.focusR = 8; this.mats = new Map(); this.lodPx = 230;
-    this.setTheme(STUDIO); this.setQuality(2); this.lost = false; canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); this.lost = true; }); canvas.addEventListener('webglcontextrestored', () => { this.lost = false; this.setQuality(this.q); this.onRestore?.(); });
+    this.setTheme(STUDIO); this.setQuality(2); this.lost = false; canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); this.lost = true; }); canvas.addEventListener('webglcontextrestored', () => { this.lost = false; this.rt?.dispose(); this.rt = null; this.setQuality(this.q); });
   }
   // three keeps one compiled program per source text, so making many materials is cheap. It throws a program away with the last material that used it,
   // and making it again is a hiccup on a phone, so the first material of every kind is never let go
@@ -45,10 +45,14 @@ export class Engine {
     this.sm = new T.WebGLRenderTarget(n, n, { depthTexture: dt, depthBuffer: true, generateMipmaps: false, minFilter: T.NearestFilter, magFilter: T.NearestFilter }); this.r.initRenderTarget(this.sm); this.U.uSM.value = dt; this.U.uSMTexel.value = 1 / n; this.lodPx = Q.lod; this.resize(this.w, this.h_); this.fresh = 2; // for two frames one empty copy of everything that may come is drawn
   }
   resize(w, h) {
-    this.w = Math.max(1, w); this.h_ = Math.max(1, h); const dpr = Math.min(this.dprMax, window.devicePixelRatio || 1, this.Q.dpr); this.r.setPixelRatio(dpr); this.r.setSize(this.w, this.h_, false); const W = Math.max(2, Math.floor(this.w * dpr)), H = Math.max(2, Math.floor(this.h_ * dpr)); this.pw = W; this.ph = H;
+    this.w = Math.max(1, w); this.h_ = Math.max(1, h); const dpr = Math.min(this.dprMax, window.devicePixelRatio || 1, this.Q.dpr); this.pw = Math.max(2, Math.floor(this.w * dpr)); this.ph = Math.max(2, Math.floor(this.h_ * dpr)); this.stale = true; this.camera.aspect = this.w / this.h_; this.camera.updateProjectionMatrix(); this.P.comp.uniforms.uAspect.value = this.w / this.h_; this.onResize?.();
+  }
+  // A canvas that gets another size is wiped. Done right after a frame was drawn, the phone would show the wiped, black one: so it waits here until the next frame is about to be drawn
+  _fit() {
+    this.stale = false; const W = this.pw, H = this.ph, c = this.canvas; if (c.width !== W || c.height !== H) { this.r.setPixelRatio(1); this.r.setSize(W, H, false); } if (this.rt && this.rt.width === W && this.rt.height === H && this.rt.samples === this.Q.msaa && !!this.rtB === !!this.Q.dof) return;
     this.rt?.dispose(); this.mips?.forEach((m) => m.dispose()); this.rtB?.forEach((m) => m.dispose()); const type = this.hdr ? T.HalfFloatType : T.UnsignedByteType, opt = { depthBuffer: false, stencilBuffer: false, minFilter: T.LinearFilter, magFilter: T.LinearFilter, generateMipmaps: false, type };
     this.rt = new T.WebGLRenderTarget(W, H, { ...opt, depthBuffer: true, samples: this.Q.msaa }); this.mips = []; if (this.Q.bloom) { let a = W >> 1, b = H >> 1; for (let i = 0; i < 6 && a > 6 && b > 6; i++) { this.mips.push(new T.WebGLRenderTarget(a, b, opt), new T.WebGLRenderTarget(a, b, opt)); a >>= 1; b >>= 1; } }
-    this.rtB = this.Q.dof ? [new T.WebGLRenderTarget(W >> 1, H >> 1, opt), new T.WebGLRenderTarget(W >> 1, H >> 1, opt)] : null; this.camera.aspect = this.w / this.h_; this.camera.updateProjectionMatrix(); this.P.comp.uniforms.uAspect.value = this.w / this.h_; this.onResize?.();
+    this.rtB = this.Q.dof ? [new T.WebGLRenderTarget(W >> 1, H >> 1, opt), new T.WebGLRenderTarget(W >> 1, H >> 1, opt)] : null;
   }
   setBounds(cx, cy, cz, r) { this.boundsC.set(cx, cy, cz); this.boundsR = r; }
   // how tall something looks on screen, in device pixels
@@ -76,7 +80,7 @@ export class Engine {
   _lamps() { const L = this.lamps, c = this.camera.position; if (L.length > 4) L.sort((a, b) => b[5] * b[3] - a[5] * a[3] || Math.hypot(a[0] - c.x, a[2] - c.z) - Math.hypot(b[0] - c.x, b[2] - c.z)); for (let i = 0; i < 4; i++) { const q = L[i], a = this.U.uLamp.value[i], b = this.U.uLampC.value[i]; if (q) { a.set(q[0], q[1], q[2], q[3]); const v = lin(q[4]); b.set(v[0] * q[5], v[1] * q[5], v[2] * q[5]); } else a.w = 0; } L.length = 0; }
 
   render(dt) {
-    if (this.lost) return; this.time += dt; this.U.uTime.value = this.time % 3600; const r = this.r, cam = this.camera; r.info.reset(); cam.updateMatrixWorld(); this.U.uCam.value.copy(cam.position); this._lamps(); this.sky?.update?.(cam); this.U.uShOn.value = 1; this.U.uPortrait.value = 0;
+    if (this.lost) return; if (this.stale) this._fit(); this.time += dt; this.U.uTime.value = this.time % 3600; const r = this.r, cam = this.camera; r.info.reset(); cam.updateMatrixWorld(); this.U.uCam.value.copy(cam.position); this._lamps(); this.sky?.update?.(cam); this.U.uShOn.value = 1; this.U.uPortrait.value = 0;
     this._shadow(); r.setRenderTarget(this.rt); r.setClearColor(0x000000, 0); r.clear(true, true, false); r.render(this.scene, cam);
     const M = this.mips, C = this.P.comp.uniforms; let bloomTex = this.black;
     if (M.length) {

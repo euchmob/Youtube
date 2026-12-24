@@ -2,7 +2,7 @@
 .home { position: absolute; inset: 0; padding: calc(var(--gt) + 1rem) calc(var(--gr) + 1.2rem) calc(var(--gb) + .9rem) calc(var(--gl) + 1.2rem); display: flex; flex-direction: column; justify-content: flex-end; align-items: flex-start; pointer-events: none; }
 .home::before { content: ''; position: absolute; inset: 0; background: linear-gradient(90deg, rgba(58, 18, 92, .66), rgba(58, 18, 92, .4) 34%, transparent 66%); } [dir=rtl] .home::before { background: linear-gradient(270deg, rgba(58, 18, 92, .66), rgba(58, 18, 92, .4) 34%, transparent 66%); }
 .home > * { position: relative; } .home.bye { animation: hbye .16s both; } @keyframes hbye { to { opacity: 0; transform: translateX(var(--off, 2rem)); } }
-.topbar { position: absolute; top: calc(var(--gt) + 1rem); inset-inline-end: calc(var(--ge) + 1.2rem); display: flex; align-items: center; gap: .9rem; } .topbar .rb { width: 4rem; height: 4rem; } .topbar .chip { height: 3.6rem; } .savest .ln { width: 2.6rem; height: 2.6rem; } .savest { color: #1a9a68; } .savest.bad { color: #e0394c; animation: dot 1.8s infinite; }
+.topbar { position: absolute; top: calc(var(--gt) + 1rem); inset-inline-end: calc(var(--ge) + 1.2rem); display: flex; align-items: center; gap: .9rem; } .topbar .rb { width: 4rem; height: 4rem; } .topbar .chip { height: 3.6rem; } .topbar .toph { min-height: 4rem; font-size: 1.6rem; padding: .1rem 1.3rem .5rem; gap: .5rem; } .toph .ln { width: 2rem; height: 2rem; } a.btn { text-decoration: none; } .savest .ln { width: 2.6rem; height: 2.6rem; } .savest { color: #1a9a68; } .savest.bad { color: #e0394c; animation: dot 1.8s infinite; }
 [dir=rtl] { --gs: var(--gr); --ge: var(--gl); } [dir=ltr] { --gs: var(--gl); --ge: var(--gr); }
 
 /* the name of the game. --u is the height of one letter */

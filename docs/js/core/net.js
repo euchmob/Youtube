@@ -6,8 +6,8 @@ export const findBase = (loc = location, inClaude = !!window.claude) => {
   const test = new URLSearchParams(loc.search).get('server'), local = LOCAL.test(loc.hostname); if (local && test) return test.replace(/\/$/, ''); if (inClaude || !/^https?:$/.test(loc.protocol)) return '';
   if (/\.github\.io$/.test(loc.hostname)) return SITE; if (local && loc.port !== '8787') return ''; return loc.origin;
 };
-// what the address of the page asks for: ?k= brings an owner back to their progress, ?duel= is an invitation. Both are taken out of the address at once, so nobody shares them by accident
-export function errand() { const q = new URLSearchParams(location.search), k = q.get('k') || '', duel = (q.get('duel') || '').toUpperCase(); if (q.has('k') || q.has('duel')) { q.delete('k'); q.delete('duel'); const s = q.toString(); try { history.replaceState(null, '', location.pathname + (s ? '?' + s : '')); } catch { /* the address stays */ } } return { k: LINK.test(k) ? k : '', duel: /^[A-Z2-9]{5}$/.test(duel) ? duel : '' }; }
+// what the address of the page asks for: ?k= brings an owner back to their progress, ?duel= is an invitation, #s= is the whole progress itself, brought along from the page inside Claude. They are taken out of the address at once, so nobody shares them by accident
+export function errand() { const q = new URLSearchParams(location.search), k = q.get('k') || '', duel = (q.get('duel') || '').toUpperCase(), s = (/^#s=(C[01][\w-]{8,60000})$/.exec(location.hash) || [])[1] || ''; if (q.has('k') || q.has('duel') || s) { q.delete('k'); q.delete('duel'); const rest = q.toString(); try { history.replaceState(null, '', location.pathname + (rest ? '?' + rest : '')); } catch { /* the address stays */ } } return { s, k: LINK.test(k) ? k : '', duel: /^[A-Z2-9]{5}$/.test(duel) ? duel : '' }; }
 
 export class Net {
   // state: 'none' no server here, 'new' not asked yet, 'ok' it knows us, 'off' it did not answer
