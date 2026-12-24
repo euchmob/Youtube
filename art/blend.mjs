@@ -1,0 +1,7 @@
+// Pictures made in Blender (art/blender/*.py) for the ground and the water, packed for the game: node blend.mjs [turf|water]
+// Needs a python with the `bpy` module (Blender 5), numpy and Pillow in $PYTHON. Everything lands in docs/assets/t-maps.pak and in index.json. The animals are different: see world/life.mjs.
+import { execFileSync } from 'node:child_process'; import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+const here = new URL('.', import.meta.url).pathname, out = here + '../docs/assets/', cache = here + '.cache/blend/', py = process.env.PYTHON || 'python3', want = process.argv[2]; mkdirSync(cache, { recursive: true });
+const PICS = { turf: [1024, 74], water: [512, 82] }, ix = JSON.parse(readFileSync(out + 'index.json')), L = []; let o = 0; for (const id in ix) if (id.startsWith('t-')) delete ix[id];
+for (const [id, [size, q]] of Object.entries(PICS)) { const png = `${cache}${id}.png`, web = `${cache}${id}.webp`; if (!existsSync(png) || want === id) execFileSync(py, [`${here}blender/${id}.py`, png, size], { stdio: ['ignore', 'ignore', 'inherit'] }); execFileSync(py, ['-c', `from PIL import Image; Image.open('${png}').save('${web}', quality=${q}, method=6)`]); const b = readFileSync(web); ix['t-' + id] = ['t-maps.pak', o, b.length]; o += b.length; L.push(b); console.log(id, size, Math.round(b.length / 1024), 'KB'); }
+writeFileSync(out + 't-maps.pak', Buffer.concat(L)); writeFileSync(out + 'index.json', JSON.stringify(ix));

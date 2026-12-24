@@ -81,8 +81,8 @@ export class Stage {
     // helping a hero in trouble comes first, then monsters that ask for a finger
     if (h && this.on.poke?.(h)) return; if (m && this.on.mob?.(m, x, y)) return; if (h && this.on.hero?.(h)) return;
     const t = this.W.d?.tap(ray.o, ray.d); if (t?.gold) { t.gold.got = true; t.gold.t = 0; const q = t.gold; this.X.s('chip', q.x, 1); this.X.s('star', q.x, 0.8, 1.2, 0.08); this.F.burst(P.star, 16, q.x, q.y + 0.1, q.z, 1.6, { s: [0.14, 0.03], c: '#ffd84a', k: 2, add: 0.8, life: 0.9 }, { up: 1.2 }); this.on.gold?.(q); return; }
-    if (twice) { this.dbl(x, y); return; } if (t?.folk) { this.air.folk(t.folk); this.on.scenery?.('folk'); return; } if (t?.item) { this.air.react(t.item); this.on.scenery?.(t.item.id); return; }
-    this.on.ground?.(g ? this.tileAt(x, y) : null, x, y); const p = this.R.ground(x, y); if (p && this.W.land.inland(p[0], p[2]) > 0) { if (this.W.land.at(this.W.land.water, p[0], p[2]) < 0) { this.W.splash(p[0], p[2], 1); this.X.s('plop', p[0], 0.3, 1.4); } }
+    if (twice) { this.dbl(x, y); return; } if (t?.beast) { this.air.beast(t.beast); this.on.scenery?.('beast'); return; } if (t?.folk) { this.air.folk(t.folk); this.on.scenery?.('folk'); return; } if (t?.item) { this.air.react(t.item); this.on.scenery?.(t.item.id); return; }
+    this.on.ground?.(g ? this.tileAt(x, y) : null, x, y); const p = this.R.ground(x, y); if (p && this.W.land.inland(p[0], p[2]) > 0) { if (this.W.land.at(this.W.land.water, p[0], p[2]) < 0) { this.W.splash(p[0], p[2], 1); this.W.d?.fauna?.feed(p[0], p[2]); this.X.s('plop', p[0], 0.3, 1.4); } }
   }
   dbl(x, y) { const R = this.R, p = R.ground(x, y); if (this.back) return; if (R.zoomed) { this.home(); return; } if (p) R.set({ x: clamp(p[0], -9.4, 9.4), z: clamp(p[2], -6, 6), y: this.W.y(p[0], p[2]) + 0.15, dist: 4.6, pitch: 0.55 }); }
 

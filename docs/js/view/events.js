@@ -94,7 +94,7 @@ const BOOM = {
 };
 const alias = { cannonball: 'std', shell: 'std', bomblet: 'std', lob: 'std', shoot: 'std', slipper: 'slam', punch: 'slam', swing: 'slam', axe: 'slam', rainbow: 'prism', drops: 'prism', star: 'prism', chain: 'shock', pull: 'soul', goldbar: 'gold', swallow: 'bite', smoke: 'smoke' };
 BOOM.gold = (E, x, y, z, r) => { E.bits('coin', x, y + 0.2, z, 12, 2.2, 0.11, '#ffd23a', { m: 2, up: 3.6 }); E.ring(x, y, z, r, '#ffe04a'); E.glow(x, y + 0.2, z, r, '#ffe04a'); E.s('cash', x, 0.4); }; BOOM.smoke = (E, x, y, z, r) => { E.smoke(x, y + 0.1, z, 9, r * 0.7, '#7a7090'); E.s('puff', x, 0.5); };
-const boom = (E, x, z, r, style, q = {}) => { const y = E.y(x, z), f = BOOM[style] || BOOM[alias[style]] || BOOM.std; f(E, x, y, z, r, q); if (E.w.land.at(E.w.land.water, x, z) < 0.1) E.w.splash(x, z, 1); };
+const boom = (E, x, z, r, style, q = {}) => { const y = E.y(x, z), f = BOOM[style] || BOOM[alias[style]] || BOOM.std; f(E, x, y, z, r, q); if (E.w.land.at(E.w.land.water, x, z) < 0.1) E.w.splash(x, z, 1); E.w.d?.fauna?.scare(x, z, r + 0.8); };
 
 // ---- what a hit of each kind leaves in the air
 const HIT = {

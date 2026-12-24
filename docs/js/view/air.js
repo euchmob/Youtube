@@ -49,5 +49,6 @@ export class Air {
     else if (kind === 'roar') { snd('roar', 0.7, 1.1); const a = it.yaw; for (let i = 0; i < 14; i++) this.back.push({ t: 0.15 + i * 0.03, f: () => f.p(P.ball, it.x + sin(a) * 0.25, it.y + h * 0.35, it.z + cos(a) * 0.25, { s: [0.1, 0.34], c: '#ff9a2a', life: 0.5, v: [sin(a) * 2 + rr(-0.3, 0.3), rr(0, 0.4), cos(a) * 2 + rr(-0.3, 0.3)], d: 1.6 }) }); s.R.shake(0.15); }
     void D; void B; void hypot; void TAU;
   }
+  beast(b) { const s = this.s, r = s.W.d.fauna.poke(b), y = (b.y ?? s.W.y(b.x, b.z)) + 0.2; if (!r) return; s.X.s(r[0], b.x, r[1], r[2]); if (r[3]) s.F.burst(r[3] === 'note' ? P.note : P.heart, 3, b.x, y, b.z, 0.5, { s: 0.09, c: r[3] === 'note' ? pick(['#ffe04a', '#ff8ac8', '#7ae0ff']) : '#ff7ab0', life: 1, g: -0.5 }); }
   folk(q) { const s = this.s, f = s.F, y = s.W.y(q.x, q.z) + q.y; const w = pick(FOLK); f.say(w[s.lang], q.x, y + 0.34, q.z, '#ffffff', { size: 14, life: 1.8, vy: 0.12, key: 'folk' }); s.audio?.say?.(rr(1.4, 2), 3, 0.5); f.burst(P.heart, 3, q.x, y + 0.2, q.z, 0.5, { s: 0.07, c: '#ff7ab0', life: 0.9, g: -0.5 }); }
 }

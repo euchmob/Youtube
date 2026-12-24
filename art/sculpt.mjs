@@ -67,7 +67,7 @@ export class Group {
   }
   _raw(fn) {
     const T = this.T; if (!T) { this.raw.push(fn); return; } const { F, P, S, flip } = T;
-    this.raw.push((out) => { const w = { get n() { return out.n; }, v: (x, y, z, a, b, c, ...r) => out.v(F[0] * x + F[1] * y + F[2] * z + P[0], F[3] * x + F[4] * y + F[5] * z + P[1], F[6] * x + F[7] * y + F[8] * z + P[2], (F[0] * a + F[1] * b + F[2] * c) / S, (F[3] * a + F[4] * b + F[5] * c) / S, (F[6] * a + F[7] * b + F[8] * c) / S, ...r), t: (a, b, c) => (flip ? out.t(a, c, b) : out.t(a, b, c)) }; fn(w); });
+    this.raw.push((out) => { const w = { get n() { return out.n; }, v: (x, y, z, a, b, c, ...r) => out.v(F[0] * x + F[1] * y + F[2] * z + P[0], F[3] * x + F[4] * y + F[5] * z + P[1], F[6] * x + F[7] * y + F[8] * z + P[2], (F[0] * a + F[1] * b + F[2] * c) / S, (F[3] * a + F[4] * b + F[5] * c) / S, (F[6] * a + F[7] * b + F[8] * c) / S, ...r), t: (a, b, c, l) => (flip ? out.t(a, c, b, l) : out.t(a, b, c, l)) }; fn(w); });
   }
   _bn(n) { return this.T ? this.T.bone(n) : n; }
   _rot(o) { return o.to ? toInv(o.to, o.tw) : o.rot ? rotInv(o.rot) : null; }
@@ -322,8 +322,8 @@ function bodies(m, P) {
 }
 // bake one group into plain arrays. occ = everything around it that can shade it
 function bakeGroup(m, g, occ, o) {
-  const V = { p: [], n: [], s: [], b: [], w: [], n0: 0 }, idx = [[], []], size = o.size || 1, lod = o.lod ?? 0.3, nS = m.slots.length, nB = m.bones.length;
-  const put = (x, y, z, nx, ny, nz, s0, s1, t, b0, b1, w) => { V.p.push(x, y, z); V.n.push(nx, ny, nz); V.s.push(s0, s1, t); V.b.push(b0, b1, w); return V.n0++; };
+  const V = { p: [], n: [], s: [], b: [], w: [], n0: 0, a: [] }, idx = [[], []], size = o.size || 1, lod = o.lod ?? 0.3, nS = m.slots.length, nB = m.bones.length;
+  const put = (x, y, z, nx, ny, nz, s0, s1, t, b0, b1, w, sh = -1) => { V.a.push(sh); V.p.push(x, y, z); V.n.push(nx, ny, nz); V.s.push(s0, s1, t); V.b.push(b0, b1, w); return V.n0++; };
   // parts that touch are one mesh: split the clay into islands of shapes only if asked
   if (g.P.length) for (const P of bodies(m, g.P)) {
     const res = g.o.res || o.res || 0.012, M = mesh(P, res), nv = M.pos.length / 3 || (() => { throw Error(`${m.id}/${g.name}: nothing to show`); })(), nrm = new Float32Array(nv * 3), at = new Float32Array(nv * 6), ws = new Float64Array(nS), wb = new Float64Array(nB), G = [0, 0, 0], info = [], q = [0, 0, 0];
@@ -339,14 +339,15 @@ function bakeGroup(m, g, occ, o) {
     const map = new Map(), use = (ix, L) => { for (const v of ix) { let t = map.get(v); if (t === undefined) { const [s, b] = info[v]; t = put(M.pos[v * 3], M.pos[v * 3 + 1], M.pos[v * 3 + 2], nrm[v * 3], nrm[v * 3 + 1], nrm[v * 3 + 2], s[0], s[1], s[2], b[0], b[1], 1 - b[2]); map.set(v, t); } L.push(t); } };
     use(i0, idx[0]); use(i1, idx[1]);
   }
-  for (const f of g.raw) f({ get n() { return V.n0; }, v: put, t: (a, b, c) => { idx[0].push(a, b, c); idx[1].push(a, b, c); } });
+  for (const f of g.raw) f({ get n() { return V.n0; }, v: put, t: (a, b, c, lod) => { if (!lod) idx[0].push(a, b, c); if (lod !== 0) idx[1].push(a, b, c); } }); // lod 0: only near, 1: only far
   // every triangle gets one pair of paints, so the border between them can be drawn razor sharp
   { const N0 = V.n0, memo = new Map(), W = new Map(); const pair = (ix) => { for (let i = 0; i < ix.length; i += 3) { W.clear(); for (let k = 0; k < 3; k++) { const o = ix[i + k] * 3, a = V.s[o], b = V.s[o + 1], t = V.s[o + 2]; W.set(a, (W.get(a) || 0) + 1 - t); if (t > 0) W.set(b, (W.get(b) || 0) + t); } const q = [...W].filter((e) => e[1] > 0.02).sort((x, y) => y[1] - x[1]); let A = q[0][0], B = q.length > 1 ? q[1][0] : A; if (A > B) [A, B] = [B, A];
-      for (let k = 0; k < 3; k++) { const v = ix[i + k], o = v * 3, a = V.s[o], b = V.s[o + 1], t = V.s[o + 2], wa = (a === A ? 1 - t : 0) + (b === A ? t : 0), wb = (a === B ? 1 - t : 0) + (b === B ? t : 0), nt = A === B ? 0 : wa + wb < 0.01 ? 0.5 : Math.round((wb / (wa + wb)) * 32) / 32, key = v + '_' + A + '_' + B + '_' + nt; let n = memo.get(key); if (n === undefined) { n = V.n0; put(V.p[o], V.p[o + 1], V.p[o + 2], V.n[o], V.n[o + 1], V.n[o + 2], A, B, nt, V.b[o], V.b[o + 1], V.b[o + 2]); memo.set(key, n); } ix[i + k] = n; } } }; pair(idx[0]); pair(idx[1]);
-    for (const k of ['p', 'n', 's', 'b']) V[k] = V[k].slice(N0 * 3); V.n0 -= N0; for (const L of idx) for (let i = 0; i < L.length; i++) L[i] -= N0; }
+      for (let k = 0; k < 3; k++) { const v = ix[i + k], o = v * 3, a = V.s[o], b = V.s[o + 1], t = V.s[o + 2], wa = (a === A ? 1 - t : 0) + (b === A ? t : 0), wb = (a === B ? 1 - t : 0) + (b === B ? t : 0), nt = A === B ? 0 : wa + wb < 0.01 ? 0.5 : Math.round((wb / (wa + wb)) * 32) / 32, key = v + '_' + A + '_' + B + '_' + nt; let n = memo.get(key); if (n === undefined) { n = V.n0; put(V.p[o], V.p[o + 1], V.p[o + 2], V.n[o], V.n[o + 1], V.n[o + 2], A, B, nt, V.b[o], V.b[o + 1], V.b[o + 2], V.a[v]); memo.set(key, n); } ix[i + k] = n; } } }; pair(idx[0]); pair(idx[1]);
+    for (const k of ['p', 'n', 's', 'b']) V[k] = V[k].slice(N0 * 3); V.a = V.a.slice(N0); V.n0 -= N0; for (const L of idx) for (let i = 0; i < L.length; i++) L[i] -= N0; }
   // soft shadow in the folds and how thin the clay is
   const ao = new Float32Array(V.n0), th = new Float32Array(V.n0);
   for (let i = 0; i < V.n0; i++) {
+    if (V.a[i] >= 0) { ao[i] = V.a[i]; th[i] = 0.5; continue; } // Blender already looked at the folds
     const x = V.p[i * 3], y = V.p[i * 3 + 1], z = V.p[i * 3 + 2], nx = V.n[i * 3], ny = V.n[i * 3 + 1], nz = V.n[i * 3 + 2]; let X = abs(ny) > 0.95 ? [1, 0, 0] : [nz, 0, -nx]; const l = hypot(...X); X = X.map((v) => v / l); const Y = [ny * X[2] - nz * X[1], nz * X[0] - nx * X[2], nx * X[1] - ny * X[0]]; let s = 0, w = 0;
     for (const d of DIRS) { const dx = X[0] * d[0] + Y[0] * d[1] + nx * d[2], dy = X[1] * d[0] + Y[1] * d[1] + ny * d[2], dz = X[2] * d[0] + Y[2] * d[1] + nz * d[2]; let vis = 1; for (const t of [0.035, 0.08, 0.16, 0.3]) { const r = t * size, e = occ.at(x + nx * 0.008 + dx * r, y + ny * 0.008 + dy * r, z + nz * 0.008 + dz * r); vis = min(vis, clamp(e / (r * 0.55), 0, 1)); } const k = d[2]; s += vis * k; w += k; }
     let a = s / w; if (o.ground && dyGround(ny) && y < 0.12 * size) a *= lerp(0.62, 1, clamp(y / (0.12 * size))); ao[i] = a; const e = occ.at(x - nx * 0.05 * size, y - ny * 0.05 * size, z - nz * 0.05 * size); th[i] = clamp(1 + e / (0.05 * size));

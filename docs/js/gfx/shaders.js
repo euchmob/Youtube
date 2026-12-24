@@ -10,10 +10,13 @@ export const LIGHT = `
 uniform vec3 uSun,uSunCol,uSky,uGnd,uTop,uRim,uFogCol,uCam; uniform vec4 uFog; // near, far, low, strength of depth haze
 uniform mat4 uSMat; uniform float uSMTexel,uShOn,uTime,uClouds; uniform highp sampler2DShadow uSM; uniform highp sampler3D uN3,uG3,uC3;
 uniform vec4 uLamp[4]; uniform vec3 uLampC[4];
+// shade of the clouds that drift by, and gusts of wind that run over the ground in waves (1 where the wind is right now)
+float cloudAt(vec3 P){ if(uClouds<=0.)return 1.; vec2 p=(P.xz-uSun.xz/uSun.y*P.y)*.030; return 1.-uClouds*smoothstep(.50,.63,texture(uN3,vec3(p.x+uTime*.0085,.37,p.y+uTime*.0032)).x); }
+float gust(vec2 p){ return smoothstep(.50,.70,texture(uN3,vec3(p.x*.052-uTime*.050,p.y*.052-uTime*.017,uTime*.004)).x); }
 float shadowAt(vec3 P,vec3 N){
-  if(uShOn<.5)return 1.; float nl=clamp(dot(N,uSun),0.,1.);
-  vec4 q=uSMat*vec4(P+N*(.012+.03*(1.-nl)),1.); if(q.x<.002||q.y<.002||q.x>.998||q.y>.998||q.z>1.)return 1.;
-  float s=0.,e=uSMTexel*1.15; for(int i=-1;i<=1;i++)for(int j=-1;j<=1;j++)s+=texture(uSM,vec3(q.xy+vec2(i,j)*e,q.z-.0009)); return s/9.;
+  if(uShOn<.5)return 1.; float cs=cloudAt(P),nl=clamp(dot(N,uSun),0.,1.);
+  vec4 q=uSMat*vec4(P+N*(.012+.03*(1.-nl)),1.); if(q.x<.002||q.y<.002||q.x>.998||q.y>.998||q.z>1.)return cs;
+  float s=0.,e=uSMTexel*1.15; for(int i=-1;i<=1;i++)for(int j=-1;j<=1;j++)s+=texture(uSM,vec3(q.xy+vec2(i,j)*e,q.z-.0009)); return s/9.*cs;
 }
 // what a shiny surface sees when it looks in direction r
 vec3 envAt(vec3 r,float ro){
