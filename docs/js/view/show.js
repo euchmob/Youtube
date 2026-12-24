@@ -9,7 +9,7 @@ import { clamp, lerp, smooth, damp, angDiff, TAU, oops } from '../core/util.js';
 
 const { sin, cos, abs, max, min, PI, exp, floor, hypot, atan2 } = Math, rnd = Math.random;
 // a thin edge of light and a little glow of their own lift the figures off the ground of each world: r, g, b, strength, glow
-const POP = [[1.1, 1.05, 0.9, 0.22, 0.03], [1.15, 1.05, 1.15, 0.2, 0], [1, 0.96, 1.15, 0.16, 0], [1.1, 1.05, 1.4, 0.26, 0.10], [1.4, 1.05, 0.7, 0.26, 0.06], [1, 1.1, 1.3, 0.24, 0.05]];
+const POP = [[1.15, 1.08, 0.9, 0.3, 0.09], [1.15, 1.05, 1.15, 0.24, 0.04], [1, 0.96, 1.15, 0.18, 0.02], [1.1, 1.05, 1.4, 0.32, 0.14], [1.4, 1.1, 0.75, 0.34, 0.14], [1, 1.1, 1.3, 0.28, 0.08]];
 const SOIL = ['#12300e', '#8a3060', '#5a78a8', '#0c0a1e', '#170a0c', '#04101e']; // a soft dark pool under every hero, so that no pattern of the ground runs into its outline
 export const HS = 1.04, MS = 1.02, KC = { sharp: '#ffffff', smash: '#ffb04a', fire: '#ff8a3a', ice: '#8ae0ff', shock: '#ffe04a', poison: '#9af04a', magic: '#d08aff', true: '#ffffff' };
 const LOOK = { snowman: 'snowpal', anchor: 'anchorB', house: 'candyhouse' }, SHOT = { snowball: 'snowb', oil: 'oilb', honey: 'honeyb', shell: 'cannonball', bomblet: 'cannonball' };
