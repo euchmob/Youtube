@@ -72,7 +72,7 @@ export class Group {
   _bn(n) { return this.T ? this.T.bone(n) : n; }
   _rot(o) { return o.to ? toInv(o.to, o.tw) : o.rot ? rotInv(o.rot) : null; }
   // sphere or egg: r = number or [x, y, z]; tp = pear shape (>0 wide at the bottom)
-  ball(bone, c, r, slot, o = {}) { const q = Array.isArray(r) ? r : [r, r, r]; return this._push(ELL, bone, c, this._rot(o), [...q, o.tp || 0, o.bend || 0], max(...q) * (1 + abs(o.tp || 0)), slot, o); }
+  ball(bone, c, r, slot, o = {}) { const q = Array.isArray(r) ? r : [r, r, r]; if (o.paint && !this.T && !o.rot && (o.w ?? 0.006) < 0.012 && max(...q) < 0.052 && slot && !this.m.o.world) { const host = [...this.P].reverse().find((p) => p.op === ADD); if (host && this.m.slots[host.slot]?.p !== 'fur') return this.dot(bone, c, q, slot, { m: o.m, ball: 1 }); } /* a small spot on bare skin is a round spot */ return this._push(ELL, bone, c, this._rot(o), [...q, o.tp || 0, o.bend || 0], max(...q) * (1 + abs(o.tp || 0)), slot, o); }
   // rounded stick between two points
   cap(bone, a, b, r1, r2, slot, o = {}) { const c = a.map((v, i) => (v + b[i]) / 2), d = a.map((v, i) => (b[i] - v) / 2); return this._push(CONE, bone, c, null, [...d.map((v) => -v), ...d, r1, r2], hypot(...d) + max(r1, r2), slot, o); }
   box(bone, c, h, slot, o = {}) { const r = min(o.r ?? 0.02, ...h.map((v) => v * 0.98)); return this._push(BOX, bone, c, this._rot(o), [...h.map((v) => v - r), r, o.tp || 0], hypot(...h) * (1 + abs(o.tp || 0)), slot, o); }
@@ -94,34 +94,19 @@ export class Group {
   }
   // ready made mesh pieces with razor sharp paint borders
   mesh(fn) { this._raw(fn); return this; }
-  // eyeball looking along z: rings of white, iris, pupil. p / i = angular sizes in degrees [x, y]
+  // Eyeball looking along z. The game draws white, iris, pupil and sparkle for every dot by itself (see skin 23 in shaders.js); here only the ball is made, and every point knows its place on it.
+  // p / i = size of pupil and iris in degrees [x, y], x / y = where it looks
   eye(bone, c, r, o = {}) {
+    const p = o.p || [17, 17], ir = o.i || [30, 30], two = (v) => (Array.isArray(v) ? v : [v, v]), P2 = two(p), I2 = two(ir), i1 = o.iris || 'iris', i2 = o.iris2 || 'iris2', sn = (d) => sin(d * RAD); this.m.s(i1); this.m.s(i2 === i1 ? (i2 + '_') : i2); const n2 = i2 === i1 ? i2 + '_' : i2; if (n2 !== i2) this.m.pal({ [n2]: this.m.slots[this.m.si[i1]].c || '#ffffff' });
+    this.m.looks.push([i1, { p: 'iris' }], [n2, { p: 'iris2', ps: +(sn(P2[0]) / sn(I2[0])).toFixed(3), pk: +(sn(P2[1]) / sn(I2[1])).toFixed(3), wh: o.white || 'eyeW' }]); this.m.s(o.white || 'eyeW');
+    if (o.rim !== 0) { if (!this.m.slots.some((q) => q.name === (o.rim || 'lash') && q.c)) this.m.pal({ [o.rim || 'lash']: ['#2a1a20', { r: 0.5 }] }); if (!this.T) this.m.short(c, (Array.isArray(r) ? r : [r, r, r]).map((v) => v * 1.25), { m: !!o.m, k: 0, e: 0.7 }); }
     const mk = (mir) => {
-      const cc = mir ? [-c[0], c[1], c[2]] : c, b = mir ? bone.replace(/L$/, 'R') : bone, yaw = (o.yaw || 0) * (mir ? -1 : 1), roll = (o.roll || 0) * (mir ? -1 : 1), R = Array.isArray(r) ? r : [r, r, r], p = o.p || [17, 17], ir = o.i || [30, 30], seg = o.seg || 22, inv = rotInv([-(o.pitch || 0), yaw, roll]);
-      const lookX = (o.x || 0) * (mir ? -1 : 1), lookY = o.y || 0;
-      const bi = this.m.b(this._bn(b)), hbi = this.m.b(this._bn(o.hb || b)); this._raw((out) => {
-        const S = (s) => this.m.s(s), W = S(o.white || 'eyeW'), I = S(o.iris || 'iris'), I2 = S(o.iris2 || o.iris || 'iris'), Q = S(o.pupil || 'pupil');
-        const rings = [[() => 0, Q, Q, 0], [(f) => ell(p, f), Q, Q, 0], [(f) => ell(p, f), I, I, 0], [(f) => lerp(ell(p, f), ell(ir, f), 0.6), I, I2, 0.5], [(f) => ell(ir, f), I2, I2, 0], [(f) => ell(ir, f), W, W, 0], [(f) => lerp(ell(ir, f), 90, 0.33), W, W, 0], [(f) => lerp(ell(ir, f), 90, 0.7), W, W, 0], [() => 100, W, W, 0]];
-        const base = out.n;
-        for (const [af, s0, s1, t] of rings) for (let j = 0; j < seg; j++) {
-          const f = (j / seg) * PI * 2, a = min(af(f), 100) * RAD, fade = 1 - clamp((a / RAD - 40) / 50); let x = sin(a) * cos(f), y = sin(a) * sin(f), z = cos(a);
-          // slide the iris towards the look direction, less and less near the rim
-          const lx = lookX * RAD * fade, ly = lookY * RAD * fade; let q = [x * cos(lx) + z * sin(lx), y, -x * sin(lx) + z * cos(lx)]; q = [q[0], q[1] * cos(ly) + q[2] * sin(ly), -q[1] * sin(ly) + q[2] * cos(ly)];
-          const l = q, n0 = [l[0] / R[0], l[1] / R[1], l[2] / R[2]], nl = hypot(...n0), T = (v) => [inv[0] * v[0] + inv[3] * v[1] + inv[6] * v[2], inv[1] * v[0] + inv[4] * v[1] + inv[7] * v[2], inv[2] * v[0] + inv[5] * v[1] + inv[8] * v[2]];
-          const P = T([l[0] * R[0], l[1] * R[1], l[2] * R[2]]), N = T(n0.map((v) => v / nl)); out.v(P[0] + cc[0], P[1] + cc[1], P[2] + cc[2], N[0], N[1], N[2], s0, s1, t, bi, bi, 1);
-        }
-        for (let i = 0; i < rings.length - 1; i++) for (let j = 0; j < seg; j++) { const a = base + i * seg + j, b2 = base + i * seg + ((j + 1) % seg), c2 = a + seg, d = b2 + seg; if (i) out.t(a, c2, b2); out.t(b2, c2, d); }
-      });
-      // sparkles sit on the head, so they do not turn with the eye
-      for (const h of o.hl || [[-20, 24, 0.2], [18, -20, 0.1]]) {
-        const hx = h[0] * RAD, hy = h[1] * RAD, d = [sin(hx) * cos(hy), sin(hy), cos(hx) * cos(hy)], rr = h[2] * min(R[0], R[1]), T = (v) => [inv[0] * v[0] + inv[3] * v[1] + inv[6] * v[2], inv[1] * v[0] + inv[4] * v[1] + inv[7] * v[2], inv[2] * v[0] + inv[5] * v[1] + inv[8] * v[2]];
-        this._raw((out) => {
-          const bi = hbi, s = this.m.s(o.shine || 'shine'), base = out.n, P = T([d[0] * R[0] * 0.985, d[1] * R[1] * 0.985, d[2] * R[2] * 0.985]), n = T([d[0] / R[0], d[1] / R[1], d[2] / R[2]]), nl = hypot(...n), N = n.map((v) => v / nl); let X = abs(N[1]) > 0.98 ? [1, 0, 0] : [N[2], 0, -N[0]]; const xl = hypot(...X); X = X.map((v) => v / xl); const Y = [N[1] * X[2] - N[2] * X[1], N[2] * X[0] - N[0] * X[2], N[0] * X[1] - N[1] * X[0]];
-          const pt = (u, v, w) => out.v(cc[0] + P[0] + (X[0] * u + Y[0] * v) * rr + N[0] * w * rr, cc[1] + P[1] + (X[1] * u + Y[1] * v) * rr + N[1] * w * rr, cc[2] + P[2] + (X[2] * u + Y[2] * v) * rr + N[2] * w * rr, N[0], N[1], N[2], s, s, 0, bi, bi, 1);
-          pt(0, 0, 0.42); for (const [q, w] of [[0.6, 0.34], [1, 0]]) for (let j = 0; j < 12; j++) { const f = (j / 12) * PI * 2; pt(cos(f) * q, sin(f) * q, w); }
-          for (let j = 0; j < 12; j++) { const k = (j + 1) % 12; out.t(base, base + 1 + j, base + 1 + k); out.t(base + 1 + j, base + 13 + j, base + 1 + k); out.t(base + 1 + k, base + 13 + j, base + 13 + k); }
-        });
-      }
+      const cc = mir ? [-c[0], c[1], c[2]] : c, b = mir ? bone.replace(/L$/, 'R') : bone, yaw = (o.yaw || 0) * (mir ? -1 : 1), roll = (o.roll || 0) * (mir ? -1 : 1), R = Array.isArray(r) ? r : [r, r, r], inv = rotInv([-(o.pitch || 0), yaw, roll]), lx = sn((o.x || 0) * (mir ? -1 : 1)), ly = sn(o.y || 0);
+      const bi = this.m.b(this._bn(b)); this._raw((out) => { for (const [far, SG, RG] of [[0, 28, 9], [1, 14, 5]]) {
+        const A = this.m.s(i1), B = this.m.s(n2), base = out.n, T = (v) => [inv[0] * v[0] + inv[3] * v[1] + inv[6] * v[2], inv[1] * v[0] + inv[4] * v[1] + inv[7] * v[2], inv[2] * v[0] + inv[5] * v[1] + inv[8] * v[2]], pt = (a, f) => { const x = sin(a) * cos(f), y = sin(a) * sin(f), z = cos(a), n0 = [x / R[0], y / R[1], z / R[2]], nl = hypot(...n0), Q = T([x * R[0], y * R[1], z * R[2]]), N = T(n0.map((v) => v / nl)), U = clamp(0.5 + ((x - lx) / sn(I2[0])) * 0.16), W = clamp(0.5 + ((y - ly) / sn(I2[1])) * 0.16); out.v(Q[0] + cc[0], Q[1] + cc[1], Q[2] + cc[2], N[0], N[1], N[2], A, B, 0.5, bi, bi, 1, [U, W]); };
+        const end = o.rim === 0 ? 1.95 : (o.rimAt ?? 68) * RAD; pt(0, 0); for (let i = 1; i <= RG; i++) for (let j = 0; j < SG; j++) pt((i / RG) * end, (j / SG) * PI * 2);
+        if (o.rim !== 0) { const b0 = out.n, la = this.m.s(o.rim || 'lash'), RW = [[end - 0.01, 0.995], [end - 0.005, 1.045], [end + 0.17, 1.05], [end + 0.3, 1.0], [2.0, 0.97]]; for (const [a, k] of RW) for (let j = 0; j < SG; j++) { const f = (j / SG) * PI * 2, x = sin(a) * cos(f), y = sin(a) * sin(f), z = cos(a), n0 = [x / R[0], y / R[1], z / R[2]], nl = hypot(...n0), Q = T([x * R[0] * k, y * R[1] * k, z * R[2] * k]), N = T(n0.map((v) => v / nl)); out.v(Q[0] + cc[0], Q[1] + cc[1], Q[2] + cc[2], N[0], N[1], N[2], la, la, 0, bi, bi, 1); } for (let i = 0; i < RW.length - 1; i++) for (let j = 0; j < SG; j++) { const k = (j + 1) % SG, a = b0 + i * SG + j, b2 = b0 + i * SG + k; out.t(a, a + SG, b2, far); out.t(b2, a + SG, b2 + SG, far); } } for (let j = 0; j < SG; j++) { const k = (j + 1) % SG; out.t(base, base + 1 + j, base + 1 + k, far); for (let i = 1; i < RG; i++) { const a = base + 1 + (i - 1) * SG + j, b2 = base + 1 + (i - 1) * SG + k; out.t(a, a + SG, b2, far); out.t(b2, a + SG, b2 + SG, far); } }
+      } });
     };
     if (o.m !== 'only') mk(false); if (o.m) mk(true); return this;
   }
@@ -142,6 +127,37 @@ export class Group {
       });
     };
     if (o.m !== 'only') mk(false); if (o.m) mk(true); return this;
+  }
+  // The eyelids of a film figure: skin that runs from the head up to a sharp dark edge around the opening.
+  // edge(f) and out(f) give a direction on the ball [across, up] in degrees for f = 0..1 around the eye; liner(f) = width of the dark rim in degrees
+  socket(E, R, o) {
+    const m = this.m; this.raw.push((out) => {
+      const H = o.on.P.filter((p) => !p.eye), F = new Field(H, 0.01), all = H.map((_, i) => i), sk = m.s(o.skin), la = m.s(o.lash), bi = m.b('head');
+      for (const x of [1, -1]) for (const [far, N] of [[0, 44], [1, 18]]) {
+        const cp = cos(o.pitch * RAD), sp = sin(o.pitch * RAD), cy = cos(o.yaw * RAD), sy = sin(o.yaw * RAD), dirOf = ([a, b]) => { const X = sin(a * RAD) * cos(b * RAD) * R[0], Y = sin(b * RAD) * R[1], Z = cos(a * RAD) * cos(b * RAD) * R[2], y1 = Y * cp + Z * sp, z1 = -Y * sp + Z * cp; return [X * cy + z1 * sy, y1, -X * sy + z1 * cy]; };
+        const at = (v, k) => [E[0] + v[0] * k, E[1] + v[1] * k, E[2] + v[2] * k], reach = (v) => { let t = 0.9; const l = hypot(...v); for (let i = 0; i < 40; i++) { const d = F.at(E[0] + v[0] * t, E[1] + v[1] * t, E[2] + v[2] * t, all); if (d > -0.0002) break; t += max(-d, 0.0006) / l; if (t > 1.2) break; } return min(t, 1.2); };
+        const rows = [], paint = [la, la, la, sk, sk, sk, sk, sk];
+        for (let j = 0; j < N; j++) { const f = j / N, e = o.edge(f), w = o.out(f), q = o.liner(f), l = hypot(w[0] - e[0], w[1] - e[1]) || 1, m2 = [e[0] + ((w[0] - e[0]) / l) * q, e[1] + ((w[1] - e[1]) / l) * q], mixd = (t) => dirOf([lerp(m2[0], w[0], t), lerp(m2[1], w[1], t)]), kk = o.lift(f); rows.push([at(dirOf(e), 0.96), at(dirOf(e), 1.05), at(dirOf(m2), 1.05 + kk), at(dirOf(m2), 1.045 + kk), ...[0.28, 0.6, 0.85, 1].map((t) => { const v = mixd(t), r = reach(v), t2 = min(1, t * 1.7), s2 = t2 * t2 * (3 - 2 * t2); return at(v, lerp(1.045 + kk + 0.03 * sin(t * PI), r + 0.004, s2) - (t === 1 ? 0.03 : 0)); })]); }
+        const L = rows[0].length, base = out.n, P = (j, i) => rows[(j + N) % N][i], idx = (j, i) => base + ((j + N) % N) * L + i;
+        for (let j = 0; j < N; j++) for (let i = 0; i < L; i++) { const a = P(j + 1, i), b = P(j - 1, i), lo = i === 3 ? 3 : i, i0 = i === 3 ? 3 : max(0, i - 1), i1 = i === 2 ? 2 : min(L - 1, i + 1), c = P(j, i0), d = P(j, i1), u = [a[0] - b[0], a[1] - b[1], a[2] - b[2]], v = [d[0] - c[0], d[1] - c[1], d[2] - c[2]]; let n = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]]; const g = hypot(...n) || 1, o2 = P(j, i); n = n.map((q) => q / g); if (n[0] * (o2[0] - E[0]) + n[1] * (o2[1] - E[1]) + n[2] * (o2[2] - E[2]) < 0 && i > 1) n = n.map((q) => -q); if (i < 2) { const z = dirOf([0, 0]), y = hypot(...z); n = z.map((q) => q / y); } out.v(o2[0] * x, o2[1], o2[2], n[0] * x, n[1], n[2], paint[i], paint[i], 0, bi, bi, 1); }
+        for (let j = 0; j < N; j++) for (let i = 0; i < L - 1; i++) { if (i === 2) continue; const a = idx(j, i), b = idx(j + 1, i), c = idx(j, i + 1), d = idx(j + 1, i + 1); if (x < 0) { out.t(a, c, b, far); out.t(b, c, d, far); } else { out.t(a, b, c, far); out.t(b, d, c, far); } }
+      }
+    }); return this;
+  }
+  // a round spot of paint on the skin of a group
+  dot(bone, c, r, slot, o = {}) {
+    const m = this.m, me = o.on || this; this.raw.push((out) => { const H = me.P.filter((p) => p.op !== PAINT), F = new Field(H, 0.01), all = H.map((_, i) => i), g = [0, 0, 0], s = m.s(slot); for (const x of o.m ? [1, -1] : [1]) {
+      const land = (p, k) => { const q = [...p]; for (let i = 0; i < k; i++) { const d = F.at(q[0], q[1], q[2], all); F.grad(q[0], q[1], q[2], all, g); for (let c = 0; c < 3; c++) q[c] -= g[c] * d; } return q; }, C0 = [c[0] * x, c[1], c[2]], d0 = F.at(...C0, all), R = Array.isArray(r) ? r : [r, r, r], rm = max(...R); if (o.ball && abs(d0) > rm) continue; const k0 = o.ball ? sqrt(max(0, 1 - (d0 / rm) ** 2)) : 1, P = land(C0, 5), n = [...g], u0 = abs(n[1]) > 0.9 ? [1, 0, 0] : [0, 1, 0], du = u0[0] * n[0] + u0[1] * n[1] + u0[2] * n[2]; let v = u0.map((q, i) => q - n[i] * du); const l = hypot(...v); v = v.map((q) => q / l); const u = [v[1] * n[2] - v[2] * n[1], v[2] * n[0] - v[0] * n[2], v[0] * n[1] - v[1] * n[0]], rx = hypot(u[0] * R[0], u[1] * R[1], u[2] * R[2]) * k0, ry = hypot(v[0] * R[0], v[1] * R[1], v[2] * R[2]) * k0; if (rx < 0.0015) continue;
+      const bi = m.b(this._bn(x < 0 ? bone.replace(/L$/, 'R') : bone)); for (const [far, N] of [[0, 16], [1, 9]]) { const base = out.n, put = (q) => { const w = land(q, 3); out.v(w[0] + g[0] * 0.0028, w[1] + g[1] * 0.0028, w[2] + g[2] * 0.0028, g[0], g[1], g[2], s, s, 0, bi, bi, 1); }; put(P); for (const f of [0.55, 1]) for (let i = 0; i < N; i++) { const a = (i / N) * PI * 2, e = cos(a) * rx * f, h = sin(a) * ry * f; put([P[0] + u[0] * e + v[0] * h, P[1] + u[1] * e + v[1] * h, P[2] + u[2] * e + v[2] * h]); } for (let i = 0; i < N; i++) { const a = base + 1 + i, b = base + 1 + ((i + 1) % N); out.t(base, a, b, far); out.t(a, a + N, b, far); out.t(b, a + N, b + N, far); } }
+    } }); return this;
+  }
+  // a thin line that lies on the skin of a group (mouth, wrinkles, stitches)
+  seam(bone, pts, r, slot, o = {}) {
+    const m = this.m; this.raw.push((out) => { const H = (o.on || m.groups.find((h) => h.name === 'head')).P, F = new Field(H, 0.01), all = H.map((_, i) => i), g = [0, 0, 0], s = m.s(slot); for (const x of o.m ? [1, -1] : [1]) for (const [far, seg, K] of [[0, 5, 7], [1, 2, 4]]) {
+      const Q = spline(pts, seg).map((p) => { const q = [p[0] * x, p[1], p[2]]; if (o.free) return { p: q, n: o.free }; for (let i = 0; i < 6; i++) { const d = F.at(q[0], q[1], q[2], all); F.grad(q[0], q[1], q[2], all, g); for (let c = 0; c < 3; c++) q[c] -= g[c] * d; } return { p: q, n: [...g] }; }), base = out.n, bi = m.b(this._bn(x < 0 ? bone.replace(/L$/, 'R') : bone));
+      Q.forEach(({ p, n }, i) => { const a = Q[max(0, i - 1)].p, b = Q[min(Q.length - 1, i + 1)].p, t = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], l = hypot(...t) || 1, u = t.map((v) => v / l), w = [u[1] * n[2] - u[2] * n[1], u[2] * n[0] - u[0] * n[2], u[0] * n[1] - u[1] * n[0]], f = i / (Q.length - 1), rr = typeof r === 'function' ? r(f) : r * (0.35 + 0.65 * sin(f * PI) ** 0.5); for (let k = 0; k < K; k++) { const c = cos((k / K) * PI * 2), d = sin((k / K) * PI * 2), N = [w[0] * c + n[0] * d, w[1] * c + n[1] * d, w[2] * c + n[2] * d]; out.v(p[0] + N[0] * rr + n[0] * (o.up ?? 0.0005), p[1] + N[1] * rr + n[1] * (o.up ?? 0.0005), p[2] + N[2] * rr + n[2] * (o.up ?? 0.0005), N[0], N[1], N[2], s, s, 0, bi, bi, 1); } });
+      for (let i = 0; i < Q.length - 1; i++) for (let k = 0; k < K; k++) { const a = base + i * K + k, b = base + i * K + ((k + 1) % K); out.t(a, a + K, b, far); out.t(b, a + K, b + K, far); }
+    } }); return this;
   }
   // turned shape: profile [[radius, height, slot?], ...] around the y axis
   lathe(bone, c, prof, slot, o = {}) {
@@ -183,7 +199,7 @@ export const COMMON = {};
 export class Model {
   // copy bones to another place: heads, arms, wings. eyeL + '2' -> eye2L
   clone(names, sfx, t, parent) { const s = t.s ?? 1, R = t.r ? rotInv(t.r) : [1, 0, 0, 0, 1, 0, 0, 0, 1], p = t.p || [0, 0, 0], nm = (n) => (/[LR]$/.test(n) ? n.slice(0, -1) + sfx + n.slice(-1) : n + sfx); for (const n of names) { const b = this.bones[this.b(n)], v = b.p, q = [0, 1, 2].map((i) => (R[i] * v[0] + R[3 + i] * v[1] + R[6 + i] * v[2]) * s + p[i]), pn = this.bones[b.parent]?.name; this.bone(nm(n), names.includes(pn) ? nm(pn) : parent || pn, ...q); } return (n) => (names.includes(n) ? nm(n) : n); }
-  constructor(id, o = {}) { this.id = id; this.o = o; this.bones = []; this.bi = {}; this.si = {}; this.slots = []; this.groups = []; this.licks = []; this.meta = {}; this.bone('root', null, 0, 0, 0); this.pal({ eyeW: ['#ffffff', { r: 0.12, g: 1 }], iris: ['#4a7bd0', { r: 0.1 }], pupil: ['#0c0a14', { r: 0.05 }], shine: ['#ffffff', { r: 0.2, e: 0.9 }] }); }
+  constructor(id, o = {}) { this.id = id; this.o = o; this.bones = []; this.bi = {}; this.si = {}; this.slots = []; this.groups = []; this.licks = []; this.looks = []; this.cuts = []; this.meta = {}; this.bone('root', null, 0, 0, 0); this.pal({ eyeW: ['#f7f1ea', { r: 0.12, g: 1 }], iris: ['#4a7bd0', { r: 0.1 }], pupil: ['#0c0a14', { r: 0.05 }], shine: ['#ffffff', { r: 0.2, e: 0.9 }] }); }
   bone(name, parent, x, y, z) { let i = this.bi[name]; if (i === undefined) { i = this.bi[name] = this.bones.length; this.bones.push({ name }); } else if (this.bones[i].p) throw Error('bone twice: ' + name); const p = parent === null ? -1 : this.b(parent); Object.assign(this.bones[i], { parent: p, p: [x, y, z] }); return this; }
   // { name: [parent, x, y, z], armL: [...] } - names ending in L are mirrored to R when asked
   rig(o) { for (const k in o) { const [p, x, y, z, m] = o[k]; this.bone(k, p, x, y, z); if (m) this.bone(k.slice(0, -1) + 'R', /L$/.test(p) ? p.slice(0, -1) + 'R' : p, -x, y, z); } return this; }
@@ -191,6 +207,10 @@ export class Model {
   s(name) { if (this.si[name] === undefined && COMMON[name]) this.pal({ [name]: COMMON[name] }); if (this.si[name] === undefined) { this.si[name] = this.slots.length; this.slots.push({ name }); } return this.si[name]; }
   // name: ['#colour', {r rough, m metal, e glow, t translucent, z fuzz, p pattern, ps scale, pk strength, c2 second colour}]
   pal(o) { for (const k in o) { if (this.si[k] === undefined) { this.si[k] = this.slots.length; this.slots.push({ name: k }); } const v = o[k]; Object.assign(this.slots[this.si[k]], { c: Array.isArray(v) ? v[0] : v }, Array.isArray(v) ? v[1] || {} : {}); } return this; }
+  // where hair is cut short: around the eyes, on the muzzle, on hands. k = length left in the middle, e = how far the change reaches
+  short(c, r, o = {}) { const R = Array.isArray(r) ? r : [r, r, r]; for (const x of o.m ? [1, -1] : [1]) this.cuts.push([c[0] * x, c[1], c[2], ...R, o.k ?? 0, o.e ?? 0.6]); return this; }
+  hairAt(x, y, z) { let l = 1; for (const [a, b, c, p, q, r, k, e] of this.cuts) { const d = hypot((x - a) / p, (y - b) / q, (z - c) / r), t = clamp((d - 1) / e); l = min(l, lerp(k, 1, t * t * (3 - 2 * t))); } return l; }
+  same(a, b) { (this.twins ||= []).push([a, b]); return this; } // paint a follows paint b in every upgrade
   // upgrade step: colours to repaint and size
   node(path, o) { (this.meta.nodes ||= {})[path] = { ...(this.meta.nodes[path] || {}), ...o }; return this; }
   g(name, o = {}) { const g = new Group(this, name, o); this.groups.push(g); return g; }
@@ -256,6 +276,9 @@ class Field {
   two(p, i, x, y, z, wb, k) { const D = this.D, o = i * ST; let t = 0.5; if (p.type === CONE) { const q = o + 13, bx = D[q + 3] - D[q], by = D[q + 4] - D[q + 1], bz = D[q + 5] - D[q + 2], px = x - D[o] - D[q], py = y - D[o + 1] - D[q + 1], pz = z - D[o + 2] - D[q + 2]; t = clamp((px * bx + py * by + pz * bz) / (bx * bx + by * by + bz * bz)); t = t * t * (3 - 2 * t); } wb[p.bone] += k * (1 - t); wb[p.bone2] += k * t; }
 }
 
+export function inside(group, p) { const H = group.P, F = new Field(H, 0.01); return F.at(p[0], p[1], p[2], H.map((_, i) => i)); } // how deep a point lies: below 0 = inside
+// the nearest place on the skin of a group, lifted by up
+export function onSkin(group, p, up = 0) { const H = group.P, F = new Field(H, 0.01), all = H.map((_, i) => i), g = [0, 0, 0], q = [...p]; for (let i = 0; i < 10; i++) { const d = F.at(q[0], q[1], q[2], all) - up; F.grad(q[0], q[1], q[2], all, g); for (let c = 0; c < 3; c++) q[c] -= g[c] * d * 0.9; } return q; }
 const box3 = () => [1e9, 1e9, 1e9, -1e9, -1e9, -1e9];
 function bounds(P, pad) { const b = box3(); for (const p of P) if (p.op === ADD) { const h = p.type === CONE ? [max(abs(p.prm[0]), abs(p.prm[3])), max(abs(p.prm[1]), abs(p.prm[4])), max(abs(p.prm[2]), abs(p.prm[5]))].map((v) => v + max(p.prm[6], p.prm[7])) : [p.R, p.R, p.R], e = pad + (p.nz ? p.nz[0] : 0); for (let i = 0; i < 3; i++) { b[i] = min(b[i], p.c[i] - h[i] - e); b[i + 3] = max(b[i + 3], p.c[i] + h[i] + e); } } return b; }
 
@@ -347,10 +370,10 @@ function bakeGroup(m, g, occ, o) {
   // soft shadow in the folds and how thin the clay is
   const ao = new Float32Array(V.n0), th = new Float32Array(V.n0);
   for (let i = 0; i < V.n0; i++) {
-    if (V.a[i] >= 0) { ao[i] = V.a[i]; th[i] = 0.5; continue; } // Blender already looked at the folds
-    const x = V.p[i * 3], y = V.p[i * 3 + 1], z = V.p[i * 3 + 2], nx = V.n[i * 3], ny = V.n[i * 3 + 1], nz = V.n[i * 3 + 2]; let X = abs(ny) > 0.95 ? [1, 0, 0] : [nz, 0, -nx]; const l = hypot(...X); X = X.map((v) => v / l); const Y = [ny * X[2] - nz * X[1], nz * X[0] - nx * X[2], nx * X[1] - ny * X[0]]; let s = 0, w = 0;
+    if (Array.isArray(V.a[i])) { ao[i] = V.a[i][0]; th[i] = V.a[i][1]; continue; } if (V.a[i] >= 0) { ao[i] = V.a[i]; th[i] = 0.5; continue; } // Blender already looked at the folds
+    const hairy = m.meta.fur && (m.slots[V.s[i * 3]].p === 'fur' || m.slots[V.s[i * 3 + 1]].p === 'fur'); const x = V.p[i * 3], y = V.p[i * 3 + 1], z = V.p[i * 3 + 2], nx = V.n[i * 3], ny = V.n[i * 3 + 1], nz = V.n[i * 3 + 2]; let X = abs(ny) > 0.95 ? [1, 0, 0] : [nz, 0, -nx]; const l = hypot(...X); X = X.map((v) => v / l); const Y = [ny * X[2] - nz * X[1], nz * X[0] - nx * X[2], nx * X[1] - ny * X[0]]; let s = 0, w = 0;
     for (const d of DIRS) { const dx = X[0] * d[0] + Y[0] * d[1] + nx * d[2], dy = X[1] * d[0] + Y[1] * d[1] + ny * d[2], dz = X[2] * d[0] + Y[2] * d[1] + nz * d[2]; let vis = 1; for (const t of [0.035, 0.08, 0.16, 0.3]) { const r = t * size, e = occ.at(x + nx * 0.008 + dx * r, y + ny * 0.008 + dy * r, z + nz * 0.008 + dz * r); vis = min(vis, clamp(e / (r * 0.55), 0, 1)); } const k = d[2]; s += vis * k; w += k; }
-    let a = s / w; if (o.ground && dyGround(ny) && y < 0.12 * size) a *= lerp(0.62, 1, clamp(y / (0.12 * size))); ao[i] = a; const e = occ.at(x - nx * 0.05 * size, y - ny * 0.05 * size, z - nz * 0.05 * size); th[i] = clamp(1 + e / (0.05 * size));
+    let a = s / w; if (o.ground && dyGround(ny) && y < 0.12 * size) a *= lerp(0.62, 1, clamp(y / (0.12 * size))); ao[i] = a; const e = occ.at(x - nx * 0.05 * size, y - ny * 0.05 * size, z - nz * 0.05 * size); th[i] = hairy ? m.hairAt(x, y, z) : clamp(1 + e / (0.05 * size));
   }
   return { name: g.name, node: g.node, hide: g.o.hide || null, V, ao, th, idx };
 }
@@ -363,7 +386,8 @@ function oct(x, y, z) { const l = abs(x) + abs(y) + abs(z) || 1; x /= l; y /= l;
 function cached(ix) { if (!ix.length) return ix; const C = Uint32Array.from(ix), [to] = MeshoptEncoder.reorderMesh(C, true, true), back = new Uint32Array(to.length); to.forEach((t, i) => { if (t !== 0xffffffff) back[t] = i; }); return C.map((v) => back[v]); }
 // whole model -> { header, chunks }
 export function bake(m, o = {}) {
-  o = { ...m.o, ...o }; const anc = (g, h) => !h.node || (g.node && g.node.startsWith(h.node)) || h.node === g.node; const G = [], box = box3(), cache = new Map();
+  o = { ...m.o, ...o }; for (const [a, b] of m.twins || []) for (const n of Object.values(m.meta.nodes || {})) if (n.pal?.[b] && !n.pal[a]) n.pal[a] = n.pal[b]; if (o.film) for (const q of m.slots) { const k = { cloth: 2.3, leather: 1.7, knit: 1.35 }[q.p]; if (k && (q.ps ?? 8) < 60) q.ps = +((q.ps ?? 8) * k).toFixed(1); }
+  for (const [n, q] of m.looks) Object.assign(m.slots[m.si[n]], q); if (m.slots.some((q) => q.p === 'fur') && m.meta.fur !== 0) m.meta.fur = 1; const anc = (g, h) => !h.node || (g.node && g.node.startsWith(h.node)) || h.node === g.node; const G = [], box = box3(), cache = new Map();
   for (const [name, from, p] of m.licks.splice(0)) m.bone(name, m.bones[m.bones[m.b(from)].parent]?.name || 'root', ...p);
   for (const g of m.groups) {
     if (!g.P.length && !g.raw.length) continue; const key = g.node, hid = new Set(); for (const h of m.groups) if (anc(g, h) && h.o.hide) h.o.hide.forEach((n) => hid.add(n)); for (let i = 1; i <= g.node.length; i++) m.meta.nodes?.[g.node.slice(0, i)]?.hide?.forEach((n) => hid.add(n));

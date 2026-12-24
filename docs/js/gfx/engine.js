@@ -2,7 +2,7 @@
 import * as T from '../vendor/three.js';
 import * as S from './shaders.js';
 import { clamp } from '../core/util.js';
-import { Batch, Pose, Fx, writeActor, HEAD, glassy, veil } from './actors.js';
+import { Batch, Pose, Fx, writeActor, HEAD, glassy, veil, coat } from './actors.js';
 import { Palette, geometry, lin } from './model.js';
 import { noiseBlock, slopeBlock } from './noise.js';
 import { Sprites, Facing } from './sprites.js';
@@ -61,6 +61,9 @@ export class Engine {
   // how tall something looks on screen, in device pixels
   pixels(x, y, z, h) { const c = this.camera.position, d = Math.hypot(x - c.x, y - c.y, z - c.z); return (h * this.ph) / (2 * Math.tan((this.camera.fov * Math.PI) / 360) * Math.max(0.05, d)); }
 
+  // how many coats of hair: many from near, few from afar
+  coats(lod) { return lod ? Math.round(this.Q.fur * 0.5) : this.Q.fur; }
+
   // ---- crowds
   look(id, path = '', skin = null, hide = null) { // everything needed to draw one look of one model
     const m = this.models.get(id); if (!m) return null; if (m.px) return { v: m.form(path), row: 0 }; const v = m.variant(path, hide); return { v, row: this.pal.row(`${id}|${path}|${skin ? skin.key : ''}`, () => m.paints(path, skin?.pal || null)) };
@@ -107,7 +110,7 @@ export class Engine {
     const L = this.look(id, o.path || '', o.skin, o.hide), v = L.v, pose = new Pose(v.n), fx = new Fx(); fx.row = L.row; o.pose?.(pose, v.b, v, fx); const stride = (HEAD + v.n * 3) * 4, data = new Float32Array(stride); writeActor(data, 0, v, pose, 0, 0, 0, o.yaw ?? 0.42, 1, fx); const tex = table(data);
     const far = o.far ? 1 : 0, g = geometry(v, far); g.instanceCount = 1; const bx = m.box, keep = this.theme, st = { ...this.saveU() }; this.setTheme({ ...STUDIO, ...(o.theme || {}) }); this.U.uShOn.value = 1; this.U.uPortrait.value = 1; for (let i = 0; i < 4; i++) this.U.uLamp.value[i].w = 0;
     const un = { ...this.U, uBones: u(tex), uBase: u(0), uStep: u(stride / 4), uPal: u(this.pal.tex), uBox0: u(v3(bx[0], bx[1], bx[2])), uBoxS: u(v3(bx[3] - bx[0], bx[4] - bx[1], bx[5] - bx[2])) }, sc = new T.Scene(), mt = this.mat('actor', S.actorVS, S.actorFS, un), q = new T.Mesh(g, mt); q.frustumCulled = false; sc.add(q); let sh = []; if (v.g0) { const gg = geometry(v, 2 + far); gg.instanceCount = 1; const k = new T.Mesh(gg, this.mat('glass', S.actorVS, S.actorFS, un, glassy(true))); k.frustumCulled = false; k.renderOrder = 6; const z = new T.Mesh(gg, this.mat('veil', S.actorVS, S.actorFS, un, veil())); z.frustumCulled = false; z.renderOrder = 5; sc.add(k, z); sh.push(k, z); }
-    if (o.fur && m.h.fur) for (let i = 1; i <= o.fur; i++) { const k = new T.Mesh(g, new T.ShaderMaterial(S.program({ vertexShader: S.actorVS, fragmentShader: S.actorFS, uniforms: { ...un, uShell: u(i / o.fur) }, defines: { SHELL: 1 } }))); k.frustumCulled = false; sc.add(k); sh.push(k); }
+    if (v['f' + far] && o.fur !== 0) { const K = o.fur || 24, gg = geometry(v, 4 + far), k = new T.Mesh(gg, this.mat('fur', S.actorVS, S.actorFS, { ...un, uShells: u(K) }, coat())); gg.instanceCount = K; k.frustumCulled = false; k.renderOrder = 2; sc.add(k); sh.push(k); }
     const fov = 22, tan = Math.tan((fov * Math.PI) / 360), hi = v.hi, lo = v.lo, asp = W / H, hh = (hi[1] - lo[1]) / 2, ww = Math.max(hi[0] - lo[0], (hi[2] - lo[2]) * 0.8) / 2, R = o.R ?? Math.max(hh, ww / asp) * 1.12, cy = o.cy ?? (hi[1] + lo[1]) / 2, dist = R / tan / (o.zoom || 1), el = o.el ?? 0.16, cam = new T.PerspectiveCamera(fov, asp, 0.05, 80); cam.position.set(o.cx || 0, cy + Math.sin(el) * dist, Math.cos(el) * dist); cam.lookAt(o.cx || 0, cy, 0); cam.updateMatrixWorld(); this.U.uCam.value.copy(cam.position);
     const shs = new T.Scene(), sm = this.mat('actorS', S.actorShadowVS, S.shadowFS, un, { side: T.BackSide, colorWrite: false }), sg = geometry(v, 0), sq = new T.Mesh((sg.instanceCount = 1, sg), sm); sq.frustumCulled = false; shs.add(sq); this._shadow(shs, v3(0, (hi[1] + lo[1]) / 2, 0), Math.hypot(hi[0] - lo[0], hi[1] - lo[1], hi[2] - lo[2]) * 0.62);
     const r = this.r, S2 = o.ss || 2, hd = new T.WebGLRenderTarget(W * S2, H * S2, { samples: 4, depthBuffer: true, type: this.hdr ? T.HalfFloatType : T.UnsignedByteType, minFilter: T.LinearFilter, magFilter: T.LinearFilter }), ld = new T.WebGLRenderTarget(W, H, { depthBuffer: false, type: T.UnsignedByteType }); r.setRenderTarget(hd); r.setClearColor(0, 0); r.clear(true, true, false); r.render(sc, cam);

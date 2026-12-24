@@ -5,7 +5,7 @@ import { hex } from '../core/util.js';
 import { inflateRaw } from '../core/inflate.js';
 import { PixelModel } from './sprites.js';
 
-export const SKIN = { none: 0, fur: 1, scale: 2, plate: 3, grain: 4, wood: 5, vein: 6, cloth: 7, knit: 8, leather: 9, metal: 10, stone: 11, dough: 12, sugar: 13, jelly: 14, ice: 15, lava: 16, circuit: 17, feather: 18, moss: 19, chitin: 20, paper: 21, disco: 22 };
+export const SKIN = { none: 0, fur: 1, scale: 2, plate: 3, grain: 4, wood: 5, vein: 6, cloth: 7, knit: 8, leather: 9, metal: 10, stone: 11, dough: 12, sugar: 13, jelly: 14, ice: 15, lava: 16, circuit: 17, feather: 18, moss: 19, chitin: 20, paper: 21, disco: 22, iris: 23, iris2: 24 };
 export const lin = (c) => hex(c).map((v) => Math.pow(v, 2.2));
 
 export async function parseModel(buf) {
@@ -38,14 +38,15 @@ export class ClayModel {
     for (const p of parts) { const c = p.id.length / 4; pos.set(p.pos, o * 4); nrm.set(p.nrm, o * 2); id.set(p.id, o * 4); w.set(p.w, o * 4); for (let i = o * 4; i < (o + c) * 4; i += 4) { id[i + 2] = map[id[i + 2]]; id[i + 3] = map[id[i + 3]]; for (let k = 0; k < 3; k++) { const q = bx[k] + (pos[i + k] / 65535) * (bx[k + 3] - bx[k]); if (q < lo[k]) lo[k] = q; if (q > hi[k]) hi[k] = q; } } for (let i = 0; i < p.i0.length; i++) i0[a++] = p.i0[i] + o; for (let i = 0; i < p.i1.length; i++) i1[b++] = p.i1[i] + o; o += c; }
     // glass is drawn after everything else and casts no shadow, so its triangles get lists of their own
     const see = this.paints(path).map((q) => q.a !== undefined && q.a < 1), split = (ix) => { if (!see.some(Boolean)) return [ix, null, ix]; const A = [], G = [], S = []; for (let i = 0; i < ix.length; i += 3) { const k = ix[i] * 4, a = see[id[k]], c = see[id[k + 1]]; if (a && (c || w[k] === 0)) G.push(ix[i], ix[i + 1], ix[i + 2]); else { A.push(ix[i], ix[i + 1], ix[i + 2]); S.push(ix[i], ix[i + 1], ix[i + 2]); if (a || c) G.push(ix[i], ix[i + 1], ix[i + 2]); } } return [big.from(A), G.length ? big.from(G) : null, big.from(S)]; }, [a0, g0] = split(i0), [a1, g1] = split(i1);
-    v = { model: this, key, path, n, parent: Int16Array.from(parent), pivot: Float32Array.from(pivot), b: names, attr: { pos, nrm, id, w }, i0: a0, i1: a1, g0, g1: g1 || g0, lo, hi, tris: n0 / 3 }; this.variants.set(key, v); return v;
+    const hair = this.h.fur ? this.paints(path).map((q) => q.p === 'fur' && q.z > 0.01) : null, furry = (ix) => { if (!hair?.some(Boolean)) return null; const F = []; for (let i = 0; i < ix.length; i += 3) { const k = ix[i] * 4; if ((hair[id[k]] || hair[id[k + 1]]) && w[k + 3] + w[ix[i + 1] * 4 + 3] + w[ix[i + 2] * 4 + 3] > 12) F.push(ix[i], ix[i + 1], ix[i + 2]); } return F.length ? big.from(F) : null; };
+    v = { model: this, key, path, n, parent: Int16Array.from(parent), pivot: Float32Array.from(pivot), b: names, attr: { pos, nrm, id, w }, i0: a0, i1: a1, g0, g1: g1 || g0, f0: furry(a0), f1: furry(a1), lo, hi, tris: n0 / 3 }; this.variants.set(key, v); return v;
   }
   // colours of one look: base paints plus everything the path repaints
   paints(path = '', skin = null) { const S = this.slots.map((s) => ({ ...s })); const put = (o) => { for (const k in o) { const i = this.si[k]; if (i === undefined) continue; const v = o[k]; Object.assign(S[i], Array.isArray(v) ? { c: v[0], ...v[1] } : { c: v }); } }; const N = this.h.nodes || {}; for (let i = 1; i <= path.length; i++) { const q = N[path.slice(0, i)]; if (q?.pal) put(q.pal); } if (skin) put(skin); return S; }
   scaleOf(path = '') { let s = 1; const N = this.h.nodes || {}; for (let i = 1; i <= path.length; i++) { const q = N[path.slice(0, i)]; if (q?.scale) s = q.scale; } return s; }
 }
-export function geometry(v, lod) { // lod 0 near, 1 far, 2 and 3 the glass of each
-  const g = new T.InstancedBufferGeometry(); if (!v.ba) { const A = v.attr; v.ba = [new T.BufferAttribute(A.pos, 4, true), new T.BufferAttribute(A.nrm, 2, true), new T.BufferAttribute(A.id, 4, false), new T.BufferAttribute(A.w, 4, true), new T.BufferAttribute(v.i0, 1), new T.BufferAttribute(v.i1, 1), v.g0 && new T.BufferAttribute(v.g0, 1), v.g1 && new T.BufferAttribute(v.g1, 1)]; }
+export function geometry(v, lod) { // lod 0 near, 1 far, 2 and 3 the glass of each, 4 and 5 what has hair on it
+  const g = new T.InstancedBufferGeometry(); if (!v.ba) { const A = v.attr; v.ba = [new T.BufferAttribute(A.pos, 4, true), new T.BufferAttribute(A.nrm, 2, true), new T.BufferAttribute(A.id, 4, false), new T.BufferAttribute(A.w, 4, true), new T.BufferAttribute(v.i0, 1), new T.BufferAttribute(v.i1, 1), v.g0 && new T.BufferAttribute(v.g0, 1), v.g1 && new T.BufferAttribute(v.g1, 1), v.f0 && new T.BufferAttribute(v.f0, 1), v.f1 && new T.BufferAttribute(v.f1, 1)]; }
   g.setAttribute('aPos', v.ba[0]); g.setAttribute('aNrm', v.ba[1]); g.setAttribute('aId', v.ba[2]); g.setAttribute('aW', v.ba[3]); g.setIndex(v.ba[4 + lod]); g.instanceCount = 0; return g;
 }
 
@@ -55,5 +56,5 @@ export class Palette {
   row(key, slots) {
     let r = this.map.get(key); if (r !== undefined) return r; r = this.n < this.rows ? this.n++ : (this.n = 1, this.map.clear(), 0); this.map.set(key, r); this.write(r, slots()); return r;
   }
-  write(r, S) { S.forEach((s, i) => { const o = (r * this.W + i * 3) * 4, c = lin(s.c), D = this.data; D.set([c[0], c[1], c[2], s.r ?? 0.6, s.m || 0, s.e || 0, s.t || 0, s.z || 0, SKIN[s.p] || 0, s.ps ?? 8, s.pk ?? 1, s.a !== undefined ? s.a - 1 : s.f || 0], o); }); this.tex.needsUpdate = true; }
+  write(r, S) { const white = (n) => parseInt((S.find((q) => q.name === n)?.c || '#ffffff').slice(1), 16); S.forEach((s, i) => { const o = (r * this.W + i * 3) * 4, c = lin(s.c), D = this.data; D.set([c[0], c[1], c[2], s.r ?? 0.6, s.m || 0, s.e || 0, s.t || 0, s.z || 0, SKIN[s.p] || 0, s.ps ?? 8, s.pk ?? 1, s.a !== undefined ? s.a - 1 : s.wh ? white(s.wh) : s.f || 0], o); }); this.tex.needsUpdate = true; }
 }

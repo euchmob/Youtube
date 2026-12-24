@@ -32,7 +32,7 @@ struct Mat{vec3 col;float ro,me,tr,th,fz,ao;vec3 em;};
 float edge(float d){return max(0.,1.-abs(d));} // never below zero: a power of that would be no number at all
 float ggx(float nh,float a){float a2=a*a,d=nh*nh*(a2-1.)+1.;return a2/(3.1416*d*d+1e-5);}
 vec3 lit(Mat m,vec3 N,vec3 V,vec3 P,float sh){
-  float nl=dot(N,uSun),nv=clamp(dot(N,V),.001,1.),w=m.tr*.45; float dif=clamp((nl+w)/(1.+w),0.,1.); 
+  float nl=dot(N,uSun),nv=clamp(dot(N,V),.001,1.),w=m.tr*.45; vec3 w3=vec3(1.,.42,.30)*w; vec3 dif=clamp((nl+w3)/(1.+w3),0.,1.); 
   float s=mix(sh,1.,m.tr*.18); vec3 sunL=uSunCol*dif*s;
   // light that travels through thin parts
   float back=pow(clamp(dot(V,-normalize(uSun+N*.35)),0.,1.),3.)*.9+.18; vec3 through=uSunCol*back*m.tr*m.th*(.35+.65*sh)*clamp(.6-nl*.6,0.,1.);
@@ -82,7 +82,7 @@ float skin(int id,vec3 p,vec3 n,float k,inout Mat m,vec3 V){
   }else if(id==6){ // veins of a wing or leaf
     vec3 a,b; float r,d; vec2 c=cell3(p*.35,a,b,r); float e=ramp(0.,clamp(gW*5.6,.1,.4),c.y,d); gS-=b*d*.28; m.col*=mix(1.,.74+.3*e,k); m.th*=mix(1.,.7+.3*e,k);
   }else if(id==7){ // woven cloth
-    vec2 u=domUV(p,n)*3.1416; float a=sin(u.x*2.)*sin(u.y*2.),c=step(0.,sin(u.x)*sin(u.y)); gS+=undomUV(vec2(cos(u.x*2.)*sin(u.y*2.),sin(u.x*2.)*cos(u.y*2.))*sign(a)*3.1416,n); m.col*=mix(1.,.94+.14*abs(a)+.05*c,k); m.ro=min(1.,m.ro+.15);
+    vec2 u=domUV(p,n)*3.1416; float a=sin(u.x*2.)*sin(u.y*2.),c=step(0.,sin(u.x)*sin(u.y)); gS+=undomUV(vec2(cos(u.x*2.)*sin(u.y*2.),sin(u.x*2.)*cos(u.y*2.))*sign(a)*3.1416,n); m.col*=mix(1.,.90+.16*abs(a)+.06*c,k); m.ro=min(1.,m.ro+.15);
   }else if(id==8){ // knitted wool
     vec2 u=domUV(p,n); float o=fract(u.x)-.5,z=o<0.?-1.:1.; u.y+=abs(o)*.9; float r=fract(u.y)*2.-1.,s=abs(o)*4.-1.,A=1.-r*r,B=1.-s*s*s*s*.6,dA=-4.*r; gS+=undomUV(vec2(dA*.9*B-A*9.6*s*s*s,dA*B)*vec2(z,1.),n); m.col*=mix(1.,.6+.5*(A*B+(grain(p,vec3(2.),.35)-.5)*.35),k); m.ro=1.;
   }else if(id==9){ // leather
@@ -122,14 +122,19 @@ const VS_ACTOR_HEAD = `
 in vec4 aPos,aId,aW; in vec2 aNrm;
 uniform highp sampler2D uBones,uPal; uniform int uBase,uStep; uniform vec3 uBox0,uBoxS;
 vec3 deoct(vec2 e){vec3 v=vec3(e,1.-abs(e.x)-abs(e.y));float t=max(-v.z,0.);v.x+=v.x>=0.?-t:t;v.y+=v.y>=0.?-t:t;return normalize(v);}
-${CELL}vec4 hd(int i){return texelFetch(uBones,cell(uBase+gl_InstanceID*uStep+i),0);}
+#ifdef SHELL
+uniform int uShells; // every copy is drawn that many times, the outermost coat first
+#define WHO (gl_InstanceID/uShells)
+#else
+#define WHO gl_InstanceID
+#endif
+${CELL}vec4 hd(int i){return texelFetch(uBones,cell(uBase+WHO*uStep+i),0);}
 mat4 bone(int b){int o=6+b*3;vec4 a=hd(o),c=hd(o+1),d=hd(o+2);return mat4(a.x,c.x,d.x,0.,a.y,c.y,d.y,0.,a.z,c.z,d.z,0.,a.w,c.w,d.w,1.);}
 `;
 // instance head: 0 flash frost burn poison | 1 tint rgb a | 2 alpha glow gray palette row | 3 dissolve shock wet dark | 4 rim rgb a | 5 seed inflate - -
 export const actorVS = VS_ACTOR_HEAD + `
 #ifdef SHELL
-uniform float uShell;
-out float vShell;
+out float vShell; out vec3 vRoot,vComb;
 #endif
 out vec3 vN,vP,vO,vTA; flat out ivec3 vS; flat out vec4 vF0,vF1,vF2,vF3,vF4;
 void main(){
@@ -137,7 +142,9 @@ void main(){
   mat4 M=bone(int(aId.z+.5)); if(aW.y<.999)M=M*aW.y+bone(int(aId.w+.5))*(1.-aW.y);
   o+=n*h5.y;
 #ifdef SHELL
-  float fz=max(0.,texelFetch(uPal,ivec2(vS.x+2,vS.z),0).w); vShell=uShell; o+=n*uShell*fz*.045; o.y-=uShell*uShell*fz*.012; if(fz<.01)o=vec3(0.);
+  // hair: coat after coat, combed down and back, its length comes from the paint and from what the sculptor cut short (aW.w)
+  float f0=texelFetch(uPal,ivec2(vS.x+2,vS.z),0).x>.5&&texelFetch(uPal,ivec2(vS.x+2,vS.z),0).x<1.5?texelFetch(uPal,ivec2(vS.x+1,vS.z),0).w:0.,f1=texelFetch(uPal,ivec2(vS.y+2,vS.z),0).x>.5&&texelFetch(uPal,ivec2(vS.y+2,vS.z),0).x<1.5?texelFetch(uPal,ivec2(vS.y+1,vS.z),0).w:0.;
+  float fz=mix(f0,f1,aW.x)*aW.w*.055; float h=float(uShells-gl_InstanceID%uShells)/float(uShells); vShell=fz<.0012?9.:h; vRoot=o; vec3 cd=vec3(0.,-1.,-.45); cd-=n*dot(cd,n); vComb=cd; o+=n*h*fz+cd*h*h*fz*.75;
 #endif
   vO=o; vec4 w=M*vec4(o,1.); vP=w.xyz; vN=normalize(mat3(M)*n); gl_Position=projectionMatrix*viewMatrix*w;
 }`;
@@ -145,7 +152,7 @@ export const actorFS = LIGHT + SKINS + `
 in vec3 vN,vP,vO,vTA; flat in ivec3 vS; flat in vec4 vF0,vF1,vF2,vF3,vF4; uniform highp sampler2D uPal; layout(location=0) out vec4 oC;
 uniform float uPortrait;
 #ifdef SHELL
-in float vShell;
+in float vShell; in vec3 vRoot,vComb;
 #endif
 void main(){
   vec4 a0=texelFetch(uPal,vS.xz,0),b0=texelFetch(uPal,ivec2(vS.x+1,vS.z),0),c0=texelFetch(uPal,ivec2(vS.x+2,vS.z),0); float fade=1.;
@@ -162,7 +169,8 @@ void main(){
 #endif
   vec3 N=normalize(vN),V=normalize(uCam-vP); float al=vF2.x; if(vSee>0.){float f=1.-abs(dot(N,V)); al*=min(1.,(1.-vSee)+f*f*f*.8+pow(max(dot(reflect(-V,N),uSun),0.),24.));}
 #ifdef SHELL
-  { vec3 g=vO; float s=n3(g*vec3(3.1,3.1,3.1)*1.6).y*.6+n3(g*5.3).x*.4; if(s<.38+vShell*.42)discard; }
+  // a hair is a thin cone: it stands on a point of the skin and gets thinner towards its tip. Far away hairs stand in tufts, so that they never flicker
+  float hs; { float px=length(fwidth(vRoot)),sc=exp2(clamp(ceil(log2(max(px,1e-5)*62.*2.2)),-1.,2.)); vec3 a,b,g=vRoot*(7.8/sc); g+=(n3(vRoot*2.6).xyz-.5)*.10*vShell; float id; vec2 c=cell3(g,a,b,id); float len=.45+.55*id+.25*(n3(vRoot*1.9).x-.5); hs=vShell/max(len,.05); if(hs>1.||c.x>.86*(1.-hs*hs*.9))discard; hs=id; }
 #endif
 #ifdef GLASS
   if(al<.004)discard;
@@ -170,11 +178,25 @@ void main(){
   if(al<.999){float b=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715)))); if(b>al)discard;}
 #endif
   if(vF3.x>0.){float d=n3(vO*2.2).x*.7+n3(vO*5.).y*.3; float e=d-vF3.x*1.05; if(e<0.)discard;}
+#ifndef SHELL
+  if(vPid>22){ // an eye. vTA.yz is the place on the ball, the iris is .16 wide there. x of the paints: iris outside / iris inside + pupil
+    bool sw=texelFetch(uPal,ivec2(vS.x+2,vS.z),0).x>23.5; ivec2 s2=ivec2(sw?vS.x:vS.y,vS.z),s1=ivec2(sw?vS.y:vS.x,vS.z); vec4 A=texelFetch(uPal,s1,0),A1=texelFetch(uPal,s1+ivec2(1,0),0),B=texelFetch(uPal,s2,0),B1=texelFetch(uPal,s2+ivec2(1,0),0),B2=texelFetch(uPal,s2+ivec2(2,0),0),A2=texelFetch(uPal,s1+ivec2(2,0),0);
+    vec2 e=(vTA.yz-.5)/.16; float r=length(e),w=max(fwidth(r),.004),an=atan(e.y,e.x); vec2 pe=e/max(B2.yz,vec2(.01)); float pr=length(pe),pw=max(fwidth(pr),.01); float wh=floor(B2.w+.5); vec3 W=pow(vec3(floor(wh/65536.),floor(mod(wh/256.,256.)),mod(wh,256.))/255.,vec3(2.2));
+    float fb=n3(vec3(cos(an)*.55,sin(an)*.55,r*.05+.3)).x*.6+n3(vec3(cos(an)*1.7,sin(an)*1.7,r*.08)).y*.4; float rr=clamp(r,0.,1.);
+    vec3 I=mix(B.rgb,A.rgb,smoothstep(.35,1.,rr+(fb-.5)*.5)); I*=.72+.7*fb; I*=mix(.50,1.55,smoothstep(.75,-.85,e.y+.25*e.x)); I*=1.-.75*smoothstep(.78,1.02,r); I+=I*B1.y*1.4+A.rgb*A1.y*.6;
+    float ir=smoothstep(1.+w,1.-w,r),pu=smoothstep(1.+pw,1.-pw,pr); vec3 N0=normalize(vN),V0=normalize(uCam-vP); float nv=clamp(dot(N0,V0),0.,1.); vec3 c=W*(1.-.22*smoothstep(1.5,.9,r)); c=mix(c,I,ir); c=mix(c,A2.x>.5&&A2.w>0.?vec3(.0):vec3(.006,.004,.012)+I*.05,pu*ir);
+    float sh=shadowAt(vP,N0); float lid=smoothstep(2.2,.2,e.y); // the upper lid throws a soft shadow
+    vec3 L=uSunCol*(.45+.55*clamp(dot(N0,uSun)*.6+.4,0.,1.))*(.62+.38*sh)*.80+mix(uGnd,uSky,N0.y*.5+.5)*.95; L*=mix(.46,1.,lid); c=c*L+(I*ir*(1.-pu))*max(A1.y,B1.y)*1.2+mix(vec3(0.),W,1.-ir)*0.;
+    vec3 up=normalize(vec3(0.,1.,0.)),sd=normalize(cross(up,V0)),H1=normalize(V0*1.05+up*.62-sd*.42),H2=normalize(V0*1.2-up*.42+sd*.40); float s1a=1.-dot(N0,H1),s2a=1.-dot(N0,H2),fw1=max(fwidth(s1a),1e-4); // a window up on the left and a small one below, wherever one looks from
+    c+=vec3(1.25)*smoothstep(.030+fw1,.030-fw1,s1a)+vec3(.55)*smoothstep(.009+fw1,.009-fw1,s2a); vec3 R=reflect(-V0,N0); c+=envAt(R,.12)*(.045+.5*pow(1.-nv,4.));
+    c=mix(c,vF1.rgb*(dot(c,vec3(.3,.6,.1))*.75+.35),vF1.a*.6); float gg=dot(c,vec3(.3,.59,.11)); c=mix(c,vec3(gg),vF2.z); if(vF0.y>0.)c=mix(c,vec3(.6,.8,1.)*(.5+.5*gg),vF0.y*.5); c*=1.-vF3.w*.75; if(vF3.x>0.){float d=n3(vO*2.2).x*.7+n3(vO*5.).y*.3; if(d<vF3.x*1.05)discard;}
+    c=mix(c,vec3(1.35),vF0.x); if(uPortrait<.5)c=haze(c,vP); oC=vec4(c,uPortrait>.5?1.:length(vP-uCam)*.02); return; }
+#endif
   Mat m; m.col=a0.rgb*(1.-.72*min(1.,b0.y)); m.ro=a0.a; m.me=b0.x; m.em=a0.rgb*b0.y; m.tr=b0.z; m.fz=b0.w; m.ao=vTA.y; m.th=vTA.z;
   vec3 q=vO*vPs; float fw=length(fwidth(q)),k=c0.z*fade*(1.-smoothstep(.10,.42,fw)); 
   gW=fw; if(vPid>0&&k>.004){ float h=skin(vPid,q,N,k,m,V); vec3 dx=dFdx(vP),dy=dFdy(vP),r1=cross(dy,N),r2=cross(N,dx); float det=dot(dx,r1); float s=.12*k*gFlat/max(vPs,.5); vec3 gr=sign(det)*((clamp(dFdx(h),-.3,.3)+dot(gS,dFdx(q)))*r1+(clamp(dFdy(h),-.3,.3)+dot(gS,dFdy(q)))*r2)*s; float gm=abs(det)*1.6/max(length(gr),1e-12); vec3 b=abs(det)*N-gr*min(1.,gm); N=normalize(mix(N,normalize(b+N*1e-9),clamp(1.-fw*2.4,0.,1.))); }
 #ifdef SHELL
-  m.col*=.72+.5*vShell; m.ao=max(m.ao,.6);
+  m.col*=(.62+.46*vShell)*(.88+.26*hs); m.ao=mix(m.ao*.78,1.,vShell*.7); m.tr=max(m.tr,.35); m.ro=.7;
 #endif
   m.col=mix(m.col,vF1.rgb*(dot(m.col,vec3(.3,.6,.1))*.75+.35),vF1.a); 
   float g=dot(m.col,vec3(.3,.59,.11)); m.col=mix(m.col,vec3(g)*vec3(.92,.96,1.05),vF2.z);
