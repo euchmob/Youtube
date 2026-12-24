@@ -1,0 +1,13 @@
+// Pictures of the film figures for the menus, taken with the engine of the game: node pics.cjs [heroes|mobs|cookie|brand] [part of a name]. Needs a web server on the repository at $PORT (8130). After "brand" also run: node ../brand.mjs
+const { chromium } = require('playwright'), fs = require('fs'), port = process.env.PORT || 8130, D = __dirname + '/../../docs/', what = process.argv[2] || 'all', only = process.argv[3] || '', on = (k) => what === 'all' || what === k, PATHS = ['', 'L', 'R', 'LL', 'LR', 'RL', 'RR', 'LLL', 'LLR', 'LRL', 'LRR', 'RLL', 'RLR', 'RRL', 'RRR'];
+(async () => {
+  const { HERO_IDS } = await import(D + 'js/data/heroes.js'), { MOB_PIC } = await import(D + 'js/data/mobpics.js'), W = {}; let jobs = [], all = 0, n = 0; for (const id in MOB_PIC) (W[MOB_PIC[id][0]] ||= [])[MOB_PIC[id][1]] = [id, '', { kind: 'mob' }];
+  if (on('heroes')) for (const id of HERO_IDS) jobs.push([`img/h-${id}.webp`, 'sheet', [PATHS.map((p) => [id, p, { kind: 'hero' }]), 288, 5]]);
+  if (on('mobs')) for (const w in W) jobs.push([`img/m-${w}.webp`, 'sheet', [W[w], 224, 5]]);
+  if (on('cookie')) jobs.push(['img/cookie.webp', 'sheet', [['happy', 'scared', 'calm', 'cry'].map((face) => ['cookie', '', { face }]), 288, 4], 0.88]);
+  if (on('brand')) jobs.push(['icons/icon-512.png', 'icon', [512]], ['icons/icon-192.png', 'icon', [192]], ['icons/icon-180.png', 'icon', [180]], ['icons/icon-mask.png', 'icon', [512, 0.78]], ['icons/icon-48.png', 'icon', [48, 1.1, 1]], ['img/boot.webp', 'boot', [320], 0.9], ['icons/share.jpg', 'share', ['he'], 0.88]);
+  jobs = jobs.filter((j) => j[0].includes(only)); const out = process.env.OUT || D, b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
+  await Promise.all([0, 1, 2].slice(0, jobs.length).map(async () => { const p = await b.newPage(); p.on('pageerror', (e) => console.log('PAGE', e.message)); await p.goto(`http://localhost:${port}/art/film/pics.html`); await p.waitForFunction(() => document.title === 'ok', null, { timeout: 60000 });
+    for (let j; (j = jobs.shift()); ) { const t = { webp: 'image/webp', jpg: 'image/jpeg', png: 'image/png' }[j[0].split('.').pop()], u = await p.evaluate(async ([m, a, t, q]) => data(await make[m](...a), t, q), [j[1], j[2], t, j[3] || 0.8]), d = Buffer.from(u.split(',')[1], 'base64'); fs.mkdirSync(require('path').dirname(out + '/' + j[0]), { recursive: true }); fs.writeFileSync(out + '/' + j[0], d); all += d.length; n++; } }));
+  await b.close(); console.log(n, 'pictures', Math.round(all / 1024), 'KB');
+})().catch((e) => { console.log('FAILED', e.message.slice(0, 600)); process.exit(1); });

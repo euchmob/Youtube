@@ -57,7 +57,7 @@ export function eyes(m, g, o = {}) {
     m.short(E, R.map((v) => v * 1.32), { m: 1, k: 0, e: 0.8 });
   }
   g.eye('eyeL', E, R, { m: 1, yaw, pitch, p: o.p || [20, 24], i: o.i || [38, 42], iris: o.iris || 'iris', iris2: o.iris2 || (o.iris && o.iris !== 'iris' ? o.iris : 'iris2'), white: o.white, x: o.x ?? -5, y: o.y ?? -1, rim: sock ? 0 : o.rim });
-  if (o.lid !== 0) g.lid('lidL', E, R, skin, { m: 1, yaw, pitch, f: sock ? 1.035 : 1.07, open: sock ? max(open, 40) + 34 : open, tilt: sock ? 0 : tilt });
+  if (o.lid !== 0) { const rest = sock ? max(open, 40) + 34 : open; g.lid('lidL', E, R, skin, { m: 1, yaw, pitch, f: sock ? 1.035 : 1.07, open: rest, tilt: sock ? 0 : tilt, ...(sock ? { far: 2.3, shut: (o.low ?? 44) + 26, r0: max(0, rest - 25 - open * 0.62) } : {}) }); } // it rests out of sight
   if (o.brow) { const y = E[1] + R[1] * 1.42 + (o.by ?? 0), w = o.bw ?? 0.016, b = o.bt ?? 0.1, T = H && o.bg !== 0 ? m.groups.find((h) => h.name === 'brow') || m.g('brow', { k: 0.006, res: 0.0085 }) : g, z = E[2] + R[2] * (o.bz ?? 0.35); const pt = [[E[0] - q * 0.85, y - R[1] * 0.02, z + q * 0.18], [E[0] - q * 0.2, y + R[1] * (0.1 + b * 0.5), z + q * 0.16], [E[0] + q * 0.55, y + R[1] * (0.12 + b), z - q * 0.12], [E[0] + q * 1.05, y + R[1] * (b - 0.02), z - q * 0.5]]; m.rig({ browL: ['head', E[0], y, z, 1] }); T.tube('browL', H && o.bg !== 0 ? pt.map((p) => onSkin(H, p, w * 0.55)) : pt, (t) => w * (1.15 - 0.95 * t * t), o.brow, { m: 1 }); }
 }
 // a mouth cut into the face: w width, d how far it smiles, at = [y,z] from the head centre

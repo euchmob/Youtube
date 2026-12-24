@@ -5,7 +5,6 @@ import { clamp } from '../core/util.js';
 import { Batch, Pose, Fx, writeActor, HEAD, glassy, veil, coat } from './actors.js';
 import { Palette, geometry, lin } from './model.js';
 import { noiseBlock, slopeBlock } from './noise.js';
-import { Sprites, Facing } from './sprites.js';
 import { Table, table } from './table.js';
 
 const v3 = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z), u = (value) => ({ value });
@@ -23,7 +22,7 @@ export class Engine {
     this.w = this.h_ = 1; this.q = 2; this.dprMax = 3; this.time = 0; this.scene = new T.Scene(); this.top = new T.Scene(); this.top.matrixWorldAutoUpdate = false; this.shadowScene = new T.Scene(); this.scene.matrixWorldAutoUpdate = this.shadowScene.matrixWorldAutoUpdate = false; this.camera = new T.PerspectiveCamera(30, 1, 0.1, 260); this.lightCam = new T.OrthographicCamera(-10, 10, 10, -10, 1, 80);
     const N = 64, block = (D) => { const t = new T.Data3DTexture(D, N, N, N); t.format = T.RGBAFormat; t.type = T.UnsignedByteType; t.wrapS = t.wrapT = t.wrapR = T.RepeatWrapping; t.minFilter = T.LinearMipmapLinearFilter; t.magFilter = T.LinearFilter; t.generateMipmaps = true; t.unpackAlignment = 4; t.needsUpdate = true; return t; }, { D: nd, C: cd } = noiseBlock(N), nt = (this.noise = block(nd)), ns = (this.slope = block(slopeBlock(nd, N))), nc = (this.cells = new T.Data3DTexture(cd, N, N, N + 1)); nc.format = T.RGBAFormat; nc.type = T.UnsignedByteType; nc.minFilter = nc.magFilter = T.NearestFilter; nc.generateMipmaps = false; nc.unpackAlignment = 4; nc.needsUpdate = true;
     this.U = { uSun: u(v3(0, 1, 0)), uSunCol: u(v3(1, 1, 1)), uSky: u(v3()), uGnd: u(v3()), uTop: u(v3()), uRim: u(v3()), uFogCol: u(v3()), uCam: u(v3()), uFog: u(new T.Vector4(60, 120, -2, 0.1)), uSM: u(null), uSMat: u(new T.Matrix4()), uSMTexel: u(1 / 1024), uShOn: u(1), uTime: u(0), uClouds: u(0), uN3: u(nt), uG3: u(ns), uC3: u(nc), uLamp: u([0, 1, 2, 3].map(() => new T.Vector4())), uLampC: u([0, 1, 2, 3].map(() => v3())), uWind: u(1), uPortrait: u(0) };
-    this.pal = new Palette(); this.batches = new Map(); this.models = new Map(); this.facing = new Facing(); this.lamps = []; this.table = new Table(); this.hot = []; this.held = new Set(); this.scale = 1;
+    this.pal = new Palette(); this.batches = new Map(); this.models = new Map(); this.facing = { yaw: 0, pitch: 1 }; this.lamps = []; this.table = new Table(); this.hot = []; this.held = new Set(); this.scale = 1;
     const tri = (this.tri = new T.BufferGeometry()); tri.setAttribute('position', new T.BufferAttribute(new Float32Array([-1, -1, 0, 3, -1, 0, -1, 3, 0]), 3)); this.quadCam = new T.OrthographicCamera(-1, 1, 1, -1, 0, 1); this.quadScene = new T.Scene(); this.quad = new T.Mesh(tri, null); this.quad.frustumCulled = false; this.quadScene.add(this.quad);
     const V2 = () => new T.Vector2(), pass = (fs, un) => new T.ShaderMaterial(S.program({ vertexShader: S.quadVS, fragmentShader: fs, uniforms: un, depthTest: false, depthWrite: false, blending: T.NoBlending })); const dof = u(new T.Vector4(20, 10, 0, 0));
     this.P = { pre: pass(S.prefilterFS, { tMap: u(null), uPx: u(V2()), uTh: u(0.95) }), down: pass(S.downFS, { tMap: u(null), uPx: u(V2()) }), up: pass(S.upFS, { tMap: u(null), tAdd: u(null), uPx: u(V2()), uK: u(1) }), coc: pass(S.cocFS, { tMap: u(null), uPx: u(V2()), uDof: dof }), blur: pass(S.blurFS, { tMap: u(null), uPx: u(V2()) }),
@@ -66,10 +65,12 @@ export class Engine {
 
   // ---- crowds
   look(id, path = '', skin = null, hide = null) { // everything needed to draw one look of one model
-    const m = this.models.get(id); if (!m) return null; if (m.px) return { v: m.form(path), row: 0 }; const v = m.variant(path, hide); return { v, row: this.pal.row(`${id}|${path}|${skin ? skin.key : ''}`, () => m.paints(path, skin?.pal || null)) };
+    const m = this.models.get(id); if (!m) return null; const v = m.variant(path, hide); return { v, row: this.pal.row(`${id}|${path}|${skin ? skin.key : ''}`, () => m.paints(path, skin?.pal || null)) };
   }
-  batch(id, path = '', o) { const key = `${id}|${path}|${o?.tag || ''}`; let b = this.batches.get(key); if (!b) { const m = this.models.get(id); if (!m) return null; b = m.px ? new Sprites(this, m.form(path, o?.tag), o) : new Batch(this, m.variant(path, o?.hide), o); this.batches.set(key, b); } return b; }
-  beginActors() { if (this.hot.length) { const [id, path, o] = this.hot.shift(); this.batch(id, path, o)?.wake(); } this.table.begin(); this.facing.update(this.camera, this.U.uSun.value); for (const b of this.batches.values()) b.begin(); }
+  batch(id, path = '', o) { const key = `${id}|${path}|${o?.tag || ''}`; let b = this.batches.get(key); if (!b) { const m = this.models.get(id); if (!m) return null; b = new Batch(this, m.variant(path, o?.hide), o); this.batches.set(key, b); } return b; }
+  beginActors() { if (this.hot.length) { const [id, path, o] = this.hot.shift(); this.batch(id, path, o)?.wake(); } this.table.begin(); this._facing(); for (const b of this.batches.values()) b.begin(); }
+  // which way the player looks at the battle: around and down
+  _facing() { const F = this.facing, q = (this.fq ||= v3()).set(0, 0, 1).applyQuaternion(this.camera.quaternion); F.pitch = Math.asin(Math.max(-1, Math.min(1, q.y))); if (F.pitch < 1.45) F.yaw = Math.atan2(q.x, q.z); else { q.set(1, 0, 0).applyQuaternion(this.camera.quaternion); F.yaw = Math.atan2(-q.z, q.x); } }
   endActors() { for (const [k, b] of this.batches) { b.end(); if (b.age > (this.held.has(b.v.model.id) ? 18000 : 1800) && !b.still) { b.dispose(); this.batches.delete(k); } } }
   // Figures are put together and sent to the graphics card before anybody needs them: behind the curtain all at once, else one a frame. They stay until cool() lets go of them.
   // L: names, or [name, path, { tag, hide }]

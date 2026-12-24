@@ -1,4 +1,4 @@
-// Photographs clay models into the picture sheets the menus use: node pics.mjs icons|logo|maps|all [filter]. Heroes, monsters and the cookie are drawn in dots: see px/pics.cjs. Needs `node tests/server.mjs 8123` (another one: $PORT) and playwright.
+// Photographs clay models into the picture sheets the menus use: node pics.mjs icons|logo|maps|all [filter]. Heroes, monsters and the cookie: see film/pics.cjs. Needs `node tests/server.mjs 8123` (another one: $PORT) and playwright.
 import { createRequire } from 'node:module'; import { writeFileSync, mkdirSync, existsSync, statSync } from 'node:fs'; import { execSync, execFile } from 'node:child_process';
 const req = createRequire((process.env.NODE_PATH || execSync('npm root -g').toString().trim()) + '/'), { chromium } = req('playwright'), here = new URL('.', import.meta.url).pathname, out = here + '../docs/img/'; mkdirSync(out, { recursive: true });
 const what = process.argv[2] || 'all', filter = process.argv[3] || '', all = what === 'all', jobs = [];

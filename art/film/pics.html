@@ -1,0 +1,60 @@
+<!doctype html><meta charset="utf-8"><title>…</title><canvas id="c"></canvas><script type="module">
+// The photo studio of the film figures: pictures for the menus, the app icon and the picture that links show. Used by pics.cjs only.
+import { Engine } from '/docs/js/gfx/engine.js'; import { Assets } from '/docs/js/gfx/assets.js'; import { heroPose, bodyPose, eyes } from '/docs/js/view/anim.js'; import { auto } from '/docs/js/gfx/auto.js';
+const e = new Engine(document.querySelector('#c')); e.resize(64, 64); const A = new Assets(e), TAU = Math.PI * 2; window.E = e;
+const canvas = (w, h) => Object.assign(document.createElement('canvas'), { width: Math.round(w), height: Math.round(h) }), FACES = ['happy', 'scared', 'calm', 'cry'];
+const TURNED = { donut: -0.95 }, HIDE = { emoji: ['happy', 'cry', 'cool'], gingerman: ['stump'], captcha: ['bubble'] };
+// what each stands like for its picture. o.v: another moment
+const POSE = {
+  hero: (o) => (p, b, v) => heroPose(p, v, o.id, o.path || '', { M: { K: null }, t: o.t ?? 1.15, s: 0.4, a: 9, w: o.w ?? 0, on: o.on ?? 0, hot: o.on ?? 0, n: 0, cast: 1, full: 0, wide: 0.15, joy: o.joy || 0, look: o.look ?? -0.16 }),
+  mob: (o) => (p, b, v) => { const M = { ph: o.ph ?? 0.9, t: 1.15, s: 0.4, S: 0.24, act: o.act || 0 }; bodyPose(p, v, v.model.h, M, o.mv ?? 0.55); eyes(p, v, 1.15, 0.4, { mood: o.mood ?? 0.5, lx: o.look ?? -0.16 }); },
+  cookie: (o) => (p, b, v) => { const f = o.face; if (f === 'happy') p.rot(b.armL, 0, 0, 1.7).rot(b.armR, 0, 0, -1.5).rot(0, 0, 0, 0.06); else if (f === 'scared') p.rot(b.armL, -1.8, 0, -0.4).rot(b.armR, -1.8, 0, 0.4); auto(p, v, 1.1, 1); eyes(p, v, 1.15, 0.4, { wide: f === 'scared' ? 0.8 : f === 'happy' ? 0.3 : 0, shut: f === 'cry' ? 0.3 : 0, lx: o.look ?? 0 }); },
+};
+const recipe = (id, path = '', o = {}) => { const kind = o.kind || (id === 'cookie' ? 'cookie' : e.models.get(id)?.h.mv && !o.hero ? 'mob' : 'hero'), q = { id, path, kind, yaw: TURNED[id] ?? (kind === 'cookie' ? 0.25 : 0.4), el: 0.1, fur: 32, ...o }; if (id === 'cookie') q.hide = ['s1', 's2', 's3', 's4', 'crown', ...FACES.filter((f) => f !== q.face)]; else if (HIDE[id]) q.hide = HIDE[id]; return q; };
+// The whole figure must be in the picture and fill it: look at a small shot, move the camera, look again
+const tiny = canvas(1, 1);
+const frame = (o, w, h, pose, room = 1.03) => {
+  const b = e.models.get(o.id).box, asp = w / h, H = 160, W = Math.round(H * asp); let cx = 0, cy = (b[1] + b[4]) / 2, R = Math.max((b[4] - b[1]) / 2, Math.hypot(b[3] - b[0], b[5] - b[2]) / 2 / asp) * 1.3;
+  for (let n = 0; n < 3; n++) {
+    e.portrait(o.id, { ...o, fur: 6, R, cx, cy, size: [W, H], ss: 1, canvas: tiny, pose }); const D = tiny.getContext('2d').getImageData(0, 0, W, H).data; let l = W, r = -1, t = H, u = -1;
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (D[(y * W + x) * 4 + 3] > 40) { l = Math.min(l, x); r = Math.max(r, x); t = Math.min(t, y); u = Math.max(u, y); }
+    if (r < 0) break; cx += ((l + r + 1) / W - 1) * R * asp; cy -= ((t + u + 1) / H - 1) * R; R *= Math.max((r + 1 - l) / W, (u + 1 - t) / H) * room;
+  }
+  return { cx, cy, R };
+};
+// one figure, as big as it fits
+async function shot(id, path, S, o = {}) { await A.one(id); const q = recipe(id, path, o), pose = POSE[q.kind](q), c = canvas(S, S); e.portrait(id, { ...q, ...frame(q, S, S, pose), size: [S, S], ss: 2, canvas: c, pose }); return c; }
+const trim = (c) => { const D = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let l = c.width, r = 0, t = c.height, u = 0; for (let y = 0; y < c.height; y++) for (let x = 0; x < c.width; x++) if (D[(y * c.width + x) * 4 + 3] > 40) { l = Math.min(l, x); r = Math.max(r, x); t = Math.min(t, y); u = Math.max(u, y); } const o = canvas(r - l + 1, u - t + 1); o.getContext('2d').drawImage(c, -l, -t); return o; };
+// k: how high it is drawn
+const put = (x, c, cx, cy, h, o = {}) => { x.save(); x.translate(cx, cy); if (o.r) x.rotate(o.r); if (o.flip) x.scale(-1, 1); if (o.sh) { x.shadowColor = 'rgba(40,0,60,.5)'; x.shadowBlur = o.sh; x.shadowOffsetY = o.sh * 0.5; } x.imageSmoothingQuality = 'high'; const w = (c.width / c.height) * h; x.drawImage(c, -w / 2, o.foot ? -h : -h / 2, w, h); x.restore(); };
+const rays = (x, cx, cy, R, n, col, a0 = 0) => { x.fillStyle = col; for (let i = 0; i < n; i++) { const a = a0 + (i / n) * TAU, b = a + TAU / n / 2; x.beginPath(); x.moveTo(cx, cy); x.lineTo(cx + Math.cos(a) * R, cy + Math.sin(a) * R); x.lineTo(cx + Math.cos(b) * R, cy + Math.sin(b) * R); x.fill(); } };
+const glow = (x, cx, cy, r, c0, c1) => { const g = x.createRadialGradient(cx, cy, 0, cx, cy, r); g.addColorStop(0, c0); g.addColorStop(1, c1); x.fillStyle = g; x.fillRect(cx - r, cy - r, r * 2, r * 2); };
+const img = (src) => new Promise((r, j) => { const i = new Image(); i.onload = () => r(i); i.onerror = j; i.src = src; });
+const TITLE = { he: ['העוגייה', 'האחרונה'], en: ['THELAST', 'COOKIE'] };
+const title = async (x, lang, cx, cy, H, max) => { // the sculpted letters on one line. The sheet holds two rows of seven letters, 300 x 330 each
+  const sheet = await img('/docs/img/logo-' + lang + '.webp'), L = [], t = canvas(300, 330), q = t.getContext('2d', { willReadFrequently: true });
+  TITLE[lang].forEach((w, r) => { [...w].forEach((_, i) => { q.clearRect(0, 0, 300, 330); q.drawImage(sheet, i * 300, r * 330, 300, 330, 0, 0, 300, 330); const d = q.getImageData(0, 0, 300, 330).data; let a = 300, b = 0; for (let X = 0; X < 300; X++) for (let Y = 0; Y < 330; Y += 3) if (d[(Y * 300 + X) * 4 + 3] > 60) { a = Math.min(a, X); b = Math.max(b, X); } L.push({ sx: i * 300 + a, sy: r * 330, w: b - a + 1 }); if (lang === 'en' && r === 0 && i === 2) L.push({ gap: 90 }); }); if (r === 0) L.push({ gap: 100 }); });
+  let k = H / 330; const G = -6, W = L.reduce((n, l) => n + (l.gap || l.w + G), 0); k = Math.min(k, max / W); let X = lang === 'he' ? cx + (W * k) / 2 : cx - (W * k) / 2; x.save(); x.shadowColor = 'rgba(40,0,60,.6)'; x.shadowBlur = 22; x.shadowOffsetY = 9;
+  L.forEach((l, i) => { const w = (l.gap || l.w) * k; if (l.gap) { X += lang === 'he' ? -w : w; return; } const px = lang === 'he' ? X - w : X; x.drawImage(sheet, l.sx, l.sy, l.w, 330, px, cy - 165 * k + (i % 2 ? 5 : -5) * k * 2, w, 330 * k); X += (lang === 'he' ? -1 : 1) * (w + G * k); }); x.restore();
+};
+window.make = {
+  // cells: [id, path, more]
+  async sheet(cells, w, cols) { const c = canvas(w * cols, w * Math.ceil(cells.length / cols)), x = c.getContext('2d'); for (let i = 0; i < cells.length; i++) x.drawImage(await shot(cells[i][0], cells[i][1], w, cells[i][2]), (i % cols) * w, Math.floor(i / cols) * w); return c; },
+  // zoom < 1 leaves the wider border that round Android icons need
+  async icon(S, zoom = 1, small = 0) {
+    const c = canvas(S, S), x = c.getContext('2d'), g = x.createRadialGradient(S * 0.5, S * 0.4, 0, S * 0.5, S * 0.5, S * 0.78); g.addColorStop(0, '#ffb0dc'); g.addColorStop(0.42, '#d94cc0'); g.addColorStop(1, '#4a1a96'); x.fillStyle = g; x.fillRect(0, 0, S, S); rays(x, S / 2, S * 0.5, S, 12, 'rgba(255,255,255,.13)', 0.13); glow(x, S / 2, S * 0.46, S * 0.5, 'rgba(255,244,200,.75)', 'rgba(255,220,180,0)');
+    x.save(); x.translate(S / 2, S / 2); x.scale(zoom, zoom); x.translate(-S / 2, -S / 2); const ck = trim(await shot('cookie', '', 700, { face: 'scared', yaw: 0.12 })); put(x, ck, S * 0.5, S * (small ? 0.5 : 0.47), S * (small ? 1.02 : 0.88), { sh: S * 0.045 });
+    if (!small) { put(x, trim(await shot('goblin', '', 500, { yaw: 0.6, act: 0.5, mood: 1 })), S * 0.17, S * 0.86, S * 0.4, { sh: S * 0.03 }); put(x, trim(await shot('slime', '', 500, { yaw: -0.5 })), S * 0.85, S * 0.88, S * 0.34, { sh: S * 0.03 }); } x.restore(); return c;
+  },
+  boot: (S) => shot('cookie', '', S, { face: 'happy', yaw: 0.15 }),
+  // everybody around the last cookie
+  async share(lang = 'he') {
+    const W = 1200, H = 630, c = canvas(W, H), x = c.getContext('2d'), g = x.createRadialGradient(W / 2, H * 0.5, 0, W / 2, H * 0.55, W * 0.62); g.addColorStop(0, '#ffb8de'); g.addColorStop(0.4, '#c048c8'); g.addColorStop(1, '#2c1068'); x.fillStyle = g; x.fillRect(0, 0, W, H); rays(x, W / 2, H * 0.62, W, 20, 'rgba(255,255,255,.10)', 0.1);
+    const isle = await img('/docs/img/map-24.webp'); x.save(); x.shadowColor = 'rgba(20,0,50,.6)'; x.shadowBlur = 40; x.shadowOffsetY = 20; const iw = 1360, ih = (iw * isle.height) / isle.width; x.drawImage(isle, (W - iw) / 2, H - ih * 0.74, iw, ih); x.restore();
+    const L = [['draky', 'LL', 215, 424, 235, 0.5], ['yeti', '', 1105, 500, 250, -0.6], ['blobert', '', 965, 430, 190, -0.5], ['robo', 'LLL', 345, 446, 190, 0.5], ['viking', 'LLL', 82, 500, 220, 0.6], ['knight', '', 850, 452, 190, -0.5], ['pengwiz', 'LRL', 436, 470, 170, 0.4], ['foxy', '', 322, 616, 230, 0.5], ['panda', '', 172, 622, 195, 0.5], ['goblin', '', 800, 590, 175, -0.5], ['slime', '', 890, 612, 150, -0.5], ['wolf', '', 1040, 622, 185, -0.7]];
+    glow(x, W / 2, 440, 250, 'rgba(255,244,190,.85)', 'rgba(255,230,170,0)');
+    for (const [id, p, px, py, h, yaw] of L) { const mob = px > W / 2; put(x, trim(await shot(id, p, 520, { yaw, look: yaw > 0 ? 0.1 : -0.1, hero: !mob, kind: mob ? 'mob' : 'hero', act: mob ? 0.4 : 0, mood: 0.9 })), px, py, h, { foot: 1, sh: 16 }); } put(x, trim(await shot('cookie', '', 700, { face: 'scared', yaw: 0 })), W / 2, 425, 270, { sh: 26 }); await title(x, lang, W / 2, 112, 215, 1130); return c;
+  },
+};
+window.data = (c, t, q) => c.toDataURL(t, q); document.title = 'ok';
+</script>

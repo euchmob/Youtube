@@ -1,4 +1,4 @@
-// The launch pictures of every iPhone: node brand.mjs. The app icons, the loading cookie and the picture that links show are made of dots: see px/pics.cjs brand
+// The launch pictures of every iPhone: node brand.mjs. The app icons, the loading cookie and the picture that links show are taken by film/pics.cjs brand
 // Needs `node tests/server.mjs 8123` (another one: $PORT) and playwright.
 import { createRequire } from 'node:module'; import { writeFileSync, mkdirSync, readdirSync, rmSync } from 'node:fs'; import { execSync } from 'node:child_process';
 const req = createRequire((process.env.NODE_PATH || execSync('npm root -g').toString().trim()) + '/'), { chromium } = req('playwright'), here = new URL('.', import.meta.url).pathname, docs = here + '../docs/'; mkdirSync(docs + 'icons', { recursive: true });

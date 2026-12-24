@@ -3,7 +3,7 @@
 import { auto, flap } from '../gfx/auto.js';
 import { clamp, lerp, smooth, damp, TAU } from '../core/util.js';
 
-const { sin, cos, abs, max, min, PI, exp, floor, tanh } = Math;
+const { sin, cos, asin, atan2, abs, max, min, PI, exp, floor, tanh } = Math;
 const hash = (n) => { const x = sin(n * 127.1 + 311.7) * 43758.5453; return x - floor(x); };
 const EYES = ['', '2', '3', '4', '5', '6'].map((n) => ['eye' + n + 'L', 'eye' + n + 'R', 'lid' + n + 'L', 'lid' + n + 'R']);
 
@@ -17,11 +17,14 @@ export function gaze(t, s, every = 2.1) {
 // a blink: quick to shut, slower to open, sometimes twice
 const wink = (u) => (u < 0 || u > 0.24 ? 0 : u < 0.06 ? u / 0.06 : u < 0.1 ? 1 : 1 - smooth(0.1, 0.24, u));
 export const blink = (t, s) => { const q = t / 3.3 + s * 1.7, c = floor(q), u = (q - c) * 3.3 - hash(c + s) * 2; return max(wink(u), hash(c * 3 + s) > 0.72 ? wink(u - 0.3) : 0); };
+// an eyelid turns around the axis of its own eye, which looks a little to the side
+const lid = (p, i, r, yaw) => { if (i === undefined || !r) return; const c = cos(r), q = sin(r), a = cos(yaw), b = sin(yaw); p.rot(i, asin(q * a), atan2(a * b * (c - 1), b * b + a * a * c), atan2(-q * b, c)); };
+const NOLID = [1.38, 0, 0];
 // shut 0..1, wide 0..1, mood -1 afraid .. 1 angry, lx ly where to look
 export function eyes(p, v, t, s, { shut = 0, wide = 0, lx = null, ly = 0, mood = 0 } = {}) {
-  const b = v.b, R = v.model.h.lid ?? 1.38, g = lx === null ? gaze(t, s) : null, x = g ? g[0] : lx, y = g ? g[1] : ly;
-  for (let i = 0; i < 6; i++) { const [a, c, d, e] = EYES[i]; if (b[a] === undefined) { if (i) break; continue; } const k = max(shut, blink(t + i * 0.7, s + i * 0.37)); p.rot(b[a], -y, x).rot(b[c], -y, x); if (b[d] !== undefined) { const r = k * R - wide * 0.45 * (1 - k); p.rot(b[d], r).rot(b[e], r); } else if (k > 0) p.scl(b[a], 1, 1 - k * 0.9, 1).scl(b[c], 1, 1 - k * 0.9, 1); }
-  if (b.browL !== undefined) { const up = wide * 0.018 - max(0, mood) * 0.012 + y * 0.03, r = mood * 0.32 - wide * 0.12; p.mov(b.browL, 0, up, 0).rot(b.browL, 0, 0, r).mov(b.browR, 0, up, 0).rot(b.browR, 0, 0, -r); }
+  const b = v.b, [R, yaw, r0] = v.model.h.lid || NOLID, g = lx === null ? gaze(t, s) : null, x = g ? g[0] : lx, y = g ? g[1] : ly, m = wide > 0.3 ? 0 : mood > 0 ? mood * 0.13 : -mood * 0.1;
+  for (let i = 0; i < 6; i++) { const [a, c, d, e] = EYES[i]; if (b[a] === undefined) { if (i) break; continue; } const k = max(shut, m, blink(t + i * 0.7, s + i * 0.37)); p.rot(b[a], -y, x).rot(b[c], -y, x); if (b[d] !== undefined) { const r = r0 * min(1, k * 7) + (R - r0) * k; lid(p, b[d], r, yaw); lid(p, b[e], r, -yaw); } else if (k > 0) p.scl(b[a], 1, 1 - k * 0.9, 1).scl(b[c], 1, 1 - k * 0.9, 1); }
+  if (b.browL !== undefined) { const up = wide * 0.018 - max(0, mood) * 0.012 + y * 0.03 - shut * 0.008, r = mood * 0.32 - wide * 0.12; p.mov(b.browL, 0, up, 0).rot(b.browL, 0, 0, r).mov(b.browR, 0, up, 0).rot(b.browR, 0, 0, -r); }
 }
 
 // ---- what hangs loose ------------------------------------------------------------------------------------------
@@ -226,7 +229,7 @@ export function heroPose(p, v, id, path, S) {
   if (b.wgL !== undefined || b.wingL !== undefined) { const f = S.fly ? 2.4 : 0.5, A = S.fly ? 0.62 : 0.13; if (b.wingL !== undefined) { const w = sin(t * f * TAU + s), w2 = sin(t * f * TAU + s - 0.9); p.rot(b.wingL, 0, 0, w * A).rot(b.wingR, 0, 0, -w * A).rot(b.wing2L, 0, 0, w2 * A * 0.8).rot(b.wing2R, 0, 0, -w2 * A * 0.8); if (S.fly) p.mov(0, 0, -w * 0.035, 0); } else flap(p, v, t + s, id === 'bzzz' ? 22 : f, id === 'bzzz' ? 0.55 : A, 0.1); }
   if (id === 'granny') p.rot(b.rock, sin(t * 1.7 + s) * 0.09); if (id === 'turtle') p.rot(b.sz_h1, 0, 0, -t * 1.2).rot(b.sz_h2, 0, 0, -t * 0.1);
   if (S.fly) { p.rot(b.body, 0.1).rot(b.legL, 0.5 + sin(t * 2 + s) * 0.1).rot(b.legR, 0.55 + sin(t * 2 + s + 1) * 0.1); if (four) p.reach(0, 0, 0.03, -0.03, 0.5).reach(1, 0, 0.045, 0.0, 0.4); }
-  const go = S.a < 0.2 || S.w > 0.4; eyes(p, v, t, s, { shut: max(S.shut || 0, min(1, X.z)), wide: S.wide || (S.a < 0.12 ? 0.4 : 0), lx: hot > 0.4 && live ? 0 : null, mood: live ? (go ? 0.9 : hot * 0.5) : -0.8 * sad });
+  const go = S.a < 0.2 || S.w > 0.4; eyes(p, v, t, s, { shut: max(S.shut || 0, min(1, X.z)), wide: S.wide || (S.a < 0.12 ? 0.4 : 0), lx: S.look ?? (hot > 0.4 && live ? 0 : null), mood: live ? (go ? 0.9 : hot * 0.5) : -0.8 * sad });
 }
 // a helper hits something. at: seconds since then
 export function blow(p, v, at) { const b = v.b; if (at > 0.48) return; if (b.armR !== undefined && !p.four) { play(p, b, ACT.chop.go, at + 0.03); p.reach(1, 0, 0, 0); } else { const k = sin(clamp(at / 0.35) * PI); p.mov(0, 0, k * 0.04, k * 0.1).rot(b.body, k * 0.2).rot(b.head, -k * 0.1).rot(b.jaw, k * 0.6); } if (b.gun !== undefined) p.mov(b.gun, 0, 0, -0.08 * kick(at, 12)); }

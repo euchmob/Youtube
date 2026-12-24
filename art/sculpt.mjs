@@ -112,16 +112,18 @@ export class Group {
   }
   // eyelid: half a shell above the eye. open = degrees it is lifted, tilt = mood
   lid(bone, c, r, slot, o = {}) {
+    if (!this.node && !this.T) for (const n of [bone, bone.replace('lid', 'eye')]) for (const x of o.m ? [1, -1] : [1]) { const q = this.m.bones[this.m.bi[x < 0 ? n.replace(/L$/, 'R') : n]]; if (q) q.p = [c[0] * x, c[1], c[2]]; } // eye and lid turn around the middle of the ball
+    this.m.meta.lid ??= [(o.open ?? 38) + (o.shut ?? 68), o.yaw || 0, o.r0 || 0].map((v) => +(v * RAD).toFixed(3)); // for the movement: how far it turns until the eye is shut, which way the eye looks, how far until the lid can be seen
     const mk = (mir) => {
       const cc = mir ? [-c[0], c[1], c[2]] : c, b = mir ? bone.replace(/L$/, 'R') : bone, R = (Array.isArray(r) ? r : [r, r, r]).map((v) => v * (o.f || 1.07)), tilt = (o.tilt || 0) * (mir ? -1 : 1), inv = rotInv([-(o.pitch || 0) - (o.open ?? 38), (o.yaw || 0) * (mir ? -1 : 1), tilt]), lo = o.low;
       const bi = this.m.b(this._bn(b)); this._raw((out) => {
         const s = this.m.s(slot), base = out.n, U = 14, V = 9, T = (v) => [inv[0] * v[0] + inv[3] * v[1] + inv[6] * v[2], inv[1] * v[0] + inv[4] * v[1] + inv[7] * v[2], inv[2] * v[0] + inv[5] * v[1] + inv[8] * v[2]];
         // a quarter sphere from the front edge over the top; the last two rows curl inwards to give the lid thickness
         for (let i = 0; i <= V + 1; i++) for (let j = 0; j <= U; j++) {
-          const f = (j / U) * PI, e = i <= V ? (i / V) * 1.75 : 0, k = i <= V ? 1 : 0.93; const a = i <= V ? e : -0.02; let d = [cos(f), sin(f) * sin(a), sin(f) * cos(a)]; if (lo) d = [d[0], -d[1], d[2]];
+          const f = (j / U) * PI, e = i <= V ? (i / V) * (o.far || 3) : 0, k = i <= V ? 1 : 0.93; const a = i <= V ? e : -0.02; let d = [cos(f), sin(f) * sin(a), sin(f) * cos(a)]; if (lo) d = [d[0], -d[1], d[2]];
           const P = T([d[0] * R[0] * k, d[1] * R[1] * k, d[2] * R[2] * k]), n0 = i === 0 || i > V ? [d[0] * 0.5, lo ? 0.6 : -0.6, d[2] * 0.6] : [d[0] / R[0], d[1] / R[1], d[2] / R[2]], nl = hypot(...n0), N = T(n0.map((v) => v / nl)); out.v(cc[0] + P[0], cc[1] + P[1], cc[2] + P[2], N[0], N[1], N[2], s, s, 0, bi, bi, 1);
         }
-        const at = (i, j) => base + (i > V ? V + 1 : i) * (U + 1) + j, quad = (p, q, r2, t) => { if (lo) { out.t(p, q, r2); out.t(r2, q, t); } else { out.t(p, r2, q); out.t(r2, t, q); } };
+        const at = (i, j) => base + (i > V ? V + 1 : i) * (U + 1) + j, quad = (p, q, r2, t) => { if (lo) { out.t(p, r2, q); out.t(r2, t, q); } else { out.t(p, q, r2); out.t(r2, q, t); } };
         for (let i = 0; i < V; i++) for (let j = 0; j < U; j++) quad(at(i, j), at(i + 1, j), at(i, j + 1), at(i + 1, j + 1));
         for (let j = 0; j < U; j++) quad(at(V + 1, j), at(0, j), at(V + 1, j + 1), at(0, j + 1));
       });
