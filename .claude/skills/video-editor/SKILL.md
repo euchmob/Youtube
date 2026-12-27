@@ -107,3 +107,16 @@ Scripts live in `pipeline/` in this repo.
 - **Captions:** ASS rendered by ffmpeg/libass. Glow = 3 layers (wide blur, tight blur, crisp core).
   Font: Inter Display Black (installed); consider an Avatar-style display font.
 - Output video is ~100+ MB — never commit .mp4 (GitHub 100 MB limit); send via SendUserFile.
+
+## Clip-free animated theory Shorts (started 2026-12-27)
+
+The owner asked for Avatar Shorts with **no show clips**: everything drawn in code. Works from the
+phone, costs no credits. Engine: `pipeline/animation/` (`lib.js` drawing helpers, `render.js`
+renderer), one folder per video (`demon/` = first one).
+- **Order the owner wants:** full video with script first -> iterate until they love it -> only then
+  they record the voice-over. Do not generate a voice before that.
+- Build: `cd pipeline/animation/demon && python3 timing.py`, write `cuts.json` from `CUTS` in
+  `film.html`, `python3 score.py out.wav`, `node ../render.js film.html <dir> <seconds>`, ffmpeg.
+- Shots, captions and score are anchored to script words. When the voice-over arrives, put its word
+  times in `vo_words.json` ([[start,end],...]) and rebuild; everything re-syncs. Then duck the music.
+- Style: feedback pending on v1. Record likes/dislikes here.
