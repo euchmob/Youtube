@@ -119,4 +119,20 @@ renderer), one folder per video (`demon/` = first one).
   `film.html`, `python3 score.py out.wav`, `node ../render.js film.html <dir> <seconds>`, ffmpeg.
 - Shots, captions and score are anchored to script words. When the voice-over arrives, put its word
   times in `vo_words.json` ([[start,end],...]) and rebuild; everything re-syncs. Then duck the music.
-- Style: feedback pending on v1. Record likes/dislikes here.
+- **REJECTED (v1, 2026-12-27): "looks so much like AI slop".** Do not make Shorts out of code-drawn
+  flat vector characters, glow everywhere, or cartoon demon faces. Do not pitch this style again.
+  The word-anchored timing and the original score may be reused; the drawn visuals may not.
+
+## Format: "The other side of the scene" (owner's idea, 2026-12-27, first video pending)
+
+Take ONE scene viewers know and retell it through someone who is not its main character, or explain
+what the character was going through psychologically: what you miss on first watch and only get when
+you look deeper.
+- One scene, one character, one overlooked detail that changes the scene. Not a character biography.
+- The detail must be a visible or spoken fact from the episode. Separate what the show says from our
+  reading of it ("I think", "maybe").
+- Beats: the scene as everyone remembers it -> the detail -> rewatch the scene knowing it -> what it
+  explains about the character later -> last line that changes the opening.
+- Real footage from that one scene, with narration over it throughout. A single scene needs only a
+  few clips, which the owner can upload from the phone. Follow the copyright rules.
+- Script approval first, then the edit, then the owner's voice-over.
