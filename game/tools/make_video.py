@@ -1,6 +1,7 @@
 """Builds the finished Short from rendered shots, the script and the voice-over.
 python tools/make_video.py ep01 <frames dir> <out.mp4> [voice.mp3|wav]
-Without a voice file it uses estimated timing, for a silent-narration draft."""
+Without a voice file it uses estimated timing, for a silent-narration draft.
+With "timing" as the frames dir it only checks the voice and writes timing.json, so render.cjs renders exactly what is needed."""
 import sys,json,re,subprocess,os,glob,wave,difflib,tarfile,urllib.request,math
 import numpy as np
 from PIL import Image,ImageDraw,ImageFont
@@ -46,6 +47,9 @@ else:
 total=dur+TAIL;first={}
 for k,(i,_) in enumerate(words):first.setdefault(i,k)
 starts=[0 if i==0 else max(0,t[first[i]]-.07) for i in range(len(E['lines']))]+[total]
+
+if frames=='timing':
+    json.dump({l['shot']:round(b-a,3) for l,a,b in zip(E['lines'],starts,starts[1:])},open(f'{ROOT}/episodes/{ep}/timing.json','w'),indent=1);print(f'length {total:.1f}s, wrote timing.json');sys.exit()
 
 # ── text and graphics ──
 F=lambda w,s:ImageFont.truetype(f'{ROOT}/fonts/Rubik-{w}.ttf',s)
