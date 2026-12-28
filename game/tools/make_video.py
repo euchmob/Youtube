@@ -61,7 +61,7 @@ for k,(i,w) in enumerate(words): # short groups, never across a line of the scri
 def caption(im,T):
     g=None
     for c in caps:
-        if t[c[0]]-.04<=T:g=c
+        if t[c[0]]-.07<=T+1e-6:g=c # same lead as the cuts
     if not g or T>dur+.35:return
     big=set(norm(b) for b in E['lines'][words[g[0]][0]].get('big',[]));it=[]
     for k in g:
