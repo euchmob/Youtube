@@ -67,7 +67,7 @@ class Hero(Human):
     def logo(s,m):
         from PIL import Image,ImageDraw,ImageFont;W=Image.new('L',(512,512),0);d=ImageDraw.Draw(W);f=ImageFont.truetype('/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf',118)
         for i,x in enumerate(('BEHIND','THE','FRAME')):d.text((14,60+i*128),x,font=f,fill=255)
-        p='/tmp/claude-0/s/556634776287/scratchpad/work/logo.png';W.save(p);t=m.node_tree;n=t.nodes;L=t.links;b=n['Principled BSDF'];tc=n.new('ShaderNodeTexCoord');mp=n.new('ShaderNodeMapping');mp.vector_type='TEXTURE';mp.inputs['Location'].default_value=(.205,.815,0);mp.inputs['Scale'].default_value=(.072,.072,1);L.new(tc.outputs['UV'],mp.inputs[0]);i=n.new('ShaderNodeTexImage');i.image=bpy.data.images.load(p,check_existing=True);i.extension='CLIP';L.new(mp.outputs[0],i.inputs[0])
+        p='/tmp/claude-0/s/556634776287/scratchpad/work/logo.png';W.save(p);t=m.node_tree;n=t.nodes;L=t.links;b=n['Principled BSDF'];tc=n.new('ShaderNodeTexCoord');mp=n.new('ShaderNodeMapping');mp.vector_type='TEXTURE';mp.inputs['Location'].default_value=(.176,.815,0);mp.inputs['Scale'].default_value=(.066,.066,1);L.new(tc.outputs['UV'],mp.inputs[0]);i=n.new('ShaderNodeTexImage');i.image=bpy.data.images.load(p,check_existing=True);i.extension='CLIP';L.new(mp.outputs[0],i.inputs[0])
         x=n.new('ShaderNodeMix');x.data_type='RGBA';x.inputs[6].default_value=b.inputs['Base Color'].default_value;x.inputs[7].default_value=(.92,.92,.92,1);L.new(i.outputs[0],x.inputs[0]);L.new(x.outputs[2],b.inputs['Base Color']);return m
     # ---- בגדים: החולצה מהחבילה, והג'ינס נחתך למכנסיים קצרים
     def clothes(s):
