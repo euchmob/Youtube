@@ -63,9 +63,9 @@ class Room:
         if night:
             light((-1.9,-1.4,2.3),(0,.2,.5),46,1.0,(.62,.78,1));light((1.05,.95,1.12),(.2,.3,.5),9,.2,(1,.62,.30));light((1.5,-1.6,2.0),(0,.2,.6),24,1.1,(1,.86,.72))
         else: light((-1.7,-1.2,2.4),(0,.2,.5),52,1.0,(1,.95,.86));light((1.6,-1.6,2.0),(0,.2,.6),15,1.2,(.8,.9,1))
-    def cover(s,P,y0,y1,xw=.70,drop=.32,folds=1.,lift=0.):
+    def cover(s,P,y0,y1,xw=.70,drop=.32,folds=1.,lift=0.,soft=0.):
         """שמיכה מ-y0 (צד רגליים) עד y1 (חזה), מעל הגוף"""
-        G=s.B;v=np.linspace(0,1,G.ny);G.y=y0+(y1-y0)*v;H=G.over(P[(P[:,1]>y0-.05)&(P[:,1]<y1+.02)],BED+.012,3.0,.014+lift,7);XX,YY=np.meshgrid(G.x,G.y);rel=np.clip((H-BED)/.12,0,1);Z=H+folds*(s.f1*.013+s.f2*.006)*(.45+.55*rel)
+        G=s.B;v=np.linspace(0,1,G.ny);G.y=y0+(y1-y0)*v;H=G.over(P[(P[:,1]>y0-.05)&(P[:,1]<y1+.02)],BED+.012,3.0,.014+lift,7);H=gaussian_filter(H,soft) if soft else H;XX,YY=np.meshgrid(G.x,G.y);rel=np.clip((H-BED)/.12,0,1);Z=H+folds*(s.f1*.013+s.f2*.006)*(.45+.55*rel)
         ov=np.clip((np.abs(XX)-.70)/.10,0,1);Z=np.where(np.abs(XX)>.70,Z*(1-ov)+(BED-drop)*ov,Z);X=np.where(np.abs(XX)>.70,np.sign(XX)*(.70+.075*np.sqrt(ov)),XX);
         hem=np.exp(-((v-1)/.045)**2)[:,None]+np.exp(-(v/.03)**2)[:,None]*.8;Z=Z+hem*.012;G.set(Z,X)
 LIE=rot((1,0,0),-90)

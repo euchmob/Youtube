@@ -47,7 +47,7 @@ def s1(D):
     def f(i):
         t=i/FPS;x=back(t,.25,1.05,1.2);tr=math.sin(i*2.1)*.6*rmp(t,.8,1.2)
         kn=lerp(20,0,x);R={**LEGIN,'root':LIE,'head':rot((1,0,0),14)@rot((0,1,0),lerp(12,-6,ease(t,.2,1.4)))@rot((0,0,1),-5*x),'neck01':rot((1,0,0),8)};R=add(R,A,{'upperleg01.L':rot((1,0,0),-kn),'upperleg01.R':rot((1,0,0),-kn*.7),'lowerleg01.L':rot((1,0,0),kn*1.9),'lowerleg01.R':rot((1,0,0),kn*1.35)},feet(lerp(-8,46,x)+tr,'L',.35,3*x),feet(lerp(-5,40,x)-tr,'R',.35,3*x))
-        h.pose(mixE(EX(shut=1,open=.05),EX(shut=1,squint=.5,smile=.9,open=.12,browup=.5,nose=.3),x),R);ground(h,BED-.035,.97);P=B(h.v)+h.off;fy=min(P[:,1].min()+.46,-.52);Rm.cover(P[P[:,1]<.45],fy,.10+.01*math.sin(t*2),folds=1.3,lift=.012)
+        h.pose(mixE(EX(shut=1,open=.05),EX(shut=1,squint=.5,smile=.9,open=.12,browup=.5,nose=.3),x),R);ground(h,BED-.035,.97);P=B(h.v)+h.off;fy=min(P[:,1].min()+.46,-.52);Rm.cover(P[P[:,1]<.45],fy,.10+.01*math.sin(t*2),folds=1.3,lift=.016,soft=2.6)
         k=ease(t,0,D/FPS);look(c,lerp((.34,-1.66,1.36),(.15,-1.46,1.24),k)+hand(i),lerp((.02,-.30,.62),(.0,-.12,.67),k));dof(c,(0,-.75,.65),5.6)
     return f
 # ------------------------------------------------ 2: השוק הופכת לסלע
@@ -133,10 +133,10 @@ def macroworld():
 class Bolt:
     """קשת חשמל מרצדת בין שתי נקודות"""
     def __init__(s,n=22,r=.028,col=(.45,.80,1)): s.n=n;s.r=r;s.o=tube('bolt',np.stack([np.linspace(0,1,n),np.zeros(n),np.zeros(n)],1),r,mat('bolt',col,.5,emit=5),6)
-    def set(s,a,b,seed,amp=.35,on=True):
+    def set(s,a,b,seed,amp=.35,on=True,ymin=None):
         s.o.hide_render=not bool(on)
         if not on:return
-        r=np.random.default_rng(seed);u=np.linspace(0,1,s.n);j=np.cumsum(r.normal(size=(s.n,3)),0);j-=j[0]+(j[-1]-j[0])*u[:,None];P=np.asarray(a)*(1-u)[:,None]+np.asarray(b)*u[:,None]+j*amp*np.linalg.norm(np.asarray(b)-a)/s.n**.5*.5;T,N,Bn=frames(P);an=np.linspace(0,2*np.pi,6,endpoint=False);R=s.r*r.uniform(.5,1.2,s.n);V=(P[:,None]+R[:,None,None]*(np.cos(an)[None,:,None]*N[:,None]+np.sin(an)[None,:,None]*Bn[:,None])).reshape(-1,3);s.o.data.vertices.foreach_set('co',V.astype(np.float32).ravel());s.o.data.update()
+        r=np.random.default_rng(seed);u=np.linspace(0,1,s.n);j=np.cumsum(r.normal(size=(s.n,3)),0);j-=j[0]+(j[-1]-j[0])*u[:,None];P=np.asarray(a)*(1-u)[:,None]+np.asarray(b)*u[:,None]+j*amp*np.linalg.norm(np.asarray(b)-a)/s.n**.5*.5;P[:,1]=np.maximum(P[:,1],ymin) if ymin is not None else P[:,1];T,N,Bn=frames(P);an=np.linspace(0,2*np.pi,6,endpoint=False);R=s.r*r.uniform(.5,1.2,s.n);V=(P[:,None]+R[:,None,None]*(np.cos(an)[None,:,None]*N[:,None]+np.sin(an)[None,:,None]*Bn[:,None])).reshape(-1,3);s.o.data.vertices.foreach_set('co',V.astype(np.float32).ravel());s.o.data.update()
 from organs import frames
 def s5(D):
     macroworld();F=Fibers(3,15,58,190);F.set(lambda f,z:z*0,lambda f,z:z*0);am=axmat();u=np.linspace(0,1,420);z=lerp(0,0,0)
@@ -157,7 +157,7 @@ def s5(D):
             sg=len(o.data.vertices)//len(s);o.data.attributes['glow'].data.foreach_set('value',np.repeat(g,sg).astype(np.float32));o.data.attributes['bad'].data.foreach_set('value',np.repeat(b*.75,sg).astype(np.float32));o.data.update()
         p=main[np.argmin(np.abs(sm-s0))]
         for q,b in enumerate(bl):
-            a=main[np.clip(np.argmin(np.abs(sm-s0))+rng.integers(-85,85),0,419)]+np.array([0,-.5,0]);b.set(a,a+rng.normal(size=3)*[1.9,.7,1.8]+[0,-.5,0],i*31+q,on=mis>.1 and rng.random()<.75)
+            a=main[np.clip(np.argmin(np.abs(sm-s0))+rng.integers(-85,85),0,419)]+np.array([0,-.5,0]);d=rng.normal(size=3)*[1.9,.35,1.8];d*=max(1,1.7/np.linalg.norm(d));b.set(a,a+d+[0,-.15,0],i*31+q,.24,on=mis>.1 and rng.random()<.75,ymin=-3.0)
         fl=(1+mis*rng.uniform(-.7,1.6));pl.energy=70*fl;pl.color=(1,lerp(.7,.35,mis),lerp(.25,.12,mis));po.location=p+np.array([0,-1.6,0]);k=ease(t,0,T);sh=mis*.10*np.array([math.sin(i*2.7),0,math.cos(i*3.3)]);look(c,np.array([lerp(5.5,-3.4,k),lerp(-10.5,-8.6,k),p[2]+lerp(3.2,.4,k)])+hand(i,12)+sh,p+np.array([0,.2,lerp(-1.2,0,k)]));dof(c,p,.055)
     return f
 def nervend(am,H=0):
@@ -214,8 +214,9 @@ def s8(D):
     Rm=Room(blanket=True);h=Hero(nh=26000);base=add(SIT,feet(34,'L',.5,3));h.pose({},base);L=Leg(h);RR=np.array([g[0] for g in h.G]);PP=np.array([g[1] for g in h.G])
     def pt(t,b,l): X=L.P(t,b,l);w=L.weights(X[None])[0];return np.einsum('j,jkl,l->k',w,RR,X)+w@PP
     lx=nz(pt(.35,.3,1.)-pt(.35,.3,0));ax_=nz(pt(.6,0,0)-pt(.1,0,0));bk=nz(pt(.35,1.,0)-pt(.35,0,0))
-    # כפות ידיים צמודות לצדי השוק, אצבעות עוטפות מאחור, אגודל שטוח לאורך העצם
-    q=solve(h,'grab2',lambda:{'L':grab(h,'L',pt(.30,.30,.72),-lx,bk*.95-ax_*.10,base,elbow=pt(-.10,-.7,3.4),gap=.30),'R':grab(h,'R',pt(.36,.30,-.52),lx,bk*.95-ax_*.05,base,elbow=pt(-.10,-.7,-3.0),gap=.26)});A=armq(h,q);TH_=json.loads(os.environ.get('TH8','[0,4,6]'));FG=json.loads(os.environ.get('FG8','[22,34,24]'));cr={**curl(h,'L',{k:FG for k in(2,3,4,5)}|{1:TH_}),**curl(h,'R',{k:FG for k in(2,3,4,5)}|{1:TH_})};c=cam(38)
+    # שתי הידיים חובקות את השוק מלפנים, אצבעות נראות (x=lx,bk,ax_)
+    v=lambda a:lx*a[0]+bk*a[1]+ax_*a[2];q=solve(h,'grab3',lambda:{'L':grab(h,'L',pt(.40,-.62,.25),v((-.45,.9,0)),v((-1,-.35,.15)),base,elbow=pt(-.10,-.7,3.4),gap=.22),'R':grab(h,'R',pt(.24,-.62,-.2),v((.45,.9,0)),v((1,-.35,.15)),base,elbow=pt(-.10,-.7,-3.0),gap=.22)})
+    A=armq(h,q);TH_=json.loads(os.environ.get('TH8','[0,4,6]'));FG=json.loads(os.environ.get('FG8','[26,38,26]'));cr={**curl(h,'L',{k:FG for k in(2,3,4,5)}|{1:TH_}),**curl(h,'R',{k:FG for k in(2,3,4,5)}|{1:TH_})};c=cam(38)
     crumple(Rm)
     def f(i):
         t=i/FPS;x=back(t,-.05,.22,1.4);v=math.sin(i*2.8);ex=mixE(EX(wide=1,open=.3,browup=.6),EX(open=1.05,squint=.35,browin=1.0,browup=.35,nose=.9,uplip=.4,neck=1.0,flare=.6,part=.3),x);R=add(base,A,cr,{'head':rot((1,0,0),lerp(12,-16,x)+v*1.3)@rot((0,0,1),v*2.0),'jaw':rot((1,0,0),10*x),'neck01':rot((1,0,0),lerp(6,-7,x)),'spine01':rot((1,0,0),v*.5)});h.pose(ex,R,gaze=(0,lerp(-10,6,x)),bulge=.5);ground(h,BED-.03,y=.30);e=eyept(h);s=.006*np.array([v,0,math.cos(i*3.1)])
@@ -245,7 +246,7 @@ def s8b(D):
         for b,on,l in P:
             e=(1 if t>on else 0)*(1 if t>on+.08 or i%2==0 else .3);b.inputs['Emission Strength'].default_value=1.15*e;l.energy=38*e
         for k,o in enumerate(rings):
-            q=t*2.2-k*.42+.35;o.hide_render=q<=0;r=.35+q*1.35;o.scale=(r,r,1+0*r);o.location=(-1.2,-.35-.35*q,2.2)
+            q=t*2.2-k*.42+.35;o.hide_render=q<=0;r=.30+q*.88;o.scale=(r,r,1+0*r);o.location=(-1.2,-.35-.35*q,2.2)
         k=ease(t,-.3,D/FPS);sh=.03*math.exp(-t*2)*np.array([math.sin(i*2.9),0,math.cos(i*3.3)]);look(c,lerp((1.6,-10.2,1.5),(.9,-8.4,1.7),k)+sh,(-.2,0,2.35))
     return f
 # ------------------------------------------------ 9: מושך את האצבעות
@@ -291,7 +292,7 @@ def s12(D):
         k=ease(t,0,D/FPS);sh=.006*math.exp(-max(0,t-.12)*5)*(t>.12)*np.array([0,math.sin(i*2.9),math.cos(i*3.1)]);look(c,q+lerp((-.16,1.02,.02),(-.05,.74,.04),k)+sh+hand(i),q+np.array([0,0,-.035]));dof(c,q,4)
     return f
 def s13(D):
-    Rm=Room(night=False);h=Hero(nh=36000);A=armside(h);Rm.cover(np.array([[0,.2,BED]]),-.7,.25,folds=2.2);c=cam(60)
+    Rm=Room(night=False);h=Hero(nh=36000,shirt=(.27,.035,.43));[setattr(o.data,'energy',o.data.energy*(.8 if o.location.x<0 else .42)) for o in bpy.data.objects if o.type=='LIGHT'];A=armside(h);Rm.cover(np.array([[0,.2,BED]]),-.7,.25,folds=2.2);c=cam(60)
     def f(i):
         t=i/FPS;a=back(t,.05,.20,2.4) if t>.05 else 0;b=back(t,.42,.55,1.5) if t>.42 else 0;ex=mixE(mixE(EX(browin=.5,squint=.3),EX(wide=1.2,browup=1.0,browout=.5,purse=.5,open=.05),a),EX(wide=1.15,browin=1.1,browup=.6,open=.95,uplip=.3,nose=.5,neck=1,flare=.6),b);v=math.sin(i*2.8)*b;h.pose(ex,add(A,{'head':rot((1,0,0),lerp(8,-3,a)-6*b+v)@rot((0,0,1),v),'jaw':rot((1,0,0),9*b)}),gaze=(-7*(1-b)*a,-16*a*(1-b)),bulge=.8*a);P=B(h.v);place(h,z=.003-np.percentile(P[:,2],.02),y=-.9,x=1.15);e=eyept(h);k=ease(t,-.1,D/FPS);look(c,e+lerp((-.24,-1.00,.02),(-.10,-.70,.0),k)+hand(i)+.003*np.array([v,0,v]),e+np.array([0,0,-.045]));dof(c,e,3.2)
     return f
