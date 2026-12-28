@@ -30,8 +30,8 @@ def hairmat(name,col,mel=None,rough=.42,var=.35):
     hi=n.new('ShaderNodeHairInfo');r=n.new('ShaderNodeValToRGB');c=np.array(col);r.color_ramp.elements[0].color=(*(c*(1-var)),1);r.color_ramp.elements[1].color=(*np.minimum(1,c*(1+var*1.6)),1);L.new(hi.outputs['Random'],r.inputs[0]);L.new(r.outputs[0],h.inputs['Color']);L.new(h.outputs[0],n['Material Output'].inputs[0]);return m
 class Hero(Human):
     HC=(.085,.032,.012)
-    def __init__(s,shirt=(.42,.06,.62),shorts=(.05,.16,.42),shape=SHAPE,skin='skin_young_caucasian_male_bare.jpg',cloth=True,seed=3,nh=34000,cut=-2.35,eye=(.10,.28,.52),hairs=True):
-        s.sh,s.so,s.cut,s.eyecol=shirt,shorts,cut,eye
+    def __init__(s,shirt=(.42,.06,.62),shorts=(.05,.16,.42),shape=SHAPE,skin='skin_young_caucasian_male_bare.jpg',cloth=True,seed=3,nh=34000,cut=-2.35,eye=(.10,.28,.52),hairs=True,logo=True):
+        s.haslogo=logo;s.sh,s.so,s.cut,s.eyecol=shirt,shorts,cut,eye
         super().__init__(shape,outfit='male_casualsuit06' if cloth else None,hair='short02',skin=skin,brow='eyebrow010')
         for k in('hair','eyes','brow'): bpy.data.objects.remove(s.objs.pop(k));
         if cloth:s.clothes()
@@ -75,7 +75,7 @@ class Hero(Human):
         e=np.concatenate([F[:,[0,1]],F[:,[1,2]],F[:,[2,3]]]);cc=connected_components(coo_matrix((np.ones(len(e)),(e[:,0],e[:,1])),(n,n)))[1]
         ids=np.unique(cc);my={i:v[cc==i][:,1].mean() for i in ids};fc=cc[F[:,0]];top=np.array([my[c]>1.0 for c in fc]);keep=top|(v[F][:,:,1].min(1)>s.cut)
         F,U,top=F[keep],U[keep],top[keep];o=s.objs.pop('outfit');bpy.data.objects.remove(o)
-        s.mk('outfit',v,np.full(len(F),4),F.ravel(),U.ravel(),a['uvs'],s.logo(s.cloth('shirt',s.sh,ns=3.2)));o=s.objs['outfit'];o.data.materials.append(s.cloth('shorts',s.so,weave=700,ns=1.2));o.data.polygons.foreach_set('material_index',(~top).astype(np.int32))
+        s.mk('outfit',v,np.full(len(F),4),F.ravel(),U.ravel(),a['uvs'],(s.logo if s.haslogo else (lambda m:m))(s.cloth('shirt',s.sh,ns=3.2)));o=s.objs['outfit'];o.data.materials.append(s.cloth('shorts',s.so,weave=700,ns=1.2));o.data.polygons.foreach_set('material_index',(~top).astype(np.int32))
         o.modifiers['s'].levels=o.modifiers['s'].render_levels=2
         for nm,sc,st in(('w1',.10,.011),('w2',.045,.0045)):
             tx=bpy.data.textures.new(nm,'CLOUDS');tx.noise_scale=sc;tx.noise_depth=1;d=o.modifiers.new(nm,'DISPLACE');d.texture=tx;d.texture_coords='UV';d.uv_layer='uv';d.strength=st*1.5;d.mid_level=.5
