@@ -246,7 +246,7 @@ def s8b(D):
         for b,on,l in P:
             e=(1 if t>on else 0)*(1 if t>on+.08 or i%2==0 else .3);b.inputs['Emission Strength'].default_value=1.15*e;l.energy=38*e
         for k,o in enumerate(rings):
-            q=t*2.2-k*.42+.35;o.hide_render=q<=0;r=.30+q*.88;o.scale=(r,r,1+0*r);o.location=(-1.2,-.35-.35*q,2.2)
+            q=t*1.7-k*.42+.35;o.hide_render=q<=0;r=.30+q*.88;o.scale=(r,r,1+0*r);o.location=(-1.2,-.35-.35*q,2.2)
         k=ease(t,-.3,D/FPS);sh=.03*math.exp(-t*2)*np.array([math.sin(i*2.9),0,math.cos(i*3.3)]);look(c,lerp((1.6,-10.2,1.5),(.9,-8.4,1.7),k)+sh,(-.2,0,2.35))
     return f
 # ------------------------------------------------ 9: מושך את האצבעות

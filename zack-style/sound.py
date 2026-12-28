@@ -83,6 +83,7 @@ def music():
     hit(b,BD[1],t['12']+.12,-7,1.5);note(b,SPL,33,t['12']+.12,-7,.6)
     s=t['13'];note(b,PNO,58,s+.05,-14,.5);note(b,PNO,59,s+.05,-14,.5);s2=s+.42;hit(b,TIM[2],s2,-6,1.);[note(b,SPL,m,s2,-8,.6,q_) for m,q_ in((57,.3),(58,-.3),(39,0))]
     return b
+SCR=float(__import__('os').environ.get('SCR','-4'))
 def sfx():
     b=np.zeros((N,2));t=T0;f=lambda n,at,db,**k:put(b,fx(n),at,db,**k)
     f('night',t['1'],-19,dur=t['3'],fo=.4);f('sheet2',t['1']+.10,-8);f('rope1',t['1']+.55,-9);f('sheet1',t['1']+1.1,-14)
@@ -94,6 +95,10 @@ def sfx():
     s=t['7'];f('night',s,-20,dur=2.7,fo=.3);f('snore1',s,-6,dur=1.6,fo=.05);f('transform-inflate',s+.9,-19);f('bubpop',s+1.62,-2);f('swish-hard',s+1.62,-14);f('gasp2',s+1.72,-5)
     s=t['8'];f('sheet1',s-.05,-9);f('slap',s+.04,-12)
     s=t['8b'];f('night',s,-13,dur=.8,fo=.05);f('light',s+.12,-1);f('light',s+.40,-5,pan=-.5);f('light',s+.50,-4,pan=.5);f('dog',s+.18,-7,dur=1.2,fo=.4)
+    if __import__('os').path.exists('scream.wav'):   # צרחה אמיתית: בחדר, ואז עמומה מבחוץ כשרואים את הבית
+        x=load('scream.wav');x=x/np.abs(x).max();i=max(0,np.argmax(np.abs(x).max(1)>.08)-240);x=x[i:];c=t['8b'];a=.16;L=NF['8b']/FPS+a-.04;lp=sosfilt(butter(3,1900,'low',fs=SR,output='sos'),x,axis=0);y=lp.copy()
+        for d_,g_ in((.031,.35),(.057,.25),(.089,.18)):q=int(d_*SR);y[q:]+=lp[:-q]*g_
+        u=np.clip((np.arange(len(x))/SR-a)/.03,0,1)[:,None];put(b,x*(1-u)*.9+y*u*1.05,c-a,SCR,dur=L,fo=.16)
     s=t['9'];f('sheet2',s-.04,-9);f('rope2',s+.45,-6);f('rope1',s+1.05,-7);f('rubber',s+1.5,-15,dur=.7)
     s=t['10a'];f('whoosh-medium-soft',s-.10,-12);f('transform-stretch',s+.2,-13);f('squish1',s+.3,-13,dur=1.2);f('rope1',s+.7,-11)
     s=t['10b'];f('squish2',s+.10,-8);f('transform-deflate',s+.15,-14);f('chime',s+.12,-19)
