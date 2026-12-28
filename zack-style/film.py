@@ -267,7 +267,7 @@ def s9(D):
 def s10c(D):
     Rm=Room();h=Hero(nh=36000);A=armside(h);c=cam(58)
     def f(i):
-        t=i/FPS;x=ease(t,.15,.7);dr=math.exp(-t*7)*.05*math.cos(t*16) if t<.6 else 0;inbed(h,A,mixE(EX(squint=.8,browin=1,pull=.5,part=.4,nose=.4),EX(shut=.62,browin=.75,browup=.45,smile=.95,open=.30,purse=.12),x),(0,-6),0,(lerp(-8,3,x),lerp(4,-10,x),lerp(0,6,x)),dz=.02*math.exp(-t*8)*math.cos(t*20));P=B(h.v)+h.off;Rm.cover(P[P[:,1]<.5],-.62,.33+.02*x*math.sin(min(t,1.0)*3.1));e=eyept(h);k=ease(t,0,D/FPS);look(c,e+lerp((-.02,-.24,.56),(-.16,-.40,.80),k)+hand(i,.7),e+np.array([0,-.035,0]));dof(c,e,4)
+        t=i/FPS;x=ease(t,.15,.7);dr=math.exp(-t*7)*.05*math.cos(t*16) if t<.6 else 0;inbed(h,A,mixE(EX(squint=.8,browin=1,pull=.5,part=.4,nose=.4),EX(shut=.93,browin=.55,browup=.35,smile=1.0,press=.25),x),(0,-6),0,(lerp(-8,3,x),lerp(4,-10,x),lerp(0,6,x)),dz=.02*math.exp(-t*8)*math.cos(t*20));P=B(h.v)+h.off;Rm.cover(P[P[:,1]<.5],-.62,.33+.02*x*math.sin(min(t,1.0)*3.1));e=eyept(h);k=ease(t,0,D/FPS);look(c,e+lerp((-.02,-.24,.56),(-.16,-.40,.80),k)+hand(i,.7),e+np.array([0,-.035,0]));dof(c,e,4)
     return f
 # ------------------------------------------------ 11: צולע בבוקר
 def walk(h,A,ph,limp=1.):
