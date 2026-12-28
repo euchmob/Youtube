@@ -1,7 +1,7 @@
 // usage: node tools/shot.cjs out.jpg w h t [camx,y,z lookx,y,z day]
 const {chromium}=require('playwright'),fs=require('fs'),path=require('path');
 const root=path.resolve(__dirname,'..');
-exports.open=async(q='render')=>{const b=await chromium.launch({args:['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader','--ignore-gpu-blocklist']});
+exports.open=async(q='render')=>{const b=await chromium.launch(process.platform==='darwin'?{channel:'chromium',args:['--use-angle=metal','--ignore-gpu-blocklist']}:{args:['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader','--ignore-gpu-blocklist']});
  const p=await b.newPage({viewport:{width:1280,height:720}});const errs=[];p.on('console',m=>{if(['error','warning'].includes(m.type()))errs.push(m.text().slice(0,1500))});p.on('pageerror',e=>errs.push('PAGE '+e.stack));
  await p.route('**/*',r=>{const u=r.request().url();if(u.startsWith('http://w/')){const f=new URL(u).pathname;return f==='/'?r.fulfill({path:process.env.GAME_HTML||root+'/index.html',contentType:'text/html'}):r.fulfill({path:(process.env.GAME_MODELS||root)+f})};const m=u.match(/three@[\d.]+\/(.*)$/);if(m)return r.fulfill({path:root+'/node_modules/three/'+m[1],contentType:'text/javascript'});return r.abort()});
  await p.goto('http://w/?'+q);await p.waitForFunction('window.__ok',null,{timeout:180000}).catch(()=>{});return{b,p,errs}};

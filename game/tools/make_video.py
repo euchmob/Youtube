@@ -2,7 +2,7 @@
 python tools/make_video.py ep01 <frames dir> <out.mp4> [voice.mp3|wav]
 Without a voice file it uses estimated timing, for a silent-narration draft.
 With "timing" as the frames dir it only checks the voice and writes timing.json, so render.cjs renders exactly what is needed."""
-import sys,json,re,subprocess,os,glob,wave,difflib,tarfile,urllib.request,math
+import sys,json,re,subprocess,os,tempfile,multiprocessing,glob,wave,difflib,tarfile,urllib.request,math
 import numpy as np
 from PIL import Image,ImageDraw,ImageFont
 ep,frames,out=sys.argv[1:4];voice=sys.argv[4] if len(sys.argv)>4 else None
@@ -98,7 +98,15 @@ def overlay(im,kind,T,left): # drawn at 2x for clean edges
         heart(d,1320,130,44*(1+.18*max(0,math.sin(T*9))),(255,84,120));d.text((1320,222),f"{int(c['likes']*min(1,max(0,(T-.2)/.9))):,}",font=F(700,50),anchor='mm',fill=INK);card(im,L,W/2,560,p)
     elif kind.startswith('rule'):
         L=Image.new('RGBA',(420,420));d=ImageDraw.Draw(L);d.ellipse((20,20,400,400),fill=INK);d.ellipse((40,40,380,380),fill=PINK);d.text((210,206),kind[4:],font=F(900,250),anchor='mm',fill=INK);card(im,L,W/2,1010,p)
-shots=[sorted(glob.glob(f"{frames}/{l['shot']}/[0-9]*.jpg")) for l in E['lines']]
+def shot(i): # a folder of frames, or a clip i.mp4 (that is how a v2 project keeps them)
+    if os.path.isdir(f'{frames}/{i}'):return sorted(glob.glob(f'{frames}/{i}/[0-9]*.jpg'))
+    if not os.path.exists(f'{frames}/{i}.mp4'):return []
+    d=f'{tempfile.gettempdir()}/_shots_{ep}/{i}';os.makedirs(d,exist_ok=True)
+    stamp=str(os.path.getmtime(f'{frames}/{i}.mp4'));sf=d+'/stamp' # unpacked once, reused by every later edit
+    if os.path.exists(sf) and open(sf).read()==stamp:return sorted(glob.glob(d+'/*.jpg'))
+    for f in glob.glob(d+'/*.jpg'):os.remove(f)
+    subprocess.run(['ffmpeg','-v','error','-i',f'{frames}/{i}.mp4','-q:v','1','-qmin','1',d+'/%04d.jpg'],check=True);open(sf,'w').write(stamp);return sorted(glob.glob(d+'/*.jpg'))
+shots=[shot(l['shot']) for l in E['lines']]
 for l,s,a,b in zip(E['lines'],shots,starts,starts[1:]):
     if not s:sys.exit(f"no frames for shot {l['shot']}")
     if (b-a)*FPS>len(s)*1.25:print(f"WARNING: shot {l['shot']} is {len(s)/FPS:.1f}s but the line needs {b-a:.1f}s, render it longer")
@@ -128,13 +136,23 @@ def sound():
 a=sound();w=wave.open('/tmp/_mix.wav','wb');w.setnchannels(1);w.setsampwidth(2);w.setframerate(SR);w.writeframes((a*32767).astype('<i2').tobytes());w.close()
 N=int(total*FPS);print(f'length {total:.1f}s, {N} frames, {len(shots)} shots')
 if total>59:sys.exit('longer than 59 seconds, shorten the script')
-p=subprocess.Popen(['ffmpeg','-y','-v','error','-f','rawvideo','-pix_fmt','rgb24','-s',f'{W}x{H}','-r',str(FPS),'-i','-','-i','/tmp/_mix.wav','-c:v','libx264','-crf','19','-preset','fast','-maxrate','16M','-bufsize','32M','-pix_fmt','yuv420p','-af','loudnorm=I=-14:TP=-1.5','-ar','48000','-c:a','aac','-b:a','192k','-shortest','-movflags','+faststart',out],stdin=subprocess.PIPE)
-for i in range(N):
+def frame(i):
     T=i/FPS;k=max(j for j in range(len(shots)) if starts[j]<=T+1e-6);loc=T-starts[k];need=(starts[k+1]-starts[k])*FPS;s=shots[k]
     im=Image.open(s[min(len(s)-1,int(loc*FPS*min(1,(len(s)-1)/max(1,need))))]).convert('RGB')
     if im.size!=(W,H):im=im.resize((W,H),Image.LANCZOS)
     z=1+.05*max(0,1-loc/.22)**2 # tiny punch-in on every cut
     if z>1.002:cw,ch=W/z,H/z;im=im.resize((W,H),Image.BICUBIC,box=((W-cw)/2,(H-ch)/2,(W+cw)/2,(H+ch)/2))
     if E['lines'][k].get('overlay'):overlay(im,E['lines'][k]['overlay'],loc,(starts[k+1]-T) if k<len(shots)-1 else 9)
-    caption(im,T);p.stdin.write(im.tobytes())
-p.stdin.close();sys.exit(p.wait())
+    caption(im,T);return im.tobytes()
+def part(k): # one slice of the timeline, so every core works on its own piece
+    o=f'{tempfile.gettempdir()}/_part_{ep}_{k}.mp4';p=subprocess.Popen(['ffmpeg','-y','-v','error','-f','rawvideo','-pix_fmt','rgb24','-s',f'{W}x{H}','-r',str(FPS),'-i','-','-c:v','libx264','-crf','18','-preset','veryfast','-maxrate','16M','-bufsize','32M','-pix_fmt','yuv420p','-threads','2',o],stdin=subprocess.PIPE)
+    for i in range(N*k//CORES,N*(k+1)//CORES):p.stdin.write(frame(i))
+    p.stdin.close()
+    if p.wait():raise RuntimeError(f'part {k} failed')
+    return o
+CORES=max(1,min(8,os.cpu_count() or 1))
+with multiprocessing.get_context('fork').Pool(CORES) as pool:parts=pool.map(part,range(CORES),1)
+lst=f'{tempfile.gettempdir()}/_parts_{ep}.txt';open(lst,'w').write(''.join(f"file '{o}'\n" for o in parts))
+r=subprocess.run(['ffmpeg','-y','-v','error','-f','concat','-safe','0','-i',lst,'-i','/tmp/_mix.wav','-c:v','copy','-af','loudnorm=I=-14:TP=-1.5','-ar','48000','-c:a','aac','-b:a','192k','-shortest','-movflags','+faststart',out])
+for o in parts:os.remove(o)
+sys.exit(r.returncode)
