@@ -1,7 +1,7 @@
 """assemble.py frames_dir out.mp4 [vo.wav align.json] : מחבר תמונה, קריינות, כתוביות וסאונד.
 הקריינות קובעת: כל שוט מתחיל בתחילת הביטוי שלו (cut.json)."""
 import sys,json,os,re,subprocess,numpy as np,soundfile as sf
-FD,OUT=sys.argv[1:3];FPS=24;NF=json.load(open('frames.json'));SR=48000
+FINAL='--final' in sys.argv;sys.argv=[a for a in sys.argv if a!='--final'];FD,OUT=sys.argv[1:3];FPS=24;NF=json.load(open('frames.json'));SR=48000
 # (מספר מילים, שוט ראשון של הביטוי, סוף משפט?, הפסקה אחרי)
 PH=[(7,'1',0,0),(7,'2',1,.30),(7,'3',0,0),(6,'4',1,.28),(8,'5',0,0),(8,'6',1,.34),(8,'7',0,.0),(6,'8',1,.88),(9,'9',0,0),(6,'10a',0,0),(5,'10b',1,.40),(11,'11',1,0)]
 ORD=['1','2','3','4','5','6','7','8','8b','9','10a','10b','10c','11','12','13'];tail=.85
@@ -39,7 +39,7 @@ for k in ORD:
             if not c: p=None
             else:
                 p=f'{FD}/c{k}/{(c2 or c)[-1 if c2 else 0]}'
-                if '--final' in sys.argv: sys.exit(f'missing frame {k} {i}')
+                if FINAL: sys.exit(f'missing frame {k} {i}')
         fr.append(p)
 lst=[p for p in fr if p];fr=[p or lst[0] for p in fr];open('fr.txt','w').write(''.join(f"file '{p}'\nduration {1/FPS:.6f}\n" for p in fr))
 # ---- כתוביות: 1-4 מילים, לבן בולד, 77% מהגובה
