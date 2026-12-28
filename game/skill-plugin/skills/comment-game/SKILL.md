@@ -19,6 +19,7 @@ description: מכין פרק חדש לסדרת היוטיוב "The Empty World",
 8. כל תיקון של הבעלים נכנס לסעיף "מה למדנו" כאן, באותה שיחה.
 
 ## שלב 0: להביא את הקוד
+- **הסקיל הזה קיים בשני מקומות:** בחשבון של הבעלים ובריפו (`game/skill-plugin/skills/comment-game/SKILL.md`). הגרסה בריפו היא המעודכנת. אחרי שהריפו פתוח קוראים אותה, ואם היא שונה, היא קובעת. תיקונים נכתבים שם. אחרי שינוי שולחים לבעלים קובץ `comment-game.plugin` חדש (zip של `game/skill-plugin`) כדי שילחץ Save plugin.
 - ריפו: `euchmob/Youtube`, תיקייה `game/`. אם הריפו לא בסשן, מוסיפים אותו (`add_repo`) או מבקשים מהבעלים לפתוח צ'אט עם הריפו.
 - הקוד נכתב בענף `claude/awesome-franklin-nq14s8`, וייתכן שעבר מאז לענף אחר. מוצאים את הגרסה **האחרונה**:
   `git fetch --all && for b in $(git branch -r | grep -v HEAD); do git log -1 --format="%ci $b" $b -- game/index.html; done | sort`
