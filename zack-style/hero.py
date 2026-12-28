@@ -149,7 +149,7 @@ class Hero(Human):
         ey=s.ec[0]
         for sd in(1,-1):
             n=780;u=rng.random(n)**.9;h=rng.normal(0,.5,n).clip(-1,1)
-            x=.115+.44*u;y=ey[1]+.215+.075*np.sin(np.pi*np.clip(u*.92+.08,0,1)**1.25)-.075*np.clip(u-.62,0,1)*2.2+h*(.062-.042*u);R.append(np.stack([sd*x,y,np.full(n,3.)],1));D.append(np.stack([sd*(.45+.7*u),.95-1.35*u+h*-.5*u,np.zeros(n)],1))
+            x=.110+.385*u;y=ey[1]+.215+.075*np.sin(np.pi*np.clip(u*.92+.08,0,1)**1.25)-.075*np.clip(u-.62,0,1)*2.2+h*(.062-.042*u);R.append(np.stack([sd*x,y,np.full(n,3.)],1));D.append(np.stack([sd*(.45+.35*u),.95-1.55*u+h*-.5*u,np.zeros(n)],1))
         R=np.concatenate(R);D=nz(np.concatenate(D)+rng.normal(0,.13,(len(R),3))*[1,1,0])
         F=s.a['faceVerts'].reshape(-1,4);c=V[F].mean(1);ok=np.where((c[:,2]>1.0)&(np.abs(c[:,1]-ey[1]-.25)<.45)&(np.abs(c[:,0])<1.0))[0];from mathutils.bvhtree import BVHTree
         bv=BVHTree.FromPolygons(V.tolist(),F[ok].tolist());hit=[bv.ray_cast(Vector(r),Vector((0,0,-1))) for r in R];g=[i for i,x in enumerate(hit) if x[0] is not None];P=np.array([hit[i][0][:] for i in g]);D=D[g]
@@ -160,7 +160,7 @@ class Hero(Human):
     # ---- פוזה
     def pose(s,expr={},rots={},gaze=None,bulge=0.,flush=0.):
         if not hasattr(s,'inm'):
-            fu=s.a['faceUVs'].reshape(-1,4);fv=s.a['faceVerts'].reshape(-1,4);U=s.a['uvs'].reshape(-1,2)[fu].mean(1);k=((U[:,0]<.165)&(abs(U[:,1]-.59)<.055))|((U[:,0]>.74)&(U[:,0]<.94)&(U[:,1]<.15));inn=np.unique(fv[k]);oth=np.unique(fv[~k]);s.inm=np.setdiff1d(inn,oth);print('inner mouth',len(s.inm))
+            fu=s.a['faceUVs'].reshape(-1,4);fv=s.a['faceVerts'].reshape(-1,4);U=s.a['uvs'].reshape(-1,2)[fu].mean(1);k=((U[:,0]<.165)&(abs(U[:,1]-.59)<.055))|((U[:,0]>.74)&(U[:,0]<.94)&(U[:,1]<.15));inn=np.unique(fv[k]);oth=np.unique(fv[~k]);s.inm=np.setdiff1d(inn,oth);s.inm=s.inm[(np.abs(s.rest[s.inm,0])<1.2)&(s.rest[s.inm,1]>7)];print('inner mouth',len(s.inm))
         op=expr.get('mouth-open',0);sv=s.rest
         if op>0: s.rest=s.rest.copy();s.rest[s.inm,0]*=1-.35*op
         super().pose(expr,rots);s.rest=sv

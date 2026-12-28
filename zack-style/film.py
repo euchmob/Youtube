@@ -47,7 +47,7 @@ def s1(D):
     def f(i):
         t=i/FPS;x=back(t,.25,1.05,1.2);tr=math.sin(i*2.1)*.6*rmp(t,.8,1.2)
         kn=lerp(20,0,x);R={**LEGIN,'root':LIE,'head':rot((1,0,0),14)@rot((0,1,0),lerp(12,-6,ease(t,.2,1.4)))@rot((0,0,1),-5*x),'neck01':rot((1,0,0),8)};R=add(R,A,{'upperleg01.L':rot((1,0,0),-kn),'upperleg01.R':rot((1,0,0),-kn*.7),'lowerleg01.L':rot((1,0,0),kn*1.9),'lowerleg01.R':rot((1,0,0),kn*1.35)},feet(lerp(-8,46,x)+tr,'L',.35,3*x),feet(lerp(-5,40,x)-tr,'R',.35,3*x))
-        h.pose(mixE(EX(shut=1,open=.05),EX(shut=1,squint=.5,smile=.9,open=.12,browup=.5,nose=.3),x),R);ground(h,BED-.035,.97);P=B(h.v)+h.off;fy=min(P[:,1].min()+.30,-.66);Rm.cover(P[P[:,1]<.45],fy,.10+.01*math.sin(t*2),folds=1.3,lift=.012)
+        h.pose(mixE(EX(shut=1,open=.05),EX(shut=1,squint=.5,smile=.9,open=.12,browup=.5,nose=.3),x),R);ground(h,BED-.035,.97);P=B(h.v)+h.off;fy=min(P[:,1].min()+.46,-.52);Rm.cover(P[P[:,1]<.45],fy,.10+.01*math.sin(t*2),folds=1.3,lift=.012)
         k=ease(t,0,D/FPS);look(c,lerp((.34,-1.66,1.36),(.15,-1.46,1.24),k)+hand(i),lerp((.02,-.30,.62),(.0,-.12,.67),k));dof(c,(0,-.75,.65),5.6)
     return f
 # ------------------------------------------------ 2: השוק הופכת לסלע
@@ -85,23 +85,23 @@ def s3(D):
     pts=np.array(pts);cen=an;pts=cen+(pts-cen)*1.12;ar=Arrow(pts+L.D*.03,.018,face=L.D)
     def f(i):
         t=i/FPS;x=back(t,.85,1.75,1.1);legpose(h,lerp(-6,46,x));w=lerp(-.25,1.15,ease(t,.12,.85));g=np.where(L.wt>w,L.wg,-1);g=np.minimum(g,(L.wt-w)*1.2);L.wo.data.attributes['win'].data.foreach_set('value',g.astype(np.float32));L.wo.hide_render=bool(w>=1.0);L.update(con=.35*x);ar.set(ease(t,.85,1.7),ease(t,1.7,2.3)*.0)
-        k=ease(t,0,D/FPS);az=lerp(-16,10,k);R_=rot((0,0,1),az);dv=R_@L.D;look(c,L.T+dv*lerp(1.45,1.24,k)+np.array([0,0,lerp(.16,.02,k)])+hand(i),L.T+np.array([0,0,lerp(-.01,-.085,k)])+L.side*lerp(.01,.05,k));dof(c,L.T,8)
+        k=ease(t,0,D/FPS);az=lerp(-3,20,k);R_=rot((0,0,1),az);dv=R_@L.D;look(c,L.T+dv*lerp(1.45,1.30,k)+np.array([0,0,lerp(.16,.0,k)])+hand(i),L.T+np.array([0,0,lerp(-.01,-.115,k)])+L.side*lerp(.01,.05,k));dof(c,L.T,8)
     return f
 def s4(D):
-    h,L=legset();c=cam(62);M=B(L.P(.26,.35,.2));up=nz(B(L.P(0))-B(L.P(1)));d=L.D;a1=Arrow([M+up*.175+d*.085,M+up*.105+d*.10],.017,face=L.D);a2=Arrow([M-up*.195+d*.06,M-up*.125+d*.085],.017,face=L.D)
+    h,L=legset();c=cam(62);M=B(L.P(.26,.35,.2));up=nz(B(L.P(0))-B(L.P(1)));d=L.D;M_=M-L.side*.018;a1=Arrow([M_+up*.175+d*.085,M_+up*.105+d*.10],.017,face=L.D);a2=Arrow([M_-up*.195+d*.06,M_-up*.125+d*.085],.017,face=L.D)
     def f(i):
         t=i/FPS;x=back(t,.35,.95,1.5);p=.12*math.sin(max(0,t-1.0)*9)*math.exp(-max(0,t-1)*1.2)*(t>1);legpose(h,46);L.update(con=.35+.75*x+p,cramp=.25*x)
         for a in(a1,a2):a.set(back(t,.12,.45,1.2)*(1-.0),0,1);
         s=ease(t,.35,.95)*.032;a1.o.location=-up*s+up*.006*math.sin(t*12);a2.o.location=up*s-up*.006*math.sin(t*12)
-        k=ease(t,0,D/FPS);dv=rot((0,0,1),lerp(12,-14,k))@L.D;look(c,M+dv*lerp(1.0,.70,k)+np.array([0,0,lerp(.05,.0,k)])+hand(i),M+L.side*0);dof(c,M+L.D*.04,5)
+        k=ease(t,0,D/FPS);dv=rot((0,0,1),lerp(2,16,k))@L.D;look(c,M+dv*lerp(1.0,.70,k)+np.array([0,0,lerp(.05,.0,k)])+hand(i),M+L.side*0);dof(c,M+L.D*.04,5)
     return f
 def s10a(D):
-    h,L=legset();c=cam(58);M=B(L.P(.30,.35,.2));up=nz(B(L.P(0))-B(L.P(1)));d=L.D;a1=Arrow([M+up*.09+d*.10,M+up*.165+d*.085],.017,col=(.02,.75,.22),face=L.D);a2=Arrow([M-up*.12+d*.085,M-up*.20+d*.06],.017,col=(.02,.75,.22),face=L.D)
+    h,L=legset();c=cam(58);M=B(L.P(.30,.35,.2));up=nz(B(L.P(0))-B(L.P(1)));d=L.D;M_=M-L.side*.004;a1=Arrow([M_+up*.09+d*.10,M_+up*.165+d*.085],.017,col=(.02,.75,.22),face=L.D);a2=Arrow([M_-up*.12+d*.085,M_-up*.20+d*.06],.017,col=(.02,.75,.22),face=L.D)
     def f(i):
         t=i/FPS;x=ease(t,.10,1.35);sh=1-ease(t,.3,1.5);legpose(h,lerp(40,-24,x)+math.sin(i*2.7)*1.2*sh);L.update(con=1.1*(1-x),stretch=x,cramp=.85*(1-ease(t,.25,1.6)),shake=sh)
         for a in(a1,a2):a.set(back(t,.25,.7,1.2))
         s=.02*x;a1.o.location=up*s;a2.o.location=-up*s
-        k=ease(t,0,D/FPS);dv=rot((0,0,1),lerp(-14,8,k))@L.D;look(c,L.T+dv*lerp(1.02,1.28,k)+hand(i),L.T+up*lerp(.05,-.02,k));dof(c,L.T,8)
+        k=ease(t,0,D/FPS);dv=rot((0,0,1),lerp(5,16,k))@L.D;look(c,L.T+dv*lerp(1.02,1.28,k)+hand(i),L.T+up*lerp(.05,-.02,k));dof(c,L.T,8)
     return f
 # ------------------------------------------------ 5: העצב
 def tissuebg(m,seed=0):
@@ -214,11 +214,13 @@ def s8(D):
     Rm=Room(blanket=True);h=Hero(nh=26000);base=add(SIT,feet(34,'L',.5,3));h.pose({},base);L=Leg(h);RR=np.array([g[0] for g in h.G]);PP=np.array([g[1] for g in h.G])
     def pt(t,b,l): X=L.P(t,b,l);w=L.weights(X[None])[0];return np.einsum('j,jkl,l->k',w,RR,X)+w@PP
     lx=nz(pt(.35,.3,1.)-pt(.35,.3,0));ax_=nz(pt(.6,0,0)-pt(.1,0,0));bk=nz(pt(.35,1.,0)-pt(.35,0,0))
-    q=solve(h,'grab',lambda:{'L':grab(h,'L',pt(.34,.34,.62),-lx,bk*.9-ax_*.25,base,elbow=pt(.05,-.6,3.0),gap=.22),'R':grab(h,'R',pt(.50,.30,-.52),lx,bk*.9-ax_*.1,base,elbow=pt(.1,-.8,-3.0),gap=.20)});A=armq(h,q);cr={**curl(h,'L',{k:(38,42,26) for k in(2,3,4,5)}|{1:(10,18,12)}),**curl(h,'R',{k:(38,42,26) for k in(2,3,4,5)}|{1:(10,18,12)})};c=cam(38)
+    # כפות ידיים צמודות לצדי השוק, אצבעות עוטפות מאחור, אגודל שטוח לאורך העצם
+    q=solve(h,'grab2',lambda:{'L':grab(h,'L',pt(.30,.30,.72),-lx,bk*.95-ax_*.10,base,elbow=pt(-.10,-.7,3.4),gap=.30),'R':grab(h,'R',pt(.36,.30,-.52),lx,bk*.95-ax_*.05,base,elbow=pt(-.10,-.7,-3.0),gap=.26)});A=armq(h,q);TH_=json.loads(os.environ.get('TH8','[0,4,6]'));FG=json.loads(os.environ.get('FG8','[22,34,24]'));cr={**curl(h,'L',{k:FG for k in(2,3,4,5)}|{1:TH_}),**curl(h,'R',{k:FG for k in(2,3,4,5)}|{1:TH_})};c=cam(38)
     crumple(Rm)
     def f(i):
         t=i/FPS;x=back(t,-.05,.22,1.4);v=math.sin(i*2.8);ex=mixE(EX(wide=1,open=.3,browup=.6),EX(open=1.05,squint=.35,browin=1.0,browup=.35,nose=.9,uplip=.4,neck=1.0,flare=.6,part=.3),x);R=add(base,A,cr,{'head':rot((1,0,0),lerp(12,-16,x)+v*1.3)@rot((0,0,1),v*2.0),'jaw':rot((1,0,0),10*x),'neck01':rot((1,0,0),lerp(6,-7,x)),'spine01':rot((1,0,0),v*.5)});h.pose(ex,R,gaze=(0,lerp(-10,6,x)),bulge=.5);ground(h,BED-.03,y=.30);e=eyept(h);s=.006*np.array([v,0,math.cos(i*3.1)])
         k=ease(t,0,D/FPS);look(c,lerp((.46,-1.50,1.36),(.26,-1.16,1.38),k)+s,lerp((.03,.1,1.06),(.02,.1,1.15),k));dof(c,e,5)
+        if os.environ.get('DBG8'):q8=W(h,pt(.30,.1,.5));look(c,q8+np.array(json.loads(os.environ['DBG8'])),q8);dof(c,q8,16)
     return f
 # ------------------------------------------------ 8b: אורות נדלקים בבית
 def s8b(D):
@@ -257,7 +259,7 @@ def s9(D):
         q=solve(h,'pull%d'%(a+100),lambda:{sd:grab(h,sd,tp(sd)+sole*.10+tip*.02,-sole*.75-tip*.65,tip*.4-sole*.9+0*lat,{**base,**cr},elbow=tp(sd)+np.array([sg*1.7,.5,-2.4]),gap=.20) for sd,sg in(('L',1),('R',-1))});Q.append({k:q[k] for k in('L','R')})
     c=cam(34);ar=None
     def f(i):
-        t=i/FPS;x=lerp(0,3,ease(t,.35,1.55));j=min(2,int(x));u=x-j;q={k:Q[j][k]*(1-u)+Q[j+1][k]*u for k in('L','R')};a=lerp(AN[j],AN[j+1],u);v=math.sin(i*2.5)*rmp(t,.35,.6);base=add(PUL,feet(a+v*.7,'L',.75,1),{'spine01':rot((1,0,0),lerp(6,-8,(22-a)/52))});y=ease(t,.2,.8);ex=mixE(EX(open=.35,browin=1,browup=.3,wide=.4),EX(squint=1.05,browdown=.9,browin=.7,pull=.55,nose=1.0,uplip=.75,part=.9,neck=1.0,frown=.55,open=.12),y)
+        t=i/FPS;x=lerp(0,3,ease(t,.35,1.55));j=min(2,int(x));u=x-j;q={k:Q[j][k]*(1-u)+Q[j+1][k]*u for k in('L','R')};a=lerp(AN[j],AN[j+1],u);v=math.sin(i*2.5)*rmp(t,.35,.6);base=add(PUL,feet(a+v*.7,'L',.75,1),{'spine01':rot((1,0,0),lerp(6,-8,(22-a)/52))});y=ease(t,.2,.8);ex=mixE(EX(open=.35,browin=1,browup=.3,wide=.4),EX(squint=1.0,browdown=.7,browin=1.0,down=1.0,nose=1.1,uplip=.7,part=.8,neck=1.0,frown=.5,open=.10),y)
         h.pose(ex,add(base,armq(h,q),cr,{'head':rot((1,0,0),lerp(-4,-14,y)+v*.7)@rot((0,0,1),v*1.3-5),'neck01':rot((1,0,0),-8)}),gaze=(0,-9));ground(h,BED-.03,y=.45);T=W(h,h.G[h.bi['foot.L']][0]@h.tail[h.bi['foot.L']]+h.G[h.bi['foot.L']][1]);k=ease(t,0,D/FPS);look(c,T+lerp((.58,-.66,.42),(.40,-.58,.36),k)+hand(i),lerp(T,eyept(h),.52)+np.array([0,0,-.03]));dof(c,lerp(T,eyept(h),.35),7)
     return f
 # ------------------------------------------------ 10c: הקלה
@@ -274,7 +276,7 @@ def walk(h,A,ph,limp=1.):
 def s11(D):
     Rm=Room(night=False);h=Hero(nh=24000);A=armside(h);Rm.cover(np.array([[0,.2,BED]]),-.7,.25,folds=2.2);h.pose({},{});q=solve(h,'hip',lambda:{'L':grab(h,'L',h.head[h.bi['upperleg01.L']]+np.array([.55,-.9,.55]),(-.75,0,-.65),(-.3,-.9,.1),{},elbow=np.array([4.0,h.head[h.bi['spine03']][1]-.2,-1.2]))});AL=armq(h,q);c=cam(36)
     def f(i):
-        t=i/FPS;ph=t*.78+.1;R,lean=walk(h,A,ph);sw=15*math.cos(2*math.pi*ph);AR={k:v for k,v in A.items() if k.endswith('.R')};AA={k:v for k,v in AL.items() if k.endswith('.L')};R=add(R,AR,AA,relax(h,24),{'upperarm01.R':rot((1,0,0),sw)});p=max(0,-math.sin(2*math.pi*ph));ex=mixE(EX(browin=1.1,browup=.35,frown=.9,squint=.45,nose=.4,part=.5),EX(squint=1.05,browdown=.9,browin=.9,pull=.5,uplip=.8,part=.9,nose=1.1,frown=.7,open=.12,neck=.8),p**.6);h.pose(ex,R,gaze=(0,-8));P=B(h.v);y=lerp(.35,-.95,t/(D/FPS));x=1.10;place(h,z=.003-np.percentile(P[:,2],.02),y=y,x=x);e=eyept(h);k=ease(t,0,D/FPS);look(c,np.array([x-.30,y-2.25,1.12])+lerp((0,0,0),(.10,.28,-.02),k)+hand(i,1.5),np.array([x+.0,y,lerp(1.10,1.12,k)]));dof(c,e,5.6)
+        t=i/FPS;ph=t*.78+.1;R,lean=walk(h,A,ph);sw=15*math.cos(2*math.pi*ph);AR={k:v for k,v in A.items() if k.endswith('.R')};AA={k:v for k,v in AL.items() if k.endswith('.L')};R=add(R,AR,AA,relax(h,24),{'upperarm01.R':rot((1,0,0),sw)});p=max(0,-math.sin(2*math.pi*ph));ex=mixE(EX(browin=1.1,browup=.35,frown=.9,squint=.45,nose=.4,part=.5),EX(squint=1.05,browdown=.7,browin=1.0,down=.8,uplip=.8,part=.9,nose=1.1,frown=.7,open=.12,neck=.8),p**.6);h.pose(ex,R,gaze=(0,-8));P=B(h.v);y=lerp(.35,-.95,t/(D/FPS));x=1.10;place(h,z=.003-np.percentile(P[:,2],.02),y=y,x=x);e=eyept(h);k=ease(t,0,D/FPS);look(c,np.array([x-.30,y-2.25,1.12])+lerp((0,0,0),(.10,.28,-.02),k)+hand(i,1.5),np.array([x+.0,y,lerp(1.10,1.12,k)]));dof(c,e,5.6)
     return f
 def s12(D):
     Rm=Room(night=False);h=Hero(nh=9000);A=armside(h);Rm.cover(np.array([[0,.2,BED]]),-.7,.25,folds=2.2);L=Leg(h,'R');L.rock();c=cam(50);box((0,-2.6,2.05),(5,.1,4.2),Rm.wall,0);box((0,-2.54,.07),(4.9,.03,.14),mat('t2',(.78,.80,.80),.5),.006);light((1.6,.9,1.7),(1.0,-.9,.35),16,.5,(1,.93,.84));rng=np.random.default_rng(6);m=mat('chip',(.30,.28,.26),.9);ch=[]
