@@ -174,8 +174,9 @@ const groundMat=patch(new THREE.MeshLambertMaterial(),{fColor:/*glsl*/`vec3 wn=n
  vertexShader:`varying vec3 vD;void main(){vD=position;vec4 p=projectionMatrix*mat4(mat3(viewMatrix))*vec4(position,1.);gl_Position=p.xyww;gl_Position.z*=.999999;}`,
  fragmentShader:COMMON+/*glsl*/`varying vec3 vD;
  float puff(vec2 q,float el){ // tall cumulus banks standing on the horizon
-  float big=texture2D(tNoise,vec2(q.x*.42+uT*.0007,.31)).r;
-  float f=texture2D(tNoise,q*vec2(1.15,1.5)+vec2(uT*.0012,0.)).r*.62+texture2D(tNoise,q*vec2(3.1,3.7)+vec2(uT*.002,.4)).g*.27+texture2D(tNoise,q*vec2(8.,9.)+vec2(uT*.003,0.)).b*.13;
+  // q.x runs 0..3 around the horizon, so whole-number repeats leave no seam
+  float big=textureLod(tNoise,vec2(q.x/3.+uT*.0007,.31),1.).r;
+  float f=textureLod(tNoise,q*vec2(1.,1.5)+vec2(uT*.0012,0.),1.).r*.62+textureLod(tNoise,q*vec2(3.,3.7)+vec2(uT*.002,.4),1.).g*.27+textureLod(tNoise,q*vec2(8.,9.)+vec2(uT*.003,0.),1.).b*.13;
   return f+big*.80-.54-el*1.28;}
  float veil(vec2 p){return texture2D(tNoise,p*.055+uT*.0006).r*.6+texture2D(tNoise,p*vec2(.19,.13)-uT*.0008).g*.28+texture2D(tNoise,p*.47).b*.14;}
  void main(){vec3 d=normalize(vD);vec3 c=skyCol(d);
@@ -189,7 +190,7 @@ const groundMat=patch(new THREE.MeshLambertMaterial(),{fColor:/*glsl*/`vec3 wn=n
    float a=smoothstep(.56,.80,v)*smoothstep(.10,.34,d.y)*.85;
    float s=max(dot(d,uSunDir),0.);
    c=mix(c,mix(uCloudB,uCloudA,clamp(.62+(v-v2)*2.6,0.,1.))+uGlow*pow(s,8.)*.5,a);
-   float az=atan(d.x,-d.z);vec2 q=vec2(az*.42,d.y*1.05);float f=puff(q,d.y);
+   float az=atan(d.x,-d.z);vec2 q=vec2(az*.4774648,d.y*1.05);float f=puff(q,d.y);
    vec2 toS=normalize(vec2(sin(atan(uSunDir.x,-uSunDir.z)-az),uSunDir.y+.25))*.028;float f2=puff(q+toS,d.y+toS.y);
    float al=smoothstep(.0,.055,f)*smoothstep(-.005,.05,d.y);
    float li=clamp(.5+(f-f2)*3.4,0.,1.);li=mix(li,1.,smoothstep(.12,.0,f)*.35);li*=.62+.38*smoothstep(.0,.22,d.y);
@@ -327,6 +328,19 @@ function treeLOD(force){const p=cam.position;if(!force&&Math.hypot(p.x-lodX,p.z-
  const L=[];let t=0;while(L.length<150&&t++<9000){const x=R(-280,280),z=R(-280,280),h=hAt(x,z);if(h<-1||h>30)continue;const shore=h<1.6;if(!shore&&rnd()<.8)continue;if(Math.hypot(x,z-38)<9||Math.hypot(x-HERO.x,z-HERO.z)<7||!freeSpot(x,z,1))continue;const s=(shore?R(.3,1.5):R(.4,1.3))*(rnd()<.12?2:1);L.push([x,h,z,s]);shade(x,z,s*2,.4);if(s>.8)TREES.push({x,z,r:s*.8})}
  const im=new THREE.InstancedMesh(g,m,L.length),o=new THREE.Object3D;L.forEach(([x,h,z,s],i)=>{o.position.set(x,h+s*.1,z);o.rotation.set(R(-.2,.2),R(0,6.28),R(-.2,.2));o.scale.set(s*R(.8,1.3),s*R(.7,1.15),s);o.updateMatrix();im.setMatrixAt(i,o.matrix)});im.castShadow=im.receiveShadow=true;im.frustumCulled=false;scene.add(im)}
 
+/* ═════════ ADDED BY COMMENTS ═════════
+   One entry per episode, newest last. Nothing here is ever deleted.
+   await add('name', async () => { ...; return (t, dt) => { animate } })   the returned function is optional
+   Ground height: hAt(x,z). Solid objects: TREES.push({x,z,r}). Soft shade on the ground: shade(x,z,radius,strength).
+   Model files go in models/ and load with: const m = await model('cow.glb', heightInMetres) → {scene, clips}
+   Code-made meshes: patch(new THREE.MeshLambertMaterial({color}),{}) gives them the world's fog and cloud shadows. */
+const TICKS=[],add=async(name,build)=>{try{const t=await build();if(t)TICKS.push(t)}catch(e){console.error('ADDED BY COMMENTS: '+name+' failed: '+e.message)}};
+async function model(file,tall){const{GLTFLoader}=await import('three/addons/loaders/GLTFLoader.js');const g=await new GLTFLoader().loadAsync('models/'+file),box=new THREE.Box3().setFromObject(g.scene),k=tall/(box.max.y-box.min.y),mid=box.getCenter(new V3);
+ g.scene.position.set(-mid.x*k,-box.min.y*k,-mid.z*k);g.scene.scale.multiplyScalar(k);const root=new THREE.Group;root.add(g.scene); // feet at 0, centred
+ g.scene.traverse(o=>{if(!o.isMesh)return;o.castShadow=o.receiveShadow=true;o.frustumCulled=false;const fix=m=>patch(new THREE.MeshLambertMaterial({map:m.map||null,color:m.color||0xffffff,vertexColors:m.vertexColors,transparent:m.transparent,alphaTest:m.alphaTest,side:m.side}),{});o.material=Array.isArray(o.material)?o.material.map(fix):fix(o.material)});
+ return{scene:root,clips:g.animations}}
+/* ═════════ END OF COMMENTS ═════════ */
+
 /* land data for the GPU: height, contact shade */
 {const d=new Uint16Array(TN*TN*4),f=THREE.DataUtils.toHalfFloat;for(let i=0;i<TN*TN;i++){d[i*4]=f(HD[i]);d[i*4+1]=f(SH[i]);d[i*4+3]=f(1)}
  const t=new THREE.DataTexture(d,TN,TN,THREE.RGBAFormat,THREE.HalfFloatType);t.minFilter=t.magFilter=THREE.LinearFilter;t.needsUpdate=true;U.tH.value=t}
@@ -413,8 +427,8 @@ let RT,mips=[],ups=[],rayT,W=0,Hh=0;
 const newRT=(w,h,o={})=>new THREE.WebGLRenderTarget(Math.max(2,w|0),Math.max(2,h|0),{type:THREE.HalfFloatType,depthBuffer:false,...o});
 function targets(w,h){W=w;Hh=h;[RT,rayT,...mips,...ups].forEach(t=>{t?.depthTexture?.dispose();t?.dispose()});
  RT=newRT(w,h,{depthBuffer:true,samples:Q.has('noaa')?0:4,depthTexture:new THREE.DepthTexture(w,h,THREE.UnsignedIntType)});rayT=newRT(w/3,h/3);mips=[];ups=[];for(let i=1;i<=6;i++){mips.push(newRT(w>>i,h>>i));if(i<6)ups.push(newRT(w>>i,h>>i))}}
-const sv=new V3;
-function draw(){renderer.info.reset();U.uCam.value.copy(cam.position);const f=cam.getWorldDirection(new V3),fl=Math.hypot(f.x,f.z)||1;U.uFwd.value.set(f.x/fl,f.z/fl).multiplyScalar(clamp(fl*1.2));placeSun();treeLOD();
+const sv=new V3;let tickT=0;
+function draw(){const tn=U.uT.value;for(const k of TICKS)k(tn,Math.max(0,Math.min(.1,tn-tickT)));tickT=tn;renderer.info.reset();U.uCam.value.copy(cam.position);const f=cam.getWorldDirection(new V3),fl=Math.hypot(f.x,f.z)||1;U.uFwd.value.set(f.x/fl,f.z/fl).multiplyScalar(clamp(fl*1.2));placeSun();treeLOD();
  renderer.setRenderTarget(RT);renderer.render(scene,cam);
  let src=RT;mips.forEach((m,i)=>{mDown.uniforms.t.value=src.texture;mDown.uniforms.px.value.set(1/src.width,1/src.height);mDown.uniforms.first.value=i?0:1;run(mDown,m);src=m});
  for(let i=4;i>=0;i--){mUp.uniforms.t.value=src.texture;mUp.uniforms.b.value=mips[i].texture;mUp.uniforms.px.value.set(1/src.width,1/src.height);run(mUp,ups[i]);src=ups[i]}
@@ -467,7 +481,7 @@ function frame(now){requestAnimationFrame(frame);const raw=(now-last)/1000;last=
  U.uT.value+=dt;let d=day;if(!paused&&playing)d+=dt/260*(U.uNight.value>.5?1.7:1);
  if(cine){tT+=dt;d=tour(tT)}else walk(dt);light(d);draw()}
 light(day);
-if(OFFLINE){window.__shot=(w,h,t,fn,d)=>{renderer.setPixelRatio(1);if(W!==w||Hh!==h){renderer.setSize(w,h,false);cv.style.width=w+'px';cv.style.height=h+'px';targets(w,h);cam.aspect=w/h;cam.fov=w<h?66:58;cam.updateProjectionMatrix();motes.material.uniforms.uPx.value=h}U.uT.value=t+20;let dd=d;if(fn===undefined)dd=tour(t);else{cam.position.set(...fn[0]);cam.lookAt(...fn[1])}cam.updateMatrixWorld();light(dd);draw();return renderer.info.render};window.__hAt=hAt;window.__TOUR=TOUR;$('start').classList.add('off')}
+if(OFFLINE){window.__shot=(w,h,t,fn,d)=>{renderer.setPixelRatio(1);if(W!==w||Hh!==h){renderer.setSize(w,h,false);cv.style.width=w+'px';cv.style.height=h+'px';targets(w,h);cam.aspect=w/h;cam.fov=w<h?66:58;cam.updateProjectionMatrix();motes.material.uniforms.uPx.value=h}U.uT.value=t+20;let dd=d;if(fn===undefined)dd=tour(t);else{cam.position.set(...fn[0]);cam.lookAt(...fn[1])}cam.updateMatrixWorld();light(dd);draw();return renderer.info.render};window.__hAt=hAt;window.__hy=hy;window.__HERO=HERO;window.__TOUR=TOUR;$('start').classList.add('off')}
 else{addEventListener('resize',resize);resize();requestAnimationFrame(t=>{last=t;requestAnimationFrame(frame)})}
 window.__ok=true;$('msg').style.display='none';
 </script>

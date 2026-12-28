@@ -1,0 +1,20 @@
+{
+  "title": "The top comment gets added to my game",
+  "pinned": "One thing per comment. Most likes wins.",
+  "music_seed": 1,
+  "lines": [
+    {"shot": "run", "text": "The top comment on this video gets added to this game.", "big": ["TOP", "COMMENT", "ADDED"], "overlay": "bubble"},
+    {"shot": "field", "text": "Right now there's nothing in it.", "big": ["NOTHING"]},
+    {"shot": "people", "text": "No people,", "big": ["PEOPLE"]},
+    {"shot": "animals", "text": "no animals,", "big": ["ANIMALS"]},
+    {"shot": "grass", "text": "just grass,", "big": ["GRASS"]},
+    {"shot": "lake", "text": "a lake,", "big": ["LAKE"]},
+    {"shot": "tree", "text": "and one giant pink tree.", "big": ["PINK", "TREE"]},
+    {"shot": "rules", "text": "So here are the rules.", "big": ["RULES"]},
+    {"shot": "glide", "text": "The comment with the most likes wins.", "big": ["MOST", "LIKES", "WINS"], "overlay": "rule1"},
+    {"shot": "fastday", "text": "I add one thing per video, exactly the way you wrote it.", "big": ["ONE", "THING", "EXACTLY"], "overlay": "rule2"},
+    {"shot": "night", "text": "And nothing ever gets deleted, even if it ruins everything.", "big": ["NOTHING", "DELETED", "RUINS"], "overlay": "rule3"},
+    {"shot": "sunrise", "text": "This is the last time you'll see this world empty.", "big": ["LAST", "TIME", "EMPTY"]},
+    {"shot": "last", "text": "So what goes in first?", "big": ["FIRST"], "overlay": "cursor"}
+  ]
+}
