@@ -25,7 +25,7 @@ export class Stage {
     step('places'); this.col = new World(this.ter); this.kit = new Kit(g, this.col, this.ter, siteMaterials(n => tex[n])); this.spots = buildSites(this.kit); this.kit.pave(light); this.blade = new Blade(g, tex.cliff); await frame();
     step('plants'); this.grass = new Grass(g, this.ter); this.grass.flowers(leafC); this.water = new Water(g, this.ter); await frame();
     const mask = readMask(splat, light); mask.clear = (x, z) => this.kit.clear(x, z); this.flora = new Flora(g, this.ter, { leafC, leafN, barkC, barkN, cliffC: tex.cliff.c, cliffN: tex.cliff.n }, mask); for (const s of this.flora.solids) this.col.cyl(s.x, s.z, s.r, s.y - 2, s.y + s.h, { f: 1 }); g.onfar = c => this.flora.shadowFar(c); await frame();
-    this.fx = new Fx(g); this.fx.fires = this.kit.fires; this.extras(); this.col.water = (x, z) => this.water.levelAt(x, z); this.tex = tex; return this;
+    this.worldObjs = g.scene.children.filter(o => o !== g.cam && o !== this.sky.mesh && !this.sky.keep?.includes(o)); this.fx = new Fx(g); this.fx.fires = this.kit.fires; { const n = g.scene.children.length; this.extras(); this.worldObjs.push(...g.scene.children.slice(n)); } this.col.water = (x, z) => this.water.levelAt(x, z); this.tex = tex; return this;
   }
   /** glowing portal films and window light */
   extras() {
@@ -36,9 +36,12 @@ export class Stage {
   /** region at a world position; the citadel wins, then the outer lands */
   regionAt(x, z) { const d = Math.hypot(x, z + 40); if (d < 205) return 'r5'; const n = Math.sin(x * .013) * 26 + Math.sin(z * .017 + 1) * 22; if (z < -345 + n * .4 && Math.abs(x) < 470 + n) return 'r4'; if (x < -262 + n * .5 && z < 300 + n) return 'r2'; if (x > 262 - n * .5 && z < 300 + n) return 'r3'; if (z < -345) return 'r4'; return 'r1'; }
   async setRegion(id, secs = 6) { if (this.region === id) return; this.region = id; this.fx.motes.set(MOTE[id], this.g.q.grass); this.grass.setRegion(id); await this.sky.set(id, secs); }
-  update(dt, time, focus, active) {
-    const g = this.g, c = g.cam; this.time = time; U.uTime.value = time; this.ter.update(c); this.kit.update(c); this.blade.update(c, dt, time); this.grass.update(c); this.flora.update(c, dt, time); this.water.update(c, dt, time); this.sky.update(dt); this.fx.update(dt, time, c, focus);
+  update(dt, time, focus = this.g.focus, active) {
+    const g = this.g, c = g.cam; this.time = time; U.uTime.value = time; if (this.void) { this.sky.update(dt); this.vd.update(dt, time, focus); this.fx.update(dt, time, c, focus); const F = this.sky.fill; U.uFill.value.set(F.x, F.y, F.z, 1); return; } this.ter.update(c); this.kit.update(c); this.blade.update(c, dt, time); this.grass.update(c); this.flora.update(c, dt, time); this.water.update(c, dt, time); this.sky.update(dt); this.fx.update(dt, time, c, focus);
+    let am = 1, fl = 1; const un = this.un ||= V(), u1 = this.u1 ||= V(); u1.set(0, 0, 0); for (const [x, z, hx, hz, a, f, u] of ZONES) { const k = 1 - ss(.82, 1.15, Math.max(Math.abs(focus.x - x) / hx, Math.abs(focus.z - z) / hz)); if (k > 0 && this.region !== 'rv') { am = Math.max(am, lerp(1, a, k)); fl = Math.max(fl, lerp(1, f, k)); if (u) u1.set(...u).multiplyScalar(k); } } const e = 1 - Math.exp(-dt * 1.6); this.zA = lerp(this.zA ?? am, am, e); this.zF = lerp(this.zF ?? fl, fl, e); U.uUnder.value.copy(un.lerp(u1, e)); const F = this.sky.fill; U.uFill.value.set(F.x * this.zF, F.y * this.zF, F.z * this.zF, this.zA);
     for (const p of this.portals) { p.k = lerp(p.k, p.on, 1 - Math.exp(-dt * 2)); p.u.uK.value = p.k; p.m.visible = p.k > .01; }
   }
 }
+// places that need more light than the open land gives: x, z, half sizes, ambient, fill on people
+const ZONES = [[0, 246, 40, 40, 1.75, 1.9], [-600, -171, 26, 46, 2.3, 1.7], [78, 540, 14, 22, 1.25, 1.5], [200, -560, 40, 40, 1.15, 1.25], [628, 121, 18, 18, 1.2, 1.5], [440, -140, 60, 60, 1.1, 1.3], [606, -176, 60, 60, 1.25, 1.7, [1.5, .52, .14]]];
 export const MOTE = { r1: 'gold', r2: 'firefly', r3: 'ember', r4: 'snow', r5: 'bless', rv: 'star' };

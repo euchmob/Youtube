@@ -13,7 +13,7 @@ export const U = {
   uHeight: { value: dummy }, uLight: { value: white }, uMacro: { value: white },
   uShA: { value: null }, uShAM: { value: new THREE.Matrix4() }, uShB: { value: null }, uShBM: { value: new THREE.Matrix4() }, uShK: { value: new THREE.Vector4(1, 1, 1 / 1024, 1 / 2048) },
   uPL: { value: [v4(), v4(), v4(), v4()] }, uPC: { value: [V(), V(), V(), V()] },
-  uWind: { value: new THREE.Vector4(.8, .6, 1, 0) }, uHero: { value: new THREE.Vector4(0, 0, 0, 1) }, uFlash: { value: 0 },
+  uWind: { value: new THREE.Vector4(.8, .6, 1, 0) }, uHero: { value: new THREE.Vector4(0, 0, 0, 1) }, uFlash: { value: 0 }, uFill: { value: new THREE.Vector4(.05, .05, .05, 1) }, uUnder: { value: V(0, 0, 0) },
 };
 export const COMMON = /* glsl */`
 #define SZ 1600.
@@ -29,7 +29,7 @@ float hAt(vec2 p){ vec2 g=(p/SZ+.5)*1024.; g=clamp(g,vec2(0.),vec2(1023.999)); i
 vec2 mapUV(vec2 p){ return vec2(p.x/SZ+.5,.5-p.y/SZ)*(1024./1025.)+.5/1025.; }
 `;
 export const LIGHTING = /* glsl */`
-uniform highp sampler2DShadow uShA, uShB; uniform mat4 uShAM, uShBM; uniform vec4 uShK; uniform vec4 uPL[4]; uniform vec3 uPC[4]; uniform float uFlash;
+uniform highp sampler2DShadow uShA, uShB; uniform mat4 uShAM, uShBM; uniform vec4 uShK; uniform vec4 uPL[4]; uniform vec3 uPC[4]; uniform float uFlash; uniform vec4 uFill; uniform vec3 uUnder;
 float shTap(highp sampler2DShadow s,vec3 p){ return texture(s,p); }
 float sunShadow(vec3 w,vec3 n){
   float s=1.;
@@ -45,9 +45,9 @@ vec3 lit(vec3 alb,vec3 n,vec3 v,vec3 w,float rough,float metal,float ao,float sh
   vec3 h=normalize(uSunDir+v); float nh=max(dot(n,h),0.), lh=max(dot(uSunDir,h),.1), a=rough*rough, a2=a*a+.0004, dd=nh*nh*(a2-1.)+1.; c+=sun*d*f0*min(a2/(dd*dd)*.25/(lh*lh*(rough+.5)),14.);
   vec3 am=mix(uAmbB,uAmbT,n.y*.5+.5); am+=uAmbT*max(-dot(n.xz,normalize(uSunDir.xz)),0.)*.6*(1.-abs(n.y)*.5); vec3 r=reflect(-v,n); vec3 e=skyTex(vec3(r.x,abs(r.y)*.9+.04,r.z),1.5+rough*5.); e=mix(e*.35*(uAmbB*2.+.12),e,smoothstep(-.25,.2,r.y));
   #ifdef IS_CHAR
-    e=max(e,mix(uAmbB*.55,uAmbT*.85,smoothstep(-.5,.5,r.y))); am*=1.2;
+    e=max(e,mix(uAmbB*.55,uAmbT*.85,smoothstep(-.5,.5,r.y))); am*=1.2; c+=(dif+f0*.4)*uUnder*clamp(.55-n.y*.65,0.,1.)*ao; c+=dif*uFill.rgb*(.3+.8*max(dot(n,v),0.))*ao+uFill.rgb*pow(1.-nv,3.)*(.25+.75*max(n.y*.6+.4,0.))*ao*(.5+metal);
   #endif
-  c+=dif*am*ao+e*envB(f0,rough,nv)*ao*mix(.55,1.,sh);
+  am*=uFill.w; c+=dif*am*ao+e*envB(f0,rough,nv)*ao*mix(.55,1.,sh);
   vec3 pl=vec3(0.); for(int i=0;i<4;i++){ vec3 l=uPL[i].xyz-w; float q=dot(l,l)*uPL[i].w; if(q<1.){ float at=(1.-q)*(1.-q)/(1.+q*14.); vec3 ld=normalize(l); float k=max(dot(n,ld)*.8+.2,0.); pl+=dif*uPC[i]*at*k; vec3 hh=normalize(ld+v); float s2=max(dot(n,hh),0.); pl+=uPC[i]*f0*at*pow(s2,mix(90.,8.,rough))*mix(3.,.5,rough); } } c+=pl/(1.+.55*max(pl.r,max(pl.g,pl.b)));
   return c;
 }`;
