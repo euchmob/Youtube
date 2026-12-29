@@ -120,7 +120,7 @@ export class Gfx {
 export function caster(m, near = true, far = false) {
   const d = m.material.userData.depth; if (!d) return null; let t;
   if (m.isInstancedMesh) { t = new THREE.InstancedMesh(m.geometry, d, 1); t.instanceMatrix = m.instanceMatrix; t.count = m.count; t.boundingSphere = m.boundingSphere; }
-  else if (m.isSkinnedMesh) { t = new THREE.SkinnedMesh(m.geometry, d); t.bind(m.skeleton, m.bindMatrix); }
+  else if (m.isSkinnedMesh) { t = new THREE.SkinnedMesh(m.geometry, d); t.bindMode = m.bindMode; t.boundingSphere = m.boundingSphere; t.bind(m.skeleton, m.bindMatrix); }
   else t = new THREE.Mesh(m.geometry, d);
   t.layers.disableAll(); if (near) t.layers.enable(1); if (far) t.layers.enable(2); t.frustumCulled = m.frustumCulled; t.matrixAutoUpdate = false; m.add(t); m.userData.twin = t; return t;
 }

@@ -1,0 +1,3 @@
+#!/bin/sh
+# builds characters four at a time: build.sh <preview_dir> name name ...
+cd "$(dirname "$0")"; P=$1; shift; printf '%s\n' "$@" | xargs -P 4 -I{} sh -c 'timeout 110 python3 recipes.py ../../web/assets/char '$P' {} > '$P'/{}.log 2>&1; grep " tri, " '$P'/{}.log || { echo "FAILED {}"; grep -v "^Info\|INFO\|^$" '$P'/{}.log | tail -4; }'

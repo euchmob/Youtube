@@ -43,8 +43,11 @@ vec3 lit(vec3 alb,vec3 n,vec3 v,vec3 w,float rough,float metal,float ao,float sh
   vec3 sun=uSunCol*sh; float d=max(nl,0.); vec3 c=dif*sun*mix(d,max((nl+.45)/1.45,0.),trans);
   c+=dif*sun*trans*.85*pow(max(dot(-v,uSunDir),0.),3.);
   vec3 h=normalize(uSunDir+v); float nh=max(dot(n,h),0.), lh=max(dot(uSunDir,h),.1), a=rough*rough, a2=a*a+.0004, dd=nh*nh*(a2-1.)+1.; c+=sun*d*f0*min(a2/(dd*dd)*.25/(lh*lh*(rough+.5)),14.);
-  vec3 am=mix(uAmbB,uAmbT,n.y*.5+.5); am+=uAmbT*max(-dot(n.xz,normalize(uSunDir.xz)),0.)*.6*(1.-abs(n.y)*.5); c+=dif*am*ao;
-  vec3 r=reflect(-v,n); vec3 e=skyTex(vec3(r.x,abs(r.y)*.9+.04,r.z),1.5+rough*5.); e=mix(e*.35*(uAmbB*2.+.12),e,smoothstep(-.25,.2,r.y)); c+=e*envB(f0,rough,nv)*ao*mix(.55,1.,sh);
+  vec3 am=mix(uAmbB,uAmbT,n.y*.5+.5); am+=uAmbT*max(-dot(n.xz,normalize(uSunDir.xz)),0.)*.6*(1.-abs(n.y)*.5); vec3 r=reflect(-v,n); vec3 e=skyTex(vec3(r.x,abs(r.y)*.9+.04,r.z),1.5+rough*5.); e=mix(e*.35*(uAmbB*2.+.12),e,smoothstep(-.25,.2,r.y));
+  #ifdef IS_CHAR
+    e=max(e,mix(uAmbB*.55,uAmbT*.85,smoothstep(-.5,.5,r.y))); am*=1.2;
+  #endif
+  c+=dif*am*ao+e*envB(f0,rough,nv)*ao*mix(.55,1.,sh);
   for(int i=0;i<4;i++){ vec3 l=uPL[i].xyz-w; float q=dot(l,l)*uPL[i].w; if(q<1.){ float at=(1.-q)*(1.-q)/(1.+q*14.); vec3 ld=normalize(l); float k=max(dot(n,ld)*.8+.2,0.); c+=dif*uPC[i]*at*k; vec3 hh=normalize(ld+v); float s2=max(dot(n,hh),0.); c+=uPC[i]*f0*at*pow(s2,mix(90.,8.,rough))*mix(3.,.5,rough); } }
   return c;
 }`;
