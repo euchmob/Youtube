@@ -36,7 +36,7 @@
   };
 
   // ---------- solid toon material (optionally instanced) ----------
-  const INST = `attribute vec4 aI,aJ; vec3 rotY(vec3 p,float a){ float c=cos(a),s=sin(a); return vec3(c*p.x+s*p.z,p.y,-s*p.x+c*p.z); }`;
+  const INST = G.INST_GLSL = `attribute vec4 aI,aJ; vec3 rotY(vec3 p,float a){ float c=cos(a),s=sin(a); return vec3(c*p.x+s*p.z,p.y,-s*p.x+c*p.z); }`;
   const SOLID_V = `
     attribute vec4 color; varying vec4 vC; varying vec3 vW,vN,vO;
     #ifdef INST

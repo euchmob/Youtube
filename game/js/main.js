@@ -7,14 +7,16 @@
   const EYE = 1.56, SURF = -1.36, REACH = 231;
   const P = { x: G.map.start.x, y: 0, z: G.map.start.z, vx: 0, vz: 0, vy: 0, yaw: Math.PI / 2 - .02, pitch: .045, face: -Math.PI / 2, phase: 0, speed: 0, swim: false, dive: false, air: false, camY: 0, land: 0 };
   const inp = { x: 0, y: 0, jump: false, dive: false, run: false, keys: {} };
-  let outside = false, started = false, hour = 18.5, warp = null, bob = 0, under = 0;
+  const F = G.fight;
+  let paused = false, outside = false, started = false, hour = 18.5, warp = null, bob = 0, under = 0;
 
   const step = dt => {
     let ix = inp.x, iy = inp.y; const K = inp.keys;
     ix += (K.KeyD || K.ArrowRight ? 1 : 0) - (K.KeyA || K.ArrowLeft ? 1 : 0); iy += (K.KeyW || K.ArrowUp ? 1 : 0) - (K.KeyS || K.ArrowDown ? 1 : 0);
-    if (!started) ix = iy = 0;
+    if (!started || F.over) ix = iy = 0;
+    if (F.on) { if (iy < 0) iy *= .58; ix *= .88; }   // backing away is slower than running, so you cannot fight in reverse forever
     let m = Math.hypot(ix, iy); if (m > 1) { ix /= m; iy /= m; m = 1; }
-    const jump = started && (inp.jump || K.Space), dive = started && (inp.dive || K.KeyC), slowKeys = K.ShiftLeft || K.ShiftRight;
+    const live = started && !F.over, jump = live && (inp.jump || K.Space), dive = live && (inp.dive || K.KeyC), slowKeys = K.ShiftLeft || K.ShiftRight;
     const fx = -Math.sin(P.yaw), fz = -Math.cos(P.yaw), rx = -fz, rz = fx;
 
     const bed = G.terrainH(P.x, P.z), floor = G.groundAt(P.x, P.z, P.y), depth = -bed, onDeck = floor > bed + .05 && P.y > floor - .1;
@@ -51,7 +53,8 @@
       else if (P.y - g > .55) { P.air = true; P.vy = 0; } else P.y = g;
     }
     P.speed = Math.hypot(P.vx, P.vz);
-    if (P.speed > .3) { const a = Math.atan2(P.vx, P.vz); let d = a - P.face; d = Math.atan2(Math.sin(d), Math.cos(d)); P.face += d * (1 - Math.exp(-dt * 10)); }
+    P.lock = Math.max(0, (P.lock || 0) - dt);
+    if (P.lock > 0) { /* facing the cut */ } else if (P.speed > .3) { const a = Math.atan2(P.vx, P.vz); let d = a - P.face; d = Math.atan2(Math.sin(d), Math.cos(d)); P.face += d * (1 - Math.exp(-dt * 10)); }
     else if (!outside) { let d = P.yaw + Math.PI - P.face; d = Math.atan2(Math.sin(d), Math.cos(d)); P.face += d * (1 - Math.exp(-dt * 6)); }
     if (!P.swim && !P.air) P.phase += dt * (2.2 + P.speed * 1.12) * (P.speed > .2 ? 1 : 0);
     P.land *= Math.exp(-dt * 7);
@@ -72,13 +75,14 @@
   U.uRefl.value = rt.texture; U.uShadow.value = st.depthTexture;
 
   const resize = () => {
-    W = Math.max(1, innerWidth); H = Math.max(1, innerHeight); const c = Q[q];
+    const box = canvas.getBoundingClientRect(); W = Math.max(1, Math.round(box.width || innerWidth)); H = Math.max(1, Math.round(box.height || innerHeight)); const c = Q[q];
     renderer.setPixelRatio(TEST.dpr || Math.min(devicePixelRatio || 1, c.dpr)); renderer.setSize(W, H, false);
     const a = W / H; cam.aspect = rcam.aspect = hcam.aspect = a;
     cam.fov = rcam.fov = a < .8 ? 74 : a < 1.3 ? 66 : 58; hcam.fov = a < 1 ? 70 : 54;
     for (const k of [cam, rcam, hcam]) k.updateProjectionMatrix();
     const s = c.refl / Math.max(W, H); rt.setSize(Math.round(W * s), Math.round(H * s));
     for (const g of G.grass || []) g.m.geometry.instanceCount = Math.round(g.n * c.grass);
+    if (paused && G.ready) draw(.001, 0);
   };
 
   let acc = 0, cnt = 0, hold = 0;
@@ -107,6 +111,8 @@
       roll = Math.cos(P.phase) * .0045 * bob + (P.swim && !calm ? Math.sin(t * .9) * .010 : 0);
       cam.rotation.set(P.pitch, P.yaw, roll);
     }
+    if (F.over) cam.position.y -= outside ? 0 : .75 * smooth(0, 1, overT);
+    if (F.shake > .01 && !calm) { const s = F.shake * .022; cam.rotation.x += Math.sin(t * 61) * s; cam.rotation.y += Math.cos(t * 53) * s * .7; roll += Math.sin(t * 47) * s; cam.rotation.z = roll; }
     // never leave the lens exactly on the water line
     const inWater = G.terrainH(cam.position.x, cam.position.z) < 0, y = cam.position.y; if (inWater && Math.abs(y) < .10) cam.position.y = y < 0 ? -.10 : .10;
     under = inWater && cam.position.y < 0 ? 1 : 0; cam.updateMatrixWorld(true); return roll;
@@ -133,7 +139,7 @@
       renderer.setRenderTarget(rt); renderer.clear(); renderer.render(scene, rcam); U.uCam.value.copy(cam.position);
     }
     renderer.setRenderTarget(null); renderer.clear(); renderer.render(scene, cam);
-    if (!outside && started) { hcam.position.copy(cam.position); hcam.quaternion.copy(cam.quaternion); hcam.updateMatrixWorld(true); renderer.clearDepth(); renderer.render(scene, hcam); }
+    if (!outside && started && !F.over) { hcam.position.copy(cam.position); hcam.quaternion.copy(cam.quaternion); hcam.updateMatrixWorld(true); renderer.clearDepth(); renderer.render(scene, hcam); }
   };
 
   // ---------- time of day ----------
@@ -143,11 +149,11 @@
     if (warp) { warp.t += dt / 3.2; hour = lerp(warp.a, warp.b, smooth(0, 1, warp.t)); if (warp.t >= 1) warp = null; }
     else { const h = (hour % 24 + 24) % 24, slow = Math.max(smooth(17.2, 18.1, h) * smooth(20, 19.3, h), smooth(5.2, 5.8, h) * smooth(8, 7, h)); hour += dt * lerp(h > 21 || h < 4.6 ? .05 : .032, .0075, slow); }
     G.setHour(hour); const n = period(G.hour); if ($('clock-name').textContent !== n) $('clock-name').textContent = n;
-    const a = (G.hour - 6) / 24 * 360; $('clock-dial').style.transform = `rotate(${a}deg)`;
   };
   const nextTime = () => { const h = (hour % 24 + 24) % 24, n = STOPS.find(s => s > h + .7) ?? STOPS[0] + 24; warp = { a: h, b: n, t: 0 }; };
 
   // ---------- controls ----------
+  let mapOpen = false;
   const stick = $('stick'), knob = $('knob'); let sid = null, sx = 0, sy = 0, lid = null, lx = 0, ly = 0;
   const endStick = () => { sid = null; inp.x = inp.y = 0; stick.classList.remove('on'); knob.style.transform = ''; };
   canvas.addEventListener('pointerdown', e => {
@@ -166,15 +172,27 @@
   holdBtn('jump', 'jump'); holdBtn('dive', 'dive');
   for (const n of ['contextmenu', 'gesturestart', 'dblclick']) document.addEventListener(n, e => e.preventDefault());
   document.addEventListener('touchmove', e => e.preventDefault(), { passive: false });
-  const setOutside = v => { outside = v; $('eye').setAttribute('aria-pressed', v); $('eye-name').textContent = v ? 'מבט מהעיניים' : 'הדמות שלי'; if (v) P.pitch = Math.min(P.pitch, -.08); };
-  $('eye').onclick = () => setOutside(!outside); $('clock').onclick = nextTime;
-  const setMap = v => { $('atlas').hidden = !v; if (v) $('atlas-close').focus({ preventScroll: true }); };
+  const setOutside = v => { outside = v; $('eye-name').textContent = v ? 'חזרה למבט מהעיניים' : 'לראות את הדמות מבחוץ'; if (v) P.pitch = Math.min(P.pitch, -.08); };
+  const setPause = v => { if (v && (!started || F.over)) return; paused = v; $('pause').hidden = !v; if (v) { inp.keys = {}; inp.jump = inp.dive = false; endStick(); lid = null; $('resume').focus({ preventScroll: true }); } };
+  $('stop').onclick = () => setPause(true); $('resume').onclick = () => setPause(false);
+  $('eye').onclick = () => { setOutside(!outside); setPause(false); }; $('clock').onclick = () => { nextTime(); setPause(false); };
+  const soundName = () => { $('sound-name').textContent = G.sound.on ? 'צלילים: פועלים' : 'צלילים: כבויים'; }; soundName();
+  $('sound').onclick = () => { G.sound.unlock(); G.sound.on = !G.sound.on; soundName(); };
+
+  // Full screen. Android and computers can do it from a page; iPhone cannot, so there we explain what does work.
+  const doc = document, root = doc.documentElement, inFull = () => doc.fullscreenElement || doc.webkitFullscreenElement, canFull = !!(root.requestFullscreen || root.webkitRequestFullscreen) && (doc.fullscreenEnabled ?? doc.webkitFullscreenEnabled ?? true);
+  const appMode = matchMedia('(display-mode: standalone), (display-mode: fullscreen)').matches || navigator.standalone === true;
+  let fullFailed = false;
+  const goFull = async () => { try { if (!canFull) return false; await (root.requestFullscreen ? root.requestFullscreen({ navigationUI: 'hide' }) : root.webkitRequestFullscreen()); return true; } catch { fullFailed = true; return false; } };
+  const fullLook = () => { const on = !!inFull(); $('full').setAttribute('aria-pressed', on); $('full').setAttribute('aria-label', on ? 'יציאה ממסך מלא' : 'מסך מלא'); $('full-path').setAttribute('d', on ? 'M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5' : 'M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5'); };
+  for (const n of ['fullscreenchange', 'webkitfullscreenchange']) doc.addEventListener(n, () => { fullLook(); setTimeout(resize, 60); });
+  $('full').onclick = async () => { if (inFull()) { (doc.exitFullscreen || doc.webkitExitFullscreen).call(doc); return; } if (!await goFull()) { if (started && !F.over) setPause(true); $('how').hidden = false; $('how-ok').focus({ preventScroll: true }); } };
+  $('how-ok').onclick = () => { $('how').hidden = true; }; if (appMode) $('full').hidden = true;
+  const setMap = v => { mapOpen = v; $('atlas').hidden = !v; if (v) $('atlas-close').focus({ preventScroll: true }); };
   $('mini').onclick = () => setMap(true); $('atlas-close').onclick = () => setMap(false); $('atlas').addEventListener('click', e => { if (e.target.id === 'atlas') setMap(false); });
-  addEventListener('keydown', e => { if (e.code === 'Space' || e.code.startsWith('Arrow')) if (started) e.preventDefault(); if (!e.repeat && started) { if (e.code === 'KeyV') setOutside(!outside); if (e.code === 'KeyT') nextTime(); if (e.code === 'KeyM') setMap($('atlas').hidden); if (e.code === 'Escape') setMap(false); } inp.keys[e.code] = true; });
+  addEventListener('keydown', e => { if (e.code === 'Space' || e.code.startsWith('Arrow')) if (started) e.preventDefault(); if (!e.repeat && started) { if (e.code === 'KeyV') setOutside(!outside); if (e.code === 'KeyT') nextTime(); if (e.code === 'KeyM') setMap($('atlas').hidden); if (e.code === 'Escape' || e.code === 'KeyP') { if (!$('atlas').hidden) setMap(false); else setPause(!paused); } } inp.keys[e.code] = true; });
   addEventListener('keyup', e => { inp.keys[e.code] = false; }); addEventListener('blur', () => { inp.keys = {}; inp.jump = inp.dive = false; endStick(); lid = null; });
-  const sizeWatch = new ResizeObserver(() => { if (innerWidth !== W || innerHeight !== H) resize(); }); sizeWatch.observe(document.documentElement); addEventListener('resize', resize);
-  const full = $('full'); if (!document.documentElement.requestFullscreen) full.hidden = true;
-  full.onclick = () => { const p = document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen(); p && p.catch(() => { full.hidden = true; }); };
+  const sizeWatch = new ResizeObserver(() => { resize(); }); sizeWatch.observe(document.documentElement); addEventListener('resize', resize);
 
   // ---------- the drawn map ----------
   let mapImg;
@@ -193,43 +211,50 @@
     $('atlas-names').innerHTML = G.map.places.map(p => `<span style="left:${(p.x + (p.lx || 0) + 256) / 5.12}%;top:${(p.z + (p.lz || 0) + 256) / 5.12}%">${p.n}</span>`).join('');
   };
   const mini = $('mini-map'), mctx = mini.getContext('2d');
-  const drawMini = () => { const S = mini.width, k = 1.55; mctx.clearRect(0, 0, S, S); mctx.save(); mctx.translate(S / 2, S / 2); mctx.rotate(P.yaw); mctx.scale(k, k); mctx.drawImage(mapImg, -(P.x + 256), -(P.z + 256)); mctx.restore(); const me = $('atlas-me'); me.style.left = (P.x + 256) / 5.12 + '%'; me.style.top = (P.z + 256) / 5.12 + '%'; me.style.transform = `translate(-50%,-50%) rotate(${-P.yaw}rad)`; };
+  const drawMini = () => { const S = mini.width, k = 1.55; mctx.clearRect(0, 0, S, S); mctx.save(); mctx.translate(S / 2, S / 2); mctx.rotate(P.yaw); mctx.scale(k, k); mctx.drawImage(mapImg, -(P.x + 256), -(P.z + 256)); for (const e of F.E) if (!e.dead) { mctx.fillStyle = '#e2243f'; mctx.strokeStyle = '#fff'; mctx.lineWidth = .8; mctx.beginPath(); mctx.arc(e.x - P.x, e.z - P.z, e.k === 3 ? 5 : 2.5, 0, 7); mctx.fill(); mctx.stroke(); } for (const f of F.food) { mctx.fillStyle = '#fff'; mctx.strokeStyle = '#24342f'; mctx.lineWidth = 1.2; mctx.beginPath(); mctx.arc(f.x - P.x, f.z - P.z, 3, 0, 7); mctx.fill(); mctx.stroke(); } mctx.restore(); const me = $('atlas-me'); me.style.left = (P.x + 256) / 5.12 + '%'; me.style.top = (P.z + 256) / 5.12 + '%'; me.style.transform = `translate(-50%,-50%) rotate(${-P.yaw}rad)`; };
 
   let here = null, hideT = 0;
-  const places = () => { const p = G.map.places.find(p => Math.hypot(P.x - p.x, P.z - p.z) < p.r * (p === here ? 1.12 : 1)); if (p !== here) { here = p; if (p) { $('place').textContent = p.n; $('place').classList.add('on'); clearTimeout(hideT); hideT = setTimeout(() => $('place').classList.remove('on'), 3200); } } };
+  const places = () => { const p = G.map.places.find(p => Math.hypot(P.x - p.x, P.z - p.z) < p.r * (p === here ? 1.12 : 1)); if (p !== here) { here = p; if (p && !F.on) { $('place').textContent = p.n; $('place').classList.add('on'); clearTimeout(hideT); hideT = setTimeout(() => $('place').classList.remove('on'), 3200); } } };
 
   // ---------- frame ----------
-  let last = 0, vis = true, uiT = 0; document.addEventListener('visibilitychange', () => { vis = !document.hidden; last = 0; });
+  let last = 0, vis = true, uiT = 0; let overT = 0; document.addEventListener('visibilitychange', () => { vis = !document.hidden; last = 0; if (!vis && F.on) setPause(true); });
   const advance = dt => {
     U.uTime.value += dt; U.uGust.value = 1; flow(dt);
     let left = dt; while (left > 1e-4) { const s = Math.min(left, 1 / 60); step(s); left -= s; }
     if (!started && !calm) { P.yaw = Math.PI / 2 - .02 + Math.sin(U.uTime.value * .16) * .035; }
-    const roll = camera(dt), s = { speed: P.speed, phase: P.phase, swim: P.swim, dive: P.dive, air: P.air, vy: P.vy, look: P.pitch, t: U.uTime.value };
-    G.hero.root.position.set(P.x, P.y, P.z); G.hero.root.rotation.y = P.face; G.hero.show(outside, outside || !P.swim); U.uPlayer.value.set(P.x, P.y, P.z); G.hero.pose(s, dt); G.hands.pose(s, cam, dt, clamp(W / H * .5 + .36, .58, .95), W < H ? -.340 : -.252);
+    const roll = camera(dt), s = { speed: P.speed, phase: P.phase, swim: P.swim, dive: P.dive, air: P.air, vy: P.vy, look: P.pitch, t: U.uTime.value, armed: F.on, swing: F.on ? F.swing : null };
+    G.hero.root.position.set(P.x, P.y, P.z); G.hero.root.rotation.y = P.face; G.hero.show(outside, outside || !P.swim, F.on); U.uPlayer.value.set(P.x, P.y, P.z); G.hero.pose(s, dt); G.hands.pose(s, cam, dt, clamp(W / H * .5 + .36, .58, .95), W < H ? -.340 : -.252);
+    F.update(dt, { P, cam, outside, under, q, W, H, fov: 2 * Math.atan(Math.tan(cam.fov * Math.PI / 360) * W / H) }); overT = F.over ? overT + dt : 0;
     uiT += dt; if (uiT > .12) { uiT = 0; drawMini(); if (started) places(); $('dive').classList.toggle('show', P.swim); document.body.classList.toggle('under', !!under); }
     return roll;
   };
   const frame = now => {
     requestAnimationFrame(frame); if (!vis || TEST.manual) return; const ms = last ? now - last : 16; last = now;
-    const dt = Math.min(ms / 1000, .07); draw(dt, advance(dt)); autoQuality(ms);
+    if (paused || (mapOpen && F.on)) return; const dt = Math.min(ms / 1000, .07); draw(dt, advance(dt)); autoQuality(ms);
   };
-  G.test = { P, inp, U, renderer, adv: advance, set hour(h) { hour = h; warp = null; }, outside: setOutside, run(sec, fps = 30) { let r = 0; for (let i = 0; i < sec * fps; i++) r = advance(1 / fps); draw(1 / fps, r); return { calls: renderer.info.render.calls, tris: renderer.info.render.triangles }; } };
+  if (F.best) $('best').textContent = 'השיא שלך: ' + F.clock(F.best);
 
-  if (!touch) $('hint').textContent = 'הליכה: WASD או חצים. מבט: גרירה עם העכבר. קפיצה: רווח. צלילה: C.';
-  const begin = () => { started = true; document.body.classList.add('play'); $('title').inert = true; };
-  $('go').onclick = begin;
+  if (!touch) $('hint').textContent = 'הליכה: WASD או חצים. מבט: גרירה עם העכבר. קפיצה: רווח. צלילה: C. החרב חותכת לבד את מי שמולך.';
+  const home = () => { P.x = G.map.start.x; P.z = G.map.start.z; P.y = G.groundAt(P.x, P.z, 1e3); P.vx = P.vz = P.vy = 0; P.swim = P.air = false; P.yaw = Math.PI / 2 - .02; P.pitch = .02; P.camY = P.y + EYE; };
+  const begin = (fight, keep) => { started = true; document.body.classList.add('play'); $('title').inert = true; $('over').hidden = true; setPause(false); if (fight) F.start(keep); else F.stop(); $('mode-name').textContent = fight ? 'טיול בלי אויבים' : 'להתחיל קרב'; };
+  const enter = async fight => { G.sound.unlock(); if (touch && !appMode && !inFull() && !fullFailed) goFull(); begin(fight); };
+  $('go').onclick = () => enter(true); $('walk').onclick = () => enter(false);
+  $('again').onclick = () => { G.sound.unlock(); home(); begin(true); }; $('retry').onclick = () => { home(); begin(true); }; $('mode').onclick = () => { begin(!F.on); }; $('over-walk').onclick = () => begin(false);
+  F.onOver = rec => { setTimeout(() => { if (!F.over) return; $('over-time').textContent = F.clock(F.T); $('over-kills').textContent = F.kills; $('over-best').textContent = rec ? 'שיא חדש!' : 'השיא שלך: ' + F.clock(F.best); $('over').hidden = false; }, TEST.manual ? 0 : 1100); };
+
+  G.test = { begin, setPause, P, inp, U, renderer, adv: advance, set hour(h) { hour = h; warp = null; }, outside: setOutside, run(sec, fps = 30) { let r = 0; for (let i = 0; i < sec * fps; i++) r = advance(1 / fps); draw(1 / fps, r); return { calls: renderer.info.render.calls, tris: renderer.info.render.triangles }; } };
 
   const boot = async saved => {
     const bar = $('bar'), t0 = performance.now(), tick = v => { bar.style.transform = `scaleX(${v})`; return new Promise(r => setTimeout(r)); };
     try {
       await tick(.02); await G.bakeWorld(tick);
       G.setHour(hour); G.buildSky(scene); G.buildTerrain(scene); await tick(.91); G.buildMountains(scene); G.buildWater(scene); G.buildGrass(scene); await tick(.94);
-      G.buildTrees(scene); G.buildRocks(scene); await tick(.97); G.buildProps(scene); G.buildDrift(scene); G.buildDeep(scene); G.buildHero(scene); paintMap(); resize(); await tick(1);
+      G.buildTrees(scene); G.buildRocks(scene); await tick(.97); G.buildProps(scene); G.buildDrift(scene); G.buildDeep(scene); G.buildHero(scene); G.buildFight(scene); paintMap(); resize(); await tick(1);
       P.y = G.groundAt(P.x, P.z, 1e3);
-      if (saved && Number.isFinite(saved.x) && Number.isFinite(saved.z)) { P.x = saved.x; P.z = saved.z; P.y = Number.isFinite(saved.y) ? saved.y : 20; P.yaw = +saved.yaw || 0; hour = +saved.hour || hour; if (saved.play) begin(); }
+      if (saved && Number.isFinite(saved.x) && Number.isFinite(saved.z)) { P.x = saved.x; P.z = saved.z; P.y = Number.isFinite(saved.y) ? saved.y : 20; P.yaw = +saved.yaw || 0; hour = +saved.hour || hour; if (saved.play) begin(!!saved.run, saved.run); }
       P.camY = P.y + EYE; draw(.016, advance(.016)); document.body.classList.add('ready'); requestAnimationFrame(frame); G.ready = performance.now() - t0;
     } catch (e) { console.error(e); $('load').textContent = 'המפה לא נטענה במכשיר הזה. נסה לרענן, או לפתוח בכרום או בספארי מעודכן.'; }
   };
-  const hot = window.claude?.hot; hot?.snapshot?.(() => ({ x: P.x, y: P.y, z: P.z, yaw: P.yaw, hour, play: started }));
+  const hot = window.claude?.hot; hot?.snapshot?.(() => ({ x: P.x, y: P.y, z: P.z, yaw: P.yaw, hour, play: started, run: F.on && !F.over ? { T: F.T, kills: F.kills, hp: F.hp } : null }));
   if (hot?.ready) hot.ready(boot); else boot(hot?.data);
 }

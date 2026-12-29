@@ -33,16 +33,28 @@
     const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.NoColorSpace; t.anisotropy = 4; return t;
   };
 
+  // The cherry blade. Grip at the origin, blade along -x, cutting edge towards -z.
+  const katana = () => {
+    const g = new G.Geo(), at = t => [-.16 - .72 * t, 0, .050 * t * t], half = (z0, z1, col) => {
+      const P = [], I = [], n = 14; for (let i = 0; i <= n; i++) { const t = i / n, [x, , z] = at(t), k = t > .92 ? 1 - (t - .92) / .08 : 1, w = .0200 * (1 - .20 * t), q = z + w * (1 - k); for (const [dz, dy] of [[z0, z0 === 1 ? .0042 : .0050], [z1, z1 === -1 ? .0004 : .0050], [z1, z1 === -1 ? -.0004 : -.0050], [z0, z0 === 1 ? -.0042 : -.0050]]) P.push(x, dy * k, q + dz * w * k); }
+      for (let i = 0; i < n; i++) for (let s = 0; s < 4; s++) { const a = i * 4 + s, b = i * 4 + (s + 1) % 4; I.push(a, a + 4, b, b, a + 4, b + 4); }
+      const b = new THREE.BufferGeometry(); b.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); b.setIndex(I); b.computeVertexNormals(); g.add(b, col, undefined, col === '#ffffff' ? .55 : .12); };
+    half(1, -.15, '#a9b6d6'); half(-.15, -1, '#ffffff');
+    g.add(cyl(.0165, .0165, .235, 10), WHITE, mx(-.02, 0, 0, 0, 0, Math.PI / 2, .82, 1, 1.12)); for (let i = 0; i < 6; i++) for (const s of [-1, 1]) g.add(sph(.0115, 6, 4), RED, mx(.075 - i * .037, s * .0085, 0, 0, Math.PI / 4, 0, 1, .55, 1.35));
+    g.add(cyl(.0185, .0185, .018, 10), GOLD, mx(.100, 0, 0, 0, 0, Math.PI / 2)); g.add(cyl(.043, .043, .009, 18), GOLD, mx(-.142, 0, 0, 0, 0, Math.PI / 2)); g.add(cyl(.036, .036, .012, 18), RED, mx(-.142, 0, 0, 0, 0, Math.PI / 2)); g.add(cyl(.014, .017, .022, 10), GOLD, mx(-.158, 0, 0, 0, 0, Math.PI / 2, .6, 1, 1.15));
+    return g;
+  };
+
   G.buildHero = scene => {
     const mats = { m: G.solidMat({ SOFT: '.30' }, { side: THREE.DoubleSide }), r: G.solidMat({ CLIP: 1, FLATLIT: 1 }, { side: THREE.DoubleSide }), d: G.depthMat() };
     const LINE_V = `varying vec3 vW; void main(){ vec4 w=modelMatrix*vec4(position,1.); float d=distance(w.xyz,uCam); w.xyz+=normalize(mat3(modelMatrix)*normal)*clamp(d*.0011,.0022,.02); vW=w.xyz; gl_Position=projectionMatrix*viewMatrix*w; }`,
       LINE_F = `varying vec3 vW; void main(){ gl_FragColor=vec4(fogged(vec3(.20,.16,.30)*mix(uAmbCol,uSunCol,.35),vW),1.); }`, line = G.mat(LINE_V, LINE_F, { side: THREE.BackSide });
     const root = new THREE.Object3D(), body = new THREE.Object3D(); root.add(body); scene.add(root);
-    const mirror = [], outside = [];                             // meshes only drawn in the main view when seen from outside
+    const mirror = [], shadowed = [], outside = [];                             // meshes only drawn in the main view when seen from outside
     const bone = (par, x, y, z) => { const o = new THREE.Object3D(); o.position.set(x, y, z); par.add(o); return o; };
-    const skin = (b, geo, ink = true) => {
-      const g = geo.build(), mk = (m, l) => { const o = new THREE.Mesh(g, m); o.layers.set(l); o.renderOrder = 2; b.add(o); return o; };
-      outside.push(mk(mats.m, 0)); mirror.push(mk(mats.r, 1)); mk(mats.d, 2); if (ink) outside.push(mk(line, 0)); return g;
+    const skin = (b, geo, ink = true, when = '', at) => {
+      const g = geo.build(); if (at) g.applyMatrix4(at); const mk = (m, l) => { const o = new THREE.Mesh(g, m); o.layers.set(l); o.renderOrder = 2; o.userData.when = when; b.add(o); return o; };
+      outside.push(mk(mats.m, 0)); mirror.push(mk(mats.r, 1)); shadowed.push(mk(mats.d, 2)); if (ink) outside.push(mk(line, 0)); return g;
     };
     const B = {};
     B.hips = bone(body, 0, .88, 0); B.torso = bone(B.hips, 0, .02, 0); B.neck = bone(B.torso, 0, .455, .005); B.head = bone(B.neck, 0, .155, .012);
@@ -68,8 +80,10 @@
     skin(B.torso, g);
     // coat skirt
     g = new G.Geo(); g.add(lathe([[.128, .02], [.150, -.10], [.182, -.24], [.205, -.36]], 24, .34, 5.60), NAVY, mx(0, 0, 0, 0, 0, 0, 1, 1, .82)); g.add(lathe([[.2065, -.335], [.211, -.372]], 24, .34, 5.60), CREAM, mx(0, 0, 0, 0, 0, 0, 1, 1, .82)); skin(B.skirt, g);
-    // sheathed sword on the left hip
-    g = new G.Geo(); g.add(tube([[.155, -.02, .20], [.165, -.05, .04], [.172, -.11, -.18], [.176, -.19, -.42], [.176, -.25, -.56]], [.021, .021, .019, .017, .013], 8), INK).add(tube([[.155, -.018, .205], [.156, -.013, .225]], [.040, .040], 10), GOLD).add(tube([[.156, -.012, .225], [.150, .010, .33], [.142, .035, .43]], [.016, .015, .017], 8), WHITE); for (let i = 0; i < 5; i++) g.add(sph(.0185, 7, 5), RED, mx(.1555 - i * .003, -.007 + i * .008, .25 + i * .037, 0, 0, 0, 1, 1, .45)); skin(B.hips, g);
+    // sword on the left hip: the sheath always, the hilt only while the sword is put away
+    g = new G.Geo(); g.add(tube([[.155, -.02, .20], [.165, -.05, .04], [.172, -.11, -.18], [.176, -.19, -.42], [.176, -.25, -.56]], [.021, .021, .019, .017, .013], 8), INK); skin(B.hips, g);
+    g = new G.Geo(); g.add(tube([[.155, -.018, .205], [.156, -.013, .225]], [.040, .040], 10), GOLD).add(tube([[.156, -.012, .225], [.150, .010, .33], [.142, .035, .43]], [.016, .015, .017], 8), WHITE); for (let i = 0; i < 5; i++) g.add(sph(.0185, 7, 5), RED, mx(.1555 - i * .003, -.007 + i * .008, .25 + i * .037, 0, 0, 0, 1, 1, .45)); skin(B.hips, g, true, 'away');
+    g = katana(); skin(B.handR, g, true, 'drawn', new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(.92, 0, Math.PI / 2)).setPosition(0, -.055, .012));
     g = new G.Geo(); g.add(sph(.128, 16, 10), PLUM, mx(0, -.03, 0, 0, 0, 0, 1, .72, .78)); skin(B.hips, g);
 
     for (const s of [-1, 1]) {
@@ -135,7 +149,7 @@
     const cur = {}, set = (n, x, y, z, k) => { const c = cur[n] || (cur[n] = [0, 0, 0]); c[0] += (x - c[0]) * k; c[1] += (y - c[1]) * k; c[2] += (z - c[2]) * k; B[n].rotation.set(c[0], c[1], c[2]); };
     let bodyPitch = 0, bodyY = 0;
     G.hero = {
-      root, B, show: (v, inMirror) => { for (const o of outside) o.visible = v; for (const o of mirror) o.visible = inMirror; },
+      root, B, show: (v, inMirror, armed) => { const ok = o => { const w = o.userData.when; return !w || (w === 'drawn') === armed; }; for (const o of outside) o.visible = v && ok(o); for (const o of mirror) o.visible = inMirror && ok(o); for (const o of shadowed) o.visible = ok(o); },
       // s: { speed, phase, swim, dive, air, vy, look, t }
       pose(s, dt) {
         const k = 1 - Math.exp(-dt * 14), t = s.t, run = G.clamp(s.speed / 7.5, 0, 1), ph = s.phase, S = Math.sin(ph), C = Math.cos(ph);
@@ -161,6 +175,11 @@
             B.hips.position.y = .88 + (Math.abs(C) * .045 - .03) * A - .012 * (1 - A) * Math.sin(t * 1.7) * .3;
             set('hips', 0, S * .12 * A, C * .035 * A, k); set('torso', .05 * A + .24 * run + br * .5, -S * .22 * A, 0, k); set('neck', -.10 * run, S * .08 * A, 0, k); set('head', -.10 * run + br, 0, Math.sin(t * .7) * .015, k); set('skirt', -.10 - .28 * run + S * .06 * A, 0, C * .05 * A, k);
           }
+        }
+        set('handR', s.armed && !s.swim ? -.35 : 0, 0, 0, k);
+        if (s.swing) {                              // cut: twist the chest and carry the sword arm across
+          const S = s.swing, T = S.t, a = S.k === 1 ? -1 : 1, go = G.smooth(.05, .17, T), w = G.smooth(0, .06, T) * (1 - G.smooth(.27, .46, T)), mixTo = (n, x, y, z) => { const c = cur[n]; B[n].rotation.set(G.lerp(c[0], x, w), G.lerp(c[1], y, w), G.lerp(c[2], z, w)); };
+          const tw = G.lerp(-.95, .95, go) * a * (S.k === 2 ? 1.35 : 1); mixTo('torso', .16, tw, 0); mixTo('neck', 0, -tw * .6, 0); mixTo('armR', S.k === 2 ? -1.45 : G.lerp(-2.1, -1.0, a > 0 ? go : 1 - go), 0, -.10); mixTo('foreR', -.25, 0, 0); mixTo('handR', -.95, 0, 0); mixTo('armL', .55, 0, .55);
         }
         body.rotation.x = bodyPitch; body.position.y = bodyY; body.position.z = -Math.sin(bodyPitch) * .75;
         root.updateMatrixWorld(true); stepScarf(Math.min(dt, .033), s.swim && G.U.uPlayer.value.y < -1.2);
@@ -189,9 +208,10 @@
         const tq = [[-s * .024, -.004, -.026], [-s * .043, -.008, -.046], [-s * G.lerp(.060, .040, curl), -.012 - curl * .022, -.072 + curl * .004], [-s * G.lerp(.066, .012, curl), -.016 - curl * .030, -.094 + curl * .012]]; g.add(tube(tq, [.015, .0135, .0108, .0085], 10), SKIN); g.add(sph(.0085, 9, 7), SKIN, mx(...tq[3])); g.add(sph(.0112, 9, 7), SKIN, mx(...tq[2])); g.add(sph(.0165, 10, 8), BOOT, mx(-s * .026, -.004, -.030, 0, 0, 0, 1, .85, 1.3));
         fpMesh(o, g); return o;
       };
-      return { arm, hand, open: mkHand(.13), fist: mkHand(.98), s, x: 0, y: 0, z: 0, rx: 0, ry: 0, rz: 0 };
+      let blade; if (s > 0) { blade = new THREE.Object3D(); hand.add(blade); const k = katana(), q = k.build(); q.applyMatrix4(mx(.010, -.012, -.092)); for (const m of [fpM, fpLine]) { const o = new THREE.Mesh(q, m); o.layers.set(3); o.frustumCulled = false; blade.add(o); } }
+      return { arm, hand, blade, open: mkHand(.13), fist: mkHand(.98), s, x: 0, y: 0, z: 0, rx: 0, ry: 0, rz: 0 };
     };
-    const arms = [mkArm(1), mkArm(-1)]; let swimK = 0, airK = 0;
+    const arms = [mkArm(1), mkArm(-1)]; let swimK = 0, airK = 0, armK = 0;
     G.hands = {
       rig,
       pose(s, cam, dt, narrow, lift) {
@@ -210,6 +230,17 @@
           a.x += (x - a.x) * k; a.y += (y - a.y) * k; a.z += (z - a.z) * k; a.rx += (rx - a.rx) * k; a.ry += (ry - a.ry) * k; a.rz += (rz - a.rz) * k;
           a.arm.position.set(a.x, a.y, a.z); a.arm.rotation.set(a.rx, a.ry, a.rz, 'YXZ'); a.hand.rotation.x = -.12 - .15 * run + swimK * .05;
           a.open.visible = swimK > .5; a.fist.visible = !a.open.visible;
+          if (a.blade) {
+            a.blade.visible = !!s.armed; armK += ((s.armed ? 1 : 0) - armK) * k; if (armK < .01) continue;
+            if (s.armed) { a.open.visible = false; a.fist.visible = true; }
+            const sway = Math.sin(t * 1.7) * .004, bobY = A * Math.abs(sw) * .018, rest = [.205 * narrow + .012, lift + .062 + sway + bobY, -.175 - A * sw * .03, .17 + A * .05 * sw + airK * .1, .06, -1.22, -1.08];
+            let v = rest; const S = s.swing;
+            if (S) {
+              const n = .55 + narrow * .45, KF = [[[.20 * n, lift + .20, -.10, .80, -.50, -.85, -.70], [-.02, lift + .02, -.24, .02, .80, -1.75, -1.50]], [[-.03, lift + .01, -.20, -.02, .85, -.75, -1.40], [.22 * n, lift + .17, -.16, .62, -.45, -1.20, -1.25]], [[.25 * n, lift + .09, -.12, .32, -.85, -1.35, -1.15], [-.06, lift + .07, -.24, .16, 1.02, -1.60, -1.52]]][S.k];
+              const T = S.t, w = G.smooth(0, .055, T) * (1 - G.smooth(.26, .45, T)), go = 1 - Math.pow(1 - G.clamp((T - .045) / .12, 0, 1), 2.2); v = rest.map((r, i) => G.lerp(r, G.lerp(KF[0][i], KF[1][i], go), w));
+            }
+            a.arm.position.set(G.lerp(a.x, v[0], armK), G.lerp(a.y, v[1], armK), G.lerp(a.z, v[2], armK)); a.arm.rotation.set(G.lerp(a.rx, v[3], armK), G.lerp(a.ry, v[4], armK), G.lerp(a.rz, v[5], armK), 'YXZ'); a.hand.rotation.y = v[6] * armK;
+          }
         }
         rig.updateMatrixWorld(true);
       },
