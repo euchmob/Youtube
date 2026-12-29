@@ -23,7 +23,7 @@
     if (!P.swim && depth > 1.2 && !onDeck && P.y < -1.08) { P.swim = true; P.vy *= .35; }
     if (P.swim && depth < 1.12) { P.swim = false; P.y = Math.max(P.y, floor); }
 
-    let top = P.swim ? 3.5 : 7.4, sp = top * (m < .12 ? 0 : smooth(.08, 1, m)) * (slowKeys ? .5 : 1);
+    let top = (P.swim ? 3.5 : 7.4) * (F.on ? F.st.speed : 1), sp = top * (m < .12 ? 0 : smooth(.08, 1, m)) * (slowKeys ? .5 : 1);
     if (!P.swim && depth > .25 && !onDeck) sp *= lerp(1, .52, smooth(.25, 1.1, depth));
     const tx = m > .01 ? (fx * iy + rx * ix) / m * sp : 0, tz = m > .01 ? (fz * iy + rz * ix) / m * sp : 0, acc = 1 - Math.exp(-dt * (P.swim ? 3 : P.air ? 3.5 : 11));
     P.vx += (tx - P.vx) * acc; P.vz += (tz - P.vz) * acc;
@@ -49,10 +49,12 @@
       P.air = !P.swim;
     } else {
       if (jump && !P.air) { P.vy = 5.4; P.air = true; P.y += .02; }
+      else if (jump && !P.held && P.air && F.on && F.st.wings && P.wings) { P.wings = 0; P.vy = 5.9; G.sound.play('wing'); F.ring(P.x, P.y + .1, P.z, 1.6, '#ffffff'); }
+      if (!P.air) P.wings = 1;
       if (P.air) { P.vy -= 14.5 * dt; P.y += P.vy * dt; if (P.y <= g && P.vy <= 0) { P.land = clamp(-P.vy / 9, 0, 1); P.y = g; P.vy = 0; P.air = false; } }
       else if (P.y - g > .55) { P.air = true; P.vy = 0; } else P.y = g;
     }
-    P.speed = Math.hypot(P.vx, P.vz);
+    P.held = jump; P.speed = Math.hypot(P.vx, P.vz);
     P.lock = Math.max(0, (P.lock || 0) - dt);
     if (P.lock > 0) { /* facing the cut */ } else if (P.speed > .3) { const a = Math.atan2(P.vx, P.vz); let d = a - P.face; d = Math.atan2(Math.sin(d), Math.cos(d)); P.face += d * (1 - Math.exp(-dt * 10)); }
     else if (!outside) { let d = P.yaw + Math.PI - P.face; d = Math.atan2(Math.sin(d), Math.cos(d)); P.face += d * (1 - Math.exp(-dt * 6)); }
@@ -82,7 +84,7 @@
     for (const k of [cam, rcam, hcam]) k.updateProjectionMatrix();
     const s = c.refl / Math.max(W, H); rt.setSize(Math.round(W * s), Math.round(H * s));
     for (const g of G.grass || []) g.m.geometry.instanceCount = Math.round(g.n * c.grass);
-    if (paused && G.ready) draw(.001, 0);
+    if ((paused || F.choosing) && G.ready) draw(.001, 0);
   };
 
   let acc = 0, cnt = 0, hold = 0;
@@ -173,7 +175,7 @@
   for (const n of ['contextmenu', 'gesturestart', 'dblclick']) document.addEventListener(n, e => e.preventDefault());
   document.addEventListener('touchmove', e => e.preventDefault(), { passive: false });
   const setOutside = v => { outside = v; $('eye-name').textContent = v ? 'חזרה למבט מהעיניים' : 'לראות את הדמות מבחוץ'; if (v) P.pitch = Math.min(P.pitch, -.08); };
-  const setPause = v => { if (v && (!started || F.over)) return; paused = v; $('pause').hidden = !v; if (v) { inp.keys = {}; inp.jump = inp.dive = false; endStick(); lid = null; $('resume').focus({ preventScroll: true }); } };
+  const setPause = v => { if (v && (!started || F.over || F.choosing)) return; paused = v; $('pause').hidden = !v; if (v) { inp.keys = {}; inp.jump = inp.dive = false; endStick(); lid = null; $('resume').focus({ preventScroll: true }); } };
   $('stop').onclick = () => setPause(true); $('resume').onclick = () => setPause(false);
   $('eye').onclick = () => { setOutside(!outside); setPause(false); }; $('clock').onclick = () => { nextTime(); setPause(false); };
   const soundName = () => { $('sound-name').textContent = G.sound.on ? 'צלילים: פועלים' : 'צלילים: כבויים'; }; soundName();
@@ -222,15 +224,15 @@
     U.uTime.value += dt; U.uGust.value = 1; flow(dt);
     let left = dt; while (left > 1e-4) { const s = Math.min(left, 1 / 60); step(s); left -= s; }
     if (!started && !calm) { P.yaw = Math.PI / 2 - .02 + Math.sin(U.uTime.value * .16) * .035; }
-    const roll = camera(dt), s = { speed: P.speed, phase: P.phase, swim: P.swim, dive: P.dive, air: P.air, vy: P.vy, look: P.pitch, t: U.uTime.value, armed: F.on, swing: F.on ? F.swing : null };
-    G.hero.root.position.set(P.x, P.y, P.z); G.hero.root.rotation.y = P.face; G.hero.show(outside, outside || !P.swim, F.on); U.uPlayer.value.set(P.x, P.y, P.z); G.hero.pose(s, dt); G.hands.pose(s, cam, dt, clamp(W / H * .5 + .36, .58, .95), W < H ? -.340 : -.252);
+    const roll = camera(dt), s = { speed: P.speed, phase: P.phase, swim: P.swim, dive: P.dive, air: P.air, vy: P.vy, look: P.pitch, t: U.uTime.value, armed: F.on, swing: F.on ? F.swing : null, cast: F.on ? F.cast : 0 };
+    G.hero.root.position.set(P.x, P.y, P.z); G.hero.root.rotation.y = P.face; G.hero.show(outside, outside || !P.swim, F.on && (!P.swim || !!F.swing && F.swing.t < .34)); U.uPlayer.value.set(P.x, P.y, P.z); G.hero.pose(s, dt); G.hands.pose(s, cam, dt, clamp(W / H * .5 + .36, .58, .95), W < H ? -.340 : -.252);
     F.update(dt, { P, cam, outside, under, q, W, H, fov: 2 * Math.atan(Math.tan(cam.fov * Math.PI / 360) * W / H) }); overT = F.over ? overT + dt : 0;
     uiT += dt; if (uiT > .12) { uiT = 0; drawMini(); if (started) places(); $('dive').classList.toggle('show', P.swim); document.body.classList.toggle('under', !!under); }
     return roll;
   };
   const frame = now => {
     requestAnimationFrame(frame); if (!vis || TEST.manual) return; const ms = last ? now - last : 16; last = now;
-    if (paused || (mapOpen && F.on)) return; const dt = Math.min(ms / 1000, .07); draw(dt, advance(dt)); autoQuality(ms);
+    if (paused || F.choosing || (mapOpen && F.on)) return; const dt = Math.min(ms / 1000, .07); draw(dt, advance(dt)); autoQuality(ms);
   };
   if (F.best) $('best').textContent = 'השיא שלך: ' + F.clock(F.best);
 
@@ -240,7 +242,7 @@
   const enter = async fight => { G.sound.unlock(); if (touch && !appMode && !inFull() && !fullFailed) goFull(); begin(fight); };
   $('go').onclick = () => enter(true); $('walk').onclick = () => enter(false);
   $('again').onclick = () => { G.sound.unlock(); home(); begin(true); }; $('retry').onclick = () => { home(); begin(true); }; $('mode').onclick = () => { begin(!F.on); }; $('over-walk').onclick = () => begin(false);
-  F.onOver = rec => { setTimeout(() => { if (!F.over) return; $('over-time').textContent = F.clock(F.T); $('over-kills').textContent = F.kills; $('over-best').textContent = rec ? 'שיא חדש!' : 'השיא שלך: ' + F.clock(F.best); $('over').hidden = false; }, TEST.manual ? 0 : 1100); };
+  F.onOver = rec => { setTimeout(() => { if (!F.over) return; $('over-time').textContent = F.clock(F.T); $('over-kills').textContent = F.kills; $('over-level').textContent = F.level; $('over-gear').innerHTML = G.grow.gearRow(true); const top = G.grow.best(); $('over-top').textContent = top ? 'הנשק הכי חזק שלך: ' + top : ''; $('over-best').textContent = rec ? 'שיא חדש!' : 'השיא שלך: ' + F.clock(F.best); $('over').hidden = false; }, TEST.manual ? 0 : 1100); };
 
   G.test = { begin, setPause, P, inp, U, renderer, adv: advance, set hour(h) { hour = h; warp = null; }, outside: setOutside, run(sec, fps = 30) { let r = 0; for (let i = 0; i < sec * fps; i++) r = advance(1 / fps); draw(1 / fps, r); return { calls: renderer.info.render.calls, tris: renderer.info.render.triangles }; } };
 
@@ -255,6 +257,6 @@
       P.camY = P.y + EYE; draw(.016, advance(.016)); document.body.classList.add('ready'); requestAnimationFrame(frame); G.ready = performance.now() - t0;
     } catch (e) { console.error(e); $('load').textContent = 'המפה לא נטענה במכשיר הזה. נסה לרענן, או לפתוח בכרום או בספארי מעודכן.'; }
   };
-  const hot = window.claude?.hot; hot?.snapshot?.(() => ({ x: P.x, y: P.y, z: P.z, yaw: P.yaw, hour, play: started, run: F.on && !F.over ? { T: F.T, kills: F.kills, hp: F.hp } : null }));
+  const hot = window.claude?.hot; hot?.snapshot?.(() => ({ x: P.x, y: P.y, z: P.z, yaw: P.yaw, hour, play: started, run: F.on && !F.over ? { T: F.T, kills: F.kills, hp: F.hp, ...G.grow.save() } : null }));
   if (hot?.ready) hot.ready(boot); else boot(hot?.data);
 }

@@ -14,8 +14,22 @@
     heal: () => [523, 659, 784].forEach((f, i) => tone(f, f, .11, .01, .26, 'sine', i * .08)),
     gong: () => { for (const [f, p] of [[98, .34], [147, .16], [233, .09], [311, .05]]) tone(f, f * .985, p, .01, 2.4, 'sine'); hiss(900, 200, .5, .08, .005, .5); },
     drum: () => { for (const t of [0, .22, .33]) { tone(130, 58, .42, .004, .22, 'sine', t); hiss(500, 120, .7, .10, .003, .07, 'lowpass', t); } },
+    gem: v => { const f = 880 * Math.pow(1.0595, Math.min(14, step() * 2)); tone(f, f * 1.01, .07, .004, .10, 'triangle'); if (v > 3) tone(f * 1.5, f * 1.5, .06, .004, .16, 'sine', .05); },
+    level: () => [523, 659, 784, 1047].forEach((f, i) => tone(f, f, .13, .01, .32, 'triangle', i * .07)),
+    chest: () => [392, 523, 659, 784, 1047, 1319].forEach((f, i) => tone(f, f, .12, .01, .34, 'triangle', i * .08)),
+    awake: () => { [262, 392, 523, 784, 1047].forEach((f, i) => tone(f, f * 1.005, .13, .02, .9, 'triangle', i * .05)); hiss(400, 6000, .6, .16, .5, .5); },
+    pick: () => { tone(660, 990, .13, .005, .14, 'triangle'); },
+    throw: () => hiss(2600, 6200, 1.4, .13, .01, .11),
+    paper: () => { hiss(3200, 1800, .8, .12, .01, .10); hiss(2800, 4200, .8, .08, .01, .10, 'bandpass', .07); },
+    seal: () => { hiss(1500, 400, .7, .18, .004, .16); tone(520, 180, .10, .004, .14); },
+    gust: () => hiss(260, 1500, .8, .32, .12, .34),
+    thunder: () => { hiss(5200, 700, .5, .24, .003, .12); hiss(420, 60, .5, .34, .01, .5, 'lowpass'); },
+    boom: () => { hiss(900, 70, .5, .36, .004, .42, 'lowpass'); tone(120, 40, .32, .004, .3); hiss(4200, 6500, 1.2, .05, .06, .35); },
+    wing: () => hiss(700, 2600, .9, .20, .02, .18),
+    bell: () => { for (const [f, p] of [[1175, .13], [1760, .08], [2637, .04]]) tone(f, f, p, .004, 1.2); },
     over: () => [392, 330, 262, 196].forEach((f, i) => tone(f, f * .99, .15, .02, .55, 'triangle', i * .24)),
   };
+  let run = 0, runT = 0; const step = () => { const t = now(); run = t - runT < .7 ? run + 1 : 0; runT = t; return run; };   // a rising scale while you keep collecting
   let last = {};
   G.sound = {
     get on() { return on; },

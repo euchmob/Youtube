@@ -2,11 +2,11 @@
 {
   const $ = id => document.getElementById(id), V3 = (x, y, z) => new THREE.Vector3(x, y, z), { clamp, lerp, smooth } = G, R = Math.random, TAU = Math.PI * 2;
   const turn = d => Math.atan2(Math.sin(d), Math.cos(d));
-  const E = [], food = [], HP = 100, BREATH = 14;
-  const BLADE = { every: .74, reach: 4.1, half: 1.08, dmg: 10 };   // the first weapon; upgrades will change these numbers
-  const F = G.fight = { on: false, over: false, E, food, T: 0, hp: HP, kills: 0, air: BREATH, shake: 0, swing: null, blade: BLADE, best: 0 };
+  const E = [], food = [], BREATH = 14;
+  const BLADE = { every: .74, reach: 4.1, half: 1.08, dmg: 10, wave: 0 };   // filled in from arms.js as the blade grows
+  const F = G.fight = { on: false, over: false, E, food, T: 0, hp: 100, kills: 0, air: BREATH, shake: 0, swing: null, blade: BLADE, best: 0 };
   try { F.best = +localStorage.getItem('emek-best') || 0; } catch {}
-  let cd = 0, combo = 0, comboT = 0, spawnT = 0, bossT = 0, safe = 0, sinceFood = 0, intro = 0, drown = 0;
+  let cd = 0, combo = 0, comboT = 0, spawnT = 0, bossT = 0, safe = 0, sinceFood = 0, intro = 0, drown = 0, eliteT = 0;
 
   // ---------- slash ribbon ----------
   let ribbon, RU;
@@ -57,17 +57,17 @@
     s.computeVertexNormals(); g.add(s, '#fffdf6'); g.add(new THREE.BoxGeometry(.19, .17, .275), '#24342f', G.mx(0, -.10, 0));
     const geo = g.build(); foodSet = new G.InstSet(geo, G.solidMat({ INST: 1, SOFT: '.6' }), 24, 0, 3, scene); foodShadow = new G.InstSet(geo, G.depthMat({ INST: 1 }), 24, 2, 3, scene); foodSet.end(); foodShadow.end();
   };
-  const dropFood = (x, z) => { if (food.length < 20) food.push({ x, z, y: Math.max(G.terrainH(x, z), 0) + .5, by: 0, s: 1.15, rot: 0, tint: .75, t: 0 }); };
+  const dropFood = (x, z, kind = 'rice') => { if (food.length < 20 || kind === 'chest') food.push({ kind, x, z, y: Math.max(G.terrainH(x, z), 0) + .5, by: 0, s: kind === 'chest' ? 1 : 1.15, rot: R() * 6, tint: .75, t: 0 }); };
 
   G.buildFight = scene => {
     G.buildFoes(scene); buildRibbon(scene); buildBits(scene); buildFood(scene);
-    $('nums').innerHTML = '<b></b>'.repeat(16); $('threats').innerHTML = '<i></i>'.repeat(4);
+    G.buildArms(scene); $('nums').innerHTML = '<b></b>'.repeat(26); $('threats').innerHTML = '<i></i>'.repeat(4);
   };
 
   // ---------- floating damage numbers ----------
-  const nums = Array.from({ length: 16 }, () => ({ t: 9 })); let numI = 0; const pv = V3();
-  const number = (x, y, z, v, big) => { const n = nums[numI++ % 16]; Object.assign(n, { x: x + (R() - .5) * .4, y, z: z + (R() - .5) * .4, t: 0, v, big, fresh: true }); };
-  const drawNums = (dt, cam, W, H) => { const els = $('nums').children; nums.forEach((n, i) => { if (n.t > .8) { if (n.shown) { els[i].style.opacity = 0; n.shown = false; } return; } n.t += dt; pv.set(n.x, n.y + n.t * 1.1, n.z).project(cam); const e = els[i]; if (n.fresh) { e.textContent = n.v; e.className = n.big ? 'big' : ''; n.fresh = false; } const ok = pv.z < 1 && Math.abs(pv.x) < 1.1; e.style.opacity = ok ? Math.min(1, (.8 - n.t) * 4) : 0; n.shown = true; e.style.transform = `translate(${(pv.x * .5 + .5) * W}px,${(.5 - pv.y * .5) * H}px) translate(-50%,-50%) scale(${1 + .7 * Math.max(0, 1 - n.t * 9)})`; }); };
+  const nums = Array.from({ length: 26 }, () => ({ t: 9 })); let numI = 0; const pv = V3();
+  const number = (x, y, z, v, big) => { const n = nums[numI++ % 26]; Object.assign(n, { x: x + (R() - .5) * .4, y, z: z + (R() - .5) * .4, t: 0, v, big, fresh: true }); };
+  const drawNums = (dt, cam, W, H) => { const els = $('nums').children; nums.forEach((n, i) => { if (n.t > .8) { if (n.shown) { els[i].style.opacity = 0; n.shown = false; } return; } n.t += dt; pv.set(n.x, n.y + n.t * 1.1, n.z).project(cam); const e = els[i]; if (n.fresh) { e.textContent = n.v; e.className = n.big || ''; n.fresh = false; } const ok = pv.z < 1 && Math.abs(pv.x) < 1.1; e.style.opacity = ok ? Math.min(1, (.8 - n.t) * 4) : 0; n.shown = true; e.style.transform = `translate(${(pv.x * .5 + .5) * W}px,${(.5 - pv.y * .5) * H}px) translate(-50%,-50%) scale(${1 + .7 * Math.max(0, 1 - n.t * 9)})`; }); };
 
   // ---------- waves ----------
   const say = t => { const e = $('place'); e.textContent = t; e.classList.add('on'); clearTimeout(say.t); say.t = setTimeout(() => e.classList.remove('on'), 2600); }; F.say = say;
@@ -76,23 +76,31 @@
     const a = Math.atan2(P.x, P.z) + Math.PI; return [P.x + Math.sin(a) * near, P.z + Math.cos(a) * near];
   };
   const pick = t => { const w = [1, t > 35 ? Math.min(.55, (t - 35) / 90) : 0, t > 85 ? Math.min(.5, (t - 85) / 110) : 0]; let q = R() * (w[0] + w[1] + w[2]); for (let i = 0; i < 3; i++) if ((q -= w[i]) <= 0) return i; return 0; };
-  const spawn = (k, P, yaw, near = 15, far = 24) => { const [x, z] = spot(P, yaw, near, far), e = G.spawnFoe(E, k, x, z, 1 + F.T / 260); smoke(x, e.y + .2, z, k === 3 ? 12 : 4, k === 3 ? 2 : 1); return e; };
+  const toughness = t => 1 + .9 * Math.pow(t / 150, 1.6) + Math.pow(t / 290, 4);
+  const spawn = (k, P, yaw, near = 15, far = 24) => { const [x, z] = spot(P, yaw, near, far), e = G.spawnFoe(E, k, x, z, toughness(F.T)); smoke(x, e.y + .2, z, k === 3 ? 12 : 4, k === 3 ? 2 : 1); return e; };
   F.spawn = spawn;
   const waves = (dt, P, yaw, cap) => {
-    const night = G.U.uNight.value, t = F.T, want = Math.min(cap, 5 + t * .15 + 5 * night) * (1 + .15 * night); let live = 0, bosses = 0; for (const e of E) if (!e.dead) { live++; if (e.k === 3) bosses++; }
-    spawnT -= dt; if (spawnT <= 0) { spawnT = Math.max(.22, 1.15 - t * .0032); if (live < want) { const n = 1 + (t > 60 ? 1 : 0) + (t > 170 ? 1 : 0); for (let i = 0; i < n && live + i < want; i++) spawn(pick(t), P, yaw); } }
+    const night = G.U.uNight.value, t = F.T, want = Math.min(cap, 6 + t * .165 + 4 * night) * (1 + .15 * night); let live = 0, bosses = 0; for (const e of E) if (!e.dead) { live++; if (e.k === 3) bosses++; }
+    spawnT -= dt; if (spawnT <= 0) { spawnT = Math.max(.24, 1.1 - t * .0036); if (live < want) { const n = 1 + (t / 75 | 0); for (let i = 0; i < n && live + i < want; i++) spawn(pick(t), P, yaw); } }
     if (t > 120 + bossT * 70 && bosses < 1 + (t / 240 | 0)) { bossT++; spawn(3, P, yaw, 18, 22); say('השד הגיע!'); G.sound.play('gong'); }
+    if (t > 75 + eliteT * 42) { eliteT++; const e = spawn(pick(t), P, yaw, 16, 22); e.elite = true; e.hp *= 6.5; e.s *= 1.5; }
     // the ones left far behind come back in front of you
     for (const e of E) if (!e.dead && e.d > 44) { const [x, z] = spot(P, yaw, 18, 26); e.x = x; e.z = z; e.y = G.terrainH(x, z); e.born = 0; e.fade = .999; e.st = 0; smoke(x, Math.max(e.y, 0) + .2, z, 3); }
   };
 
   // ---------- the blade ----------
-  const kill = (e, dx, dz) => { e.dead = .001; e.kx += dx * 3; e.kz += dz * 3; F.kills++; sinceFood++; const T = G.FOES[e.k]; burst(e.x, e.y + T.mid, e.z, e.k === 3 ? 34 : 10, dx * .5, dz * .5, e.k === 3 ? 1.6 : 1); smoke(e.x, e.y + T.mid * .5, e.z, e.k === 3 ? 10 : 3, e.k === 3 ? 1.9 : 1); G.sound.play('pop'); if (e.k === 3) { dropFood(e.x, e.z); dropFood(e.x + 1.2, e.z + .6); } else if (R() < .035 || sinceFood > 26) { sinceFood = 0; dropFood(e.x, e.z); } };
+  const kill = (e, dx, dz) => { e.dead = .001; e.kx += dx * 3; e.kz += dz * 3; F.kills++; sinceFood++; const T = G.FOES[e.k]; G.grow.gem(e.x, e.z, e.k === 3 ? 30 : e.elite ? 16 : e.k ? 2 : 1); burst(e.x, e.y + T.mid, e.z, e.k === 3 ? 34 : 10, dx * .5, dz * .5, e.k === 3 ? 1.6 : 1); smoke(e.x, e.y + T.mid * .5, e.z, e.k === 3 ? 10 : 3, e.k === 3 ? 1.9 : 1); G.sound.play('pop'); if (e.k === 3) { dropFood(e.x, e.z, 'chest'); dropFood(e.x + 1.4, e.z + .6); } else if (R() < .004) dropFood(e.x, e.z, 'bell'); else if (R() < .024 || sinceFood > 26 + F.T * .13) { sinceFood = 0; dropFood(e.x, e.z); } };
+  // every weapon hurts enemies through here
+  F.hit = (e, v, ux, uz, push, o = {}) => {
+    if (e.dead || e.born < .4) return false; const T = G.FOES[e.k], S = F.st, crit = R() < S.crit, heavy = e.elite ? 4 : 1; v = Math.max(1, Math.round(v * S.dmg * (crit ? 2 : 1) * (.9 + R() * .2)));
+    e.hp -= v; e.flash = Math.max(e.flash, o.by === 'blade' ? .9 : .45); F.by[o.by] = (F.by[o.by] || 0) + v; e.kx += ux * push / T.mass / heavy; e.kz += uz * push / T.mass / heavy; if (o.stun && e.k !== 3 && !e.elite && e.st < 3) { e.st = 3; e.t = T.rest * .45; } if (o.cold) e.cold = Math.max(e.cold || 0, o.cold * (e.k === 3 ? .4 : 1));
+    number(e.x, e.y + (T.mid + .55) * e.s / T.s, e.z, v, crit ? 'crit' : o.big ? 'big' : o.by === 'blade' ? '' : 'small'); if (e.hp <= 0) kill(e, ux, uz); return true;
+  };
   const strike = (P, a) => {
     const big = combo === 2, reach = BLADE.reach * (big ? 1.18 : 1), half = BLADE.half * (big ? 1.4 : 1), fx = -Math.sin(a), fz = -Math.cos(a); let n = 0, boss = false;
     for (const e of E) { if (e.dead || e.born < .5) continue; const T = G.FOES[e.k], dx = e.x - P.x, dz = e.z - P.z, d = Math.hypot(dx, dz) || 1e-3; if (d > reach + T.r || Math.abs(e.y + T.mid - P.y - 1.1) > 2.7) continue; const c = (dx * fx + dz * fz) / d; if (c < Math.cos(half) && d > 1.1) continue;
-      const v = Math.round((BLADE.dmg + (R() * 4 - 1)) * (big ? 1.6 : 1)); e.hp -= v; e.flash = 1; n++; const ux = dx / d, uz = dz / d, k = (big ? 11 : 8) / T.mass; e.kx += ux * k; e.kz += uz * k; if (e.k !== 3 && e.st < 3) { e.st = 3; e.t = G.FOES[e.k].rest * .45; } if (e.k === 3) boss = true;
-      number(e.x, e.y + T.mid + .55, e.z, v, big); bit(2, e.x - ux * .3, e.y + T.mid, e.z - uz * .3, 0, 0, 0, .42 + R() * .2, .13); burst(e.x, e.y + T.mid, e.z, 4, ux * .4, uz * .4); if (e.hp <= 0) kill(e, ux, uz); }
+      n++; const ux = dx / d, uz = dz / d; if (e.k === 3) boss = true; F.hit(e, BLADE.dmg * (big ? 1.6 : 1), ux, uz, big ? 11 : 8, { by: 'blade', big, stun: 1 }); bit(2, e.x - ux * .3, e.y + T.mid, e.z - uz * .3, 0, 0, 0, .42 + R() * .2, .13); burst(e.x, e.y + T.mid, e.z, n > 6 ? 1 : 4, ux * .4, uz * .4); }
+    F.bladeWave(P, a, combo);
     if (n) { G.sound.play('hit', n); F.shake = Math.max(F.shake, big || boss ? .55 : .28); }
   };
   const blade = (dt, ctx) => {
@@ -102,17 +110,17 @@
     let best = null, bd = BLADE.reach + .25; const fx = -Math.sin(P.yaw), fz = -Math.cos(P.yaw);
     for (const e of E) if (!e.dead && e.born > .6) { const dx = e.x - P.x, dz = e.z - P.z, d = Math.hypot(dx, dz), c = (dx * fx + dz * fz) / (d || 1); if (d - G.FOES[e.k].r < bd && (outside || c > .50)) { bd = d - G.FOES[e.k].r; best = e; } }
     if (!best) return; if (S) combo = (combo + 1) % 3; else if (comboT > 0) combo = (combo + 1) % 3; else combo = 0;
-    const yaw = outside ? Math.atan2(-(best.x - P.x), -(best.z - P.z)) : P.yaw; F.swing = { t: 0, k: combo, yaw, done: false }; cd = BLADE.every; comboT = 1.7; if (outside) { P.face = yaw + Math.PI; P.lock = .34; } G.sound.play('slash', combo);
+    const yaw = outside ? Math.atan2(-(best.x - P.x), -(best.z - P.z)) : P.yaw; F.swing = { t: 0, k: combo, yaw, done: false }; cd = BLADE.every * (P.swim ? 1.35 : 1); comboT = 1.7; if (outside) { P.face = yaw + Math.PI; P.lock = .34; } G.sound.play('slash', combo);
   };
   const drawRibbon = ctx => { const S = F.swing; ribbon.visible = !!S && S.t < .36; if (!ribbon.visible) return; const { P, cam, outside } = ctx, k = S.k, yaw = outside ? S.yaw : P.yaw; if (outside) RU.uAt.value.set(P.x, P.y + 1.12, P.z); else RU.uAt.value.copy(cam.position).y -= .30; const half = outside ? (k === 2 ? 1.5 : 1.2) : Math.min(k === 2 ? 1.3 : 1.1, ctx.fov * .5 + (k === 2 ? .30 : .16)), R0 = outside ? 1.75 : 2.4; RU.uSl.value.set(yaw, [.62, .50, -.06][k], half, R0); RU.uSp.value.set(Math.max(0, S.t - .035), k === 1 ? 1 : -1, outside ? .30 : k === 2 ? .46 : .36, outside ? .12 : half * R0 * .34 * (k === 1 ? -1 : 1)); ribbon.material.depthTest = outside; };
 
   // ---------- being hurt ----------
   const lose = () => { F.over = true; F.hp = 0; const rec = F.T > F.best; if (rec) { F.best = F.T; try { localStorage.setItem('emek-best', String(Math.round(F.T))); } catch {} } G.sound.play('over'); F.onOver && F.onOver(rec); };
-  const wound = (v, from, P) => { F.hp -= v; F.shake = 1; $('hurt').classList.remove('go'); void $('hurt').offsetWidth; $('hurt').classList.add('go'); try { navigator.vibrate && navigator.vibrate(40); } catch {} G.sound.play('hurt'); if (from) { const d = Math.hypot(P.x - from.x, P.z - from.z) || 1; P.vx += (P.x - from.x) / d * 5; P.vz += (P.z - from.z) / d * 5; } if (F.hp <= 0 && !F.over) lose(); };
+  const wound = (v, from, P) => { F.hp -= Math.max(1, v * (1 - F.st.armor)); F.shake = 1; $('hurt').classList.remove('go'); void $('hurt').offsetWidth; $('hurt').classList.add('go'); try { navigator.vibrate && navigator.vibrate(40); } catch {} G.sound.play('hurt'); if (from) { const d = Math.hypot(P.x - from.x, P.z - from.z) || 1; P.vx += (P.x - from.x) / d * 5; P.vz += (P.z - from.z) / d * 5; } if (F.hp <= 0 && !F.over) lose(); };
 
   const clock = t => `${t / 60 | 0}:${String(t % 60 | 0).padStart(2, '0')}`; F.clock = clock; let shown = '';
-  F.start = (keep) => { E.length = 0; food.length = 0; bits.length = 0; Object.assign(F, { on: true, over: false, T: 0, hp: HP, kills: 0, air: BREATH, shake: 0, swing: null }, keep); cd = .5; combo = 0; spawnT = keep ? 1 : 3.2; bossT = Math.max(0, Math.ceil((F.T - 120) / 70)); safe = 1.5; sinceFood = 0; intro = keep ? 1 : 0; drown = 0; document.body.classList.add('fight'); };
-  F.stop = () => { F.on = F.over = false; E.length = food.length = 0; F.swing = null; document.body.classList.remove('fight'); G.drawFoes(E, 0, null, 0); ribbon.visible = false; foodSet.end(); foodShadow.end(); };
+  F.start = (keep) => { E.length = 0; food.length = 0; bits.length = 0; Object.assign(F, { on: true, over: false, T: 0, kills: 0, air: BREATH, shake: 0, swing: null }); G.arms.reset(); G.grow.reset(keep); F.hp = F.st.hpMax; if (keep) for (const k of ['T', 'kills', 'hp']) if (Number.isFinite(keep[k])) F[k] = keep[k]; cd = .5; combo = 0; spawnT = keep ? 1 : 3.2; bossT = Math.max(0, Math.ceil((F.T - 120) / 70)); eliteT = Math.max(0, Math.ceil((F.T - 75) / 42)); safe = 1.5; sinceFood = 0; intro = keep ? 1 : 0; drown = 0; document.body.classList.add('fight'); };
+  F.stop = () => { F.on = F.over = false; E.length = food.length = 0; F.swing = null; document.body.classList.remove('fight'); G.drawFoes(E, 0, null, 0); ribbon.visible = false; foodSet.end(); foodShadow.end(); G.arms.reset(); G.arms.hide(); F.gems.length = 0; F.choosing = false; $('grow').hidden = true; };
 
   // ctx: { P, cam, outside, under, q, W, H, fov }
   F.update = (dt, ctx) => {
@@ -121,16 +129,18 @@
     const { P } = ctx; ctx.hidden = P.swim && P.y < -2.1; safe -= dt;
     if (!F.over) {
       F.T += dt; if (!intro) { intro = 1; say('הם באים…'); G.sound.play('drum'); }
-      waves(dt, P, P.yaw, [96, 88, 72, 56, 42][ctx.q] || 60); blade(dt, ctx);
+      F.lite = ctx.q >= 2; waves(dt, P, P.yaw, [100, 90, 74, 58, 44][ctx.q] || 60); blade(dt, ctx); F.hp = Math.min(F.st.hpMax, F.hp + F.st.regen * dt);
       const wetHead = P.y + 1.56 < -.12; F.air = clamp(F.air + (wetHead ? -dt : dt * 6), 0, BREATH); if (F.air <= 0) { drown -= dt; if (drown <= 0) { drown = 1; wound(9, null, P); } } else drown = 0;
-      for (let i = food.length; i--;) { const f = food[i], d = Math.hypot(P.x - f.x, P.z - f.z); f.t += dt; f.rot += dt * 1.6; if (d < 2.6 && Math.abs(P.y - f.y) < 3) { f.x += (P.x - f.x) * dt * 6; f.z += (P.z - f.z) * dt * 6; } f.y = Math.max(G.terrainH(f.x, f.z), 0) + .52 + Math.sin(f.t * 2.6) * .08; if (d < .9 && Math.abs(P.y - f.y) < 2.4) { food.splice(i, 1); F.hp = Math.min(HP, F.hp + 22); G.sound.play('heal'); for (let k = 0; k < 8; k++) bit(2, P.x - Math.sin(P.yaw) * 1.4 + (R() - .5), P.y + .8 + R(), P.z - Math.cos(P.yaw) * 1.4 + (R() - .5), 0, 1.4, 0, .10 + R() * .1, .5); } }
+      for (let i = food.length; i--;) { const f = food[i], d = Math.hypot(P.x - f.x, P.z - f.z); f.t += dt; if (f.kind !== 'chest') f.rot += dt * 1.6; if (d < 2.6 * F.st.magnet && f.kind !== 'chest' && Math.abs(P.y - f.y) < 3) { f.x += (P.x - f.x) * dt * 6; f.z += (P.z - f.z) * dt * 6; } f.y = Math.max(G.terrainH(f.x, f.z), 0) + (f.kind === 'chest' ? 0 : .52 + Math.sin(f.t * 2.6) * .08); if (d < (f.kind === 'chest' ? 1.5 : .9) && Math.abs(P.y - f.y) < 2.4) { food.splice(i, 1); if (f.kind === 'chest') { G.grow.chest(); F.hp = Math.min(F.st.hpMax, F.hp + 15); } else if (f.kind === 'bell') { G.grow.gather(); say('הפעמון קורא לכל היהלומים'); G.sound.play('bell'); } else { F.hp = Math.min(F.st.hpMax, F.hp + 25); G.sound.play('heal'); } for (let k = 0; k < 8; k++) bit(2, P.x - Math.sin(P.yaw) * 1.4 + (R() - .5), P.y + .8 + R(), P.z - Math.cos(P.yaw) * 1.4 + (R() - .5), 0, 1.4, 0, .10 + R() * .1, .5); } }
     } else ctx.hidden = true;
-    G.moveFoes(E, dt, { P, hidden: ctx.hidden, fast: 1 + Math.min(.35, F.T / 900) + .08 * G.U.uNight.value, hurt: (e, v) => { if (safe > 0 || F.over) return; safe = .5; wound(v, e, P); }, slam: e => { const x = e.x + Math.sin(e.rot) * 2.4, z = e.z + Math.cos(e.rot) * 2.4; smoke(x, Math.max(G.terrainH(x, z), 0) + .1, z, 7, 1.5); if (e.d < 12) { F.shake = Math.max(F.shake, .8); G.sound.play('slam'); } } });
-    G.drawFoes(E, ctx.q, ctx.cam, ctx.fov); drawRibbon(ctx); for (const f of food) { foodSet.push(f); foodShadow.push(f); } foodSet.end(); foodShadow.end();
+    G.moveFoes(E, dt, { P, hidden: ctx.hidden, fast: 1 + Math.min(.35, F.T / 900) + .08 * G.U.uNight.value, hurt: (e, v) => { if (safe > 0 || F.over) return; safe = .5; wound(v * (e.elite ? 1.35 : 1) * (1 + Math.max(0, F.T - 150) / 330), e, P); }, slam: e => { const x = e.x + Math.sin(e.rot) * 2.4, z = e.z + Math.cos(e.rot) * 2.4; smoke(x, Math.max(G.terrainH(x, z), 0) + .1, z, 7, 1.5); if (e.d < 12) { F.shake = Math.max(F.shake, .8); G.sound.play('slam'); } } });
+    G.drawFoes(E, ctx.q, ctx.cam, ctx.fov); drawRibbon(ctx); for (const f of food) if (f.kind === 'rice') { foodSet.push(f); foodShadow.push(f); } foodSet.end(); foodShadow.end();
+    G.arms.step(dt, ctx); if (!F.over) G.grow.step(dt, P); G.arms.draw(ctx);
+    for (const e of E) if (e.elite && !e.dead && R() < dt * 16) F.spark(0, e.x + (R() - .5) * .9, e.y + .3 + R() * 1.2, e.z + (R() - .5) * .9, 0, 1.2, 0, .34, .5, '#c45cff', { sy: 1.4 });
 
     // screen
-    const s = clock(F.T) + '|' + F.kills + '|' + Math.ceil(F.hp) + '|' + (F.air < BREATH - .3 ? Math.ceil(F.air * 4) : -1);
-    if (s !== shown) { shown = s; $('time').textContent = clock(F.T); $('kills').textContent = F.kills; $('hp-fill').style.transform = `scaleX(${clamp(F.hp / HP, 0, 1)})`; $('hp').setAttribute('aria-valuenow', Math.max(0, Math.ceil(F.hp))); $('hp').classList.toggle('low', F.hp <= 30); $('air').classList.toggle('show', F.air < BREATH - .3); $('air-fill').style.transform = `scaleX(${F.air / BREATH})`; }
+    const s = clock(F.T) + '|' + F.level + '|' + Math.floor(F.xp * 4) + '|' + F.kills + '|' + F.st.hpMax + '|' + Math.ceil(F.hp) + '|' + (F.air < BREATH - .3 ? Math.ceil(F.air * 4) : -1);
+    if (s !== shown) { shown = s; $('time').textContent = clock(F.T); $('kills').textContent = F.kills; $('lvl').textContent = F.level; $('xp-fill').style.transform = `scaleX(${clamp(F.xp / F.need(F.level), 0, 1)})`; $('hp-fill').style.transform = `scaleX(${clamp(F.hp / F.st.hpMax, 0, 1)})`; $('hp').setAttribute('aria-valuemax', F.st.hpMax); $('hp').setAttribute('aria-valuenow', Math.max(0, Math.ceil(F.hp))); $('hp').classList.toggle('low', F.hp <= F.st.hpMax * .3); $('air').classList.toggle('show', F.air < BREATH - .3); $('air-fill').style.transform = `scaleX(${F.air / BREATH})`; }
     // red marks point at close enemies you cannot see
     const near = F.over ? [] : E.filter(e => !e.dead && e.d < 7.5).map(e => ({ e, a: turn(Math.atan2(-(e.x - P.x), -(e.z - P.z)) - P.yaw) })).filter(o => Math.abs(o.a) > ctx.fov * .5 + .05).sort((a, b) => a.e.d - b.e.d);
     [...$('threats').children].forEach((el, i) => { const o = near[i]; el.style.opacity = o ? (o.e.st === 1 || o.e.st === 2 ? 1 : .55) : 0; if (o) el.style.transform = `translate(-50%,-50%) rotate(${-o.a}rad) translateY(${-Math.min(ctx.W, ctx.H) * .34}px)`; });

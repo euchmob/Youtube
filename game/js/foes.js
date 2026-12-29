@@ -121,9 +121,9 @@
 
   // hp, walking speed, reach, damage, body radius, wind-up, rest, height of its middle
   const TYPES = G.FOES = [
-    { name: 'shade', make: shade, hp: 10, v: 3.5, reach: 1.95, dmg: 6, r: .50, wind: .42, rest: .75, mid: .65, s: 1.38, mass: 1, cap: 130 },
-    { name: 'umbrella', make: umbrella, hp: 19, v: 4.7, reach: 1.95, dmg: 9, r: .42, wind: .40, rest: .9, mid: 1.05, s: 1.15, mass: 1.2, cap: 60 },
-    { name: 'lantern', make: lantern, hp: 15, v: 4.0, reach: 2.0, dmg: 8, r: .42, wind: .50, rest: .9, mid: 1.35, s: 1.10, mass: .8, cap: 60 },
+    { name: 'shade', make: shade, hp: 10, v: 3.5, reach: 2.15, dmg: 6, r: .50, wind: .42, rest: .75, mid: .65, s: 1.38, mass: 1, cap: 130 },
+    { name: 'umbrella', make: umbrella, hp: 19, v: 4.7, reach: 2.15, dmg: 9, r: .42, wind: .40, rest: .9, mid: 1.05, s: 1.15, mass: 1.2, cap: 60 },
+    { name: 'lantern', make: lantern, hp: 15, v: 4.0, reach: 2.2, dmg: 8, r: .42, wind: .50, rest: .9, mid: 1.35, s: 1.10, mass: .8, cap: 60 },
     { name: 'oni', make: oni, hp: 170, v: 3.0, reach: 2.9, dmg: 24, r: .85, wind: .85, rest: 1.25, mid: 1.6, s: 1.12, mass: 7, cap: 6 },
   ];
 
@@ -165,8 +165,9 @@
       const e = E[i], T = TYPES[e.k]; e.flash = Math.max(0, e.flash - dt * 7);
       if (e.dead) { e.dead += dt; e.fade = clamp(e.dead / .55, 0, .999); e.x += e.kx * dt; e.z += e.kz * dt; e.kx *= Math.exp(-dt * 5); e.kz *= Math.exp(-dt * 5); if (e.dead > .55) e.gone = true; continue; }
       if (e.born < 1) { e.born = Math.min(1, e.born + dt / .55); e.fade = Math.max(0, .999 - e.born); }
-      const dx = P.x - e.x, dz = P.z - e.z, d = Math.hypot(dx, dz) || 1e-3, ux = dx / d, uz = dz / d, reach = T.reach * e.s / T.s, high = P.y - e.y; e.d = d; e.t += dt;
-      let v = T.v * ctx.fast, wx = ux, wz = uz, face = Math.atan2(dx, dz), rate = 7;
+      if (e.cold > 0) e.cold -= dt; const chill = e.cold > 0 ? .32 : 1, wade = e.k !== 2 && !e.st && G.terrainH(e.x, e.z) < -.5 ? .74 : 1;
+      const dx = P.x - e.x, dz = P.z - e.z, d = Math.hypot(dx, dz) || 1e-3, ux = dx / d, uz = dz / d, reach = T.reach * e.s / T.s, high = P.y - e.y; e.d = d; e.t += dt * (chill < 1 ? .55 : 1);
+      let v = T.v * ctx.fast * chill * wade, wx = ux, wz = uz, face = Math.atan2(dx, dz), rate = 7;
       if (e.st === 0) {                              // chase; wait in a loose ring when others are already striking
         const wait = busy >= 3 || ctx.hidden, ring = reach + (wait ? 1.5 : .1);
         if (d < ring) { v *= wait ? .45 : .15; wx = -uz * e.side; wz = ux * e.side; if (wait && d < ring - .6) { wx -= ux; wz -= uz; } }
@@ -183,7 +184,7 @@
       const acc = 1 - Math.exp(-dt * (e.st === 2 ? 24 : 6)), wl = Math.hypot(wx, wz) || 1; e.vx += (wx / wl * v - e.vx) * acc; e.vz += (wz / wl * v - e.vz) * acc;
       for (let j = i + 1; j < E.length; j++) { const o = E[j]; if (o.dead) continue; const ax = e.x - o.x, az = e.z - o.z, m = (T.r + TYPES[o.k].r) * 1.25, q = ax * ax + az * az; if (q < m * m && q > 1e-5) { const l = Math.sqrt(q), f = (m - l) / l * .5 * Math.min(1, dt * 14), w = T.mass / (T.mass + TYPES[o.k].mass); e.x += ax * f * 2 * (1 - w); e.z += az * f * 2 * (1 - w); o.x -= ax * f * 2 * w; o.z -= az * f * 2 * w; } }
       e.x += (e.vx + e.kx) * dt; e.z += (e.vz + e.kz) * dt; const kd = Math.exp(-dt * 6); e.kx *= kd; e.kz *= kd;
-      const min = e.k === 3 ? 2.1 : 1.65; if (d < min && !ctx.hidden) { e.x -= ux * (min - d); e.z -= uz * (min - d); }
+      const min = (e.k === 3 ? 2.3 : 2.0) + (e.elite ? .5 : 0); if (d < min && !ctx.hidden) { e.x -= ux * (min - d); e.z -= uz * (min - d); }
       if (e.k !== 2) G.pushOut(e, T.r, e.y);
       if (rate) e.rot += turn(face - e.rot) * (1 - Math.exp(-dt * rate));
 

@@ -179,7 +179,7 @@
         set('handR', s.armed && !s.swim ? -.35 : 0, 0, 0, k);
         if (s.swing) {                              // cut: twist the chest and carry the sword arm across
           const S = s.swing, T = S.t, a = S.k === 1 ? -1 : 1, go = G.smooth(.05, .17, T), w = G.smooth(0, .06, T) * (1 - G.smooth(.27, .46, T)), mixTo = (n, x, y, z) => { const c = cur[n]; B[n].rotation.set(G.lerp(c[0], x, w), G.lerp(c[1], y, w), G.lerp(c[2], z, w)); };
-          const tw = G.lerp(-.95, .95, go) * a * (S.k === 2 ? 1.35 : 1); mixTo('torso', .16, tw, 0); mixTo('neck', 0, -tw * .6, 0); mixTo('armR', S.k === 2 ? -1.45 : G.lerp(-2.1, -1.0, a > 0 ? go : 1 - go), 0, -.10); mixTo('foreR', -.25, 0, 0); mixTo('handR', -.95, 0, 0); mixTo('armL', .55, 0, .55);
+          const tw = G.lerp(-.95, .95, go) * a * (S.k === 2 ? 1.35 : 1); if (s.swim) { mixTo('torso', 0, tw * .5, 0); mixTo('armR', -2.35, 0, G.lerp(-1.25, .55, a > 0 ? go : 1 - go)); mixTo('foreR', -.15, 0, 0); mixTo('handR', -.7, 0, 0); } else { mixTo('torso', .16, tw, 0); mixTo('neck', 0, -tw * .6, 0); mixTo('armR', S.k === 2 ? -1.45 : G.lerp(-2.1, -1.0, a > 0 ? go : 1 - go), 0, -.10); mixTo('foreR', -.25, 0, 0); mixTo('handR', -.95, 0, 0); mixTo('armL', .55, 0, .55); }
         }
         body.rotation.x = bodyPitch; body.position.y = bodyY; body.position.z = -Math.sin(bodyPitch) * .75;
         root.updateMatrixWorld(true); stepScarf(Math.min(dt, .033), s.swim && G.U.uPlayer.value.y < -1.2);
@@ -211,7 +211,7 @@
       let blade; if (s > 0) { blade = new THREE.Object3D(); hand.add(blade); const k = katana(), q = k.build(); q.applyMatrix4(mx(.010, -.012, -.092)); for (const m of [fpM, fpLine]) { const o = new THREE.Mesh(q, m); o.layers.set(3); o.frustumCulled = false; blade.add(o); } }
       return { arm, hand, blade, open: mkHand(.13), fist: mkHand(.98), s, x: 0, y: 0, z: 0, rx: 0, ry: 0, rz: 0 };
     };
-    const arms = [mkArm(1), mkArm(-1)]; let swimK = 0, airK = 0, armK = 0;
+    const arms = [mkArm(1), mkArm(-1)]; const base = [0, 0, 0, 0, 0, 0, 0], clampTo = (a, b, d) => a + G.clamp(b - a, -d, d); let swimK = 0, airK = 0, armK = 0;
     G.hands = {
       rig,
       pose(s, cam, dt, narrow, lift) {
@@ -230,16 +230,18 @@
           a.x += (x - a.x) * k; a.y += (y - a.y) * k; a.z += (z - a.z) * k; a.rx += (rx - a.rx) * k; a.ry += (ry - a.ry) * k; a.rz += (rz - a.rz) * k;
           a.arm.position.set(a.x, a.y, a.z); a.arm.rotation.set(a.rx, a.ry, a.rz, 'YXZ'); a.hand.rotation.x = -.12 - .15 * run + swimK * .05;
           a.open.visible = swimK > .5; a.fist.visible = !a.open.visible;
+          if (q < 0 && s.cast > 0 && !s.swim) { const c = Math.sin(s.cast * Math.PI); a.arm.position.x += .02 * c * narrow; a.arm.position.y += .075 * c; a.arm.position.z -= .05 * c; a.arm.rotation.x += .20 * c; a.arm.rotation.z += .6 * c; a.open.visible = c > .35; a.fist.visible = !a.open.visible; }
           if (a.blade) {
-            a.blade.visible = !!s.armed; armK += ((s.armed ? 1 : 0) - armK) * k; if (armK < .01) continue;
-            if (s.armed) { a.open.visible = false; a.fist.visible = true; }
+            // In the water the sword rests in its sheath and both hands swim; it comes out only for the cut itself.
+            const hold = s.armed && !s.swim, cut = s.armed && s.swing && s.swing.t < .34; armK = clampTo(armK, hold ? 1 : 0, dt * 3.4); const dip = Math.sin(armK * Math.PI) * .22;
+            a.blade.visible = armK > .5 || !!cut; if (a.blade.visible) { a.open.visible = false; a.fist.visible = true; } if (armK < .01 && !cut) { a.hand.rotation.y = 0; continue; }
             const sway = Math.sin(t * 1.7) * .004, bobY = A * Math.abs(sw) * .018, rest = [.205 * narrow + .012, lift + .062 + sway + bobY, -.175 - A * sw * .03, .17 + A * .05 * sw + airK * .1, .06, -1.22, -1.08];
-            let v = rest; const S = s.swing;
+            rest.forEach((r, i) => { base[i] = G.lerp([a.x, a.y, a.z, a.rx, a.ry, a.rz, 0][i], r, armK); }); base[1] -= dip; let v = base; const S = s.swing;
             if (S) {
               const n = .55 + narrow * .45, KF = [[[.20 * n, lift + .20, -.10, .80, -.50, -.85, -.70], [-.02, lift + .02, -.24, .02, .80, -1.75, -1.50]], [[-.03, lift + .01, -.20, -.02, .85, -.75, -1.40], [.22 * n, lift + .17, -.16, .62, -.45, -1.20, -1.25]], [[.25 * n, lift + .09, -.12, .32, -.85, -1.35, -1.15], [-.06, lift + .07, -.24, .16, 1.02, -1.60, -1.52]]][S.k];
-              const T = S.t, w = G.smooth(0, .055, T) * (1 - G.smooth(.26, .45, T)), go = 1 - Math.pow(1 - G.clamp((T - .045) / .12, 0, 1), 2.2); v = rest.map((r, i) => G.lerp(r, G.lerp(KF[0][i], KF[1][i], go), w));
+              const T = S.t, w = G.smooth(0, .055, T) * (1 - G.smooth(.26, .45, T)), go = 1 - Math.pow(1 - G.clamp((T - .045) / .12, 0, 1), 2.2); v = base.map((r, i) => G.lerp(r, G.lerp(KF[0][i], KF[1][i], go), w));
             }
-            a.arm.position.set(G.lerp(a.x, v[0], armK), G.lerp(a.y, v[1], armK), G.lerp(a.z, v[2], armK)); a.arm.rotation.set(G.lerp(a.rx, v[3], armK), G.lerp(a.ry, v[4], armK), G.lerp(a.rz, v[5], armK), 'YXZ'); a.hand.rotation.y = v[6] * armK;
+            a.arm.position.set(v[0], v[1], v[2]); a.arm.rotation.set(v[3], v[4], v[5], 'YXZ'); a.hand.rotation.y = v[6];
           }
         }
         rig.updateMatrixWorld(true);
