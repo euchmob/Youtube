@@ -59,7 +59,7 @@ export function mk(o = {}) {
     uEmit: { value: o.emit ? new THREE.Color(o.emit).multiplyScalar(o.emitK ?? 1) : new THREE.Color(0, 0, 0) }, uCover: { value: new THREE.Color(o.cover || '#000') }, uCovK: { value: o.coverK ?? .5 }, uFade: { value: 1 }, uHit: { value: new THREE.Vector4(1, .3, .2, 0) }, ...(o.uniforms || {}),
   };
   if (o.map) D.USE_CMAP = 1; if (o.nmap) D.USE_NMAP = 1; if (o.emap) D.USE_EMAP = 1; if (o.mmap) D.USE_MMAP = 1; if (o.emit) D.USE_EMIT = 1; if (o.vcol) D.USE_VC = 1; if (o.cover) D.USE_COVER = 1;
-  if (o.alpha) D.USE_ALPHA = Number(o.alpha).toFixed(2); if (o.wind) D.USE_WIND = 1; if (o.bakedSun !== false) D.USE_BAKED = 1; if (o.fade) D.USE_FADE = 1; if (o.char) D.IS_CHAR = 1; if (o.nofog) D.NO_FOG = 1; if (o.box) D.USE_BOX = 1; if (o.unlit) D.UNLIT = 1;
+  if (o.alpha) D.USE_ALPHA = Number(o.alpha).toFixed(2); if (o.wind) D.USE_WIND = 1; if (o.bakedSun !== false) D.USE_BAKED = 1; if (o.fade) D.USE_FADE = 1; if (o.char) D.IS_CHAR = 1; if (o.nofog) D.NO_FOG = 1; if (o.box) D.USE_BOX = 1; if (o.unlit) D.UNLIT = 1; if (o.tri) D.USE_TRI = 1; if (o.keepN) D.KEEP_N = 1;
   Object.assign(D, o.defines || {});
   const vert = /* glsl */`
     #include <common>
@@ -111,7 +111,11 @@ export function mk(o = {}) {
     ${o.fpars || ''}
     void main(){
       vec4 tx=vec4(1.);
-      #ifdef USE_CMAP
+      vec3 n0=normalize(vN);
+      #ifdef USE_TRI
+        vec3 tw=pow(abs(n0),vec3(5.)); tw/=tw.x+tw.y+tw.z; vec3 tp=vW*uPar.z;
+        tx=texture2D(uMap,tp.zy)*tw.x+texture2D(uMap,tp.xz)*tw.y+texture2D(uMap,tp.xy)*tw.z;
+      #elif defined(USE_CMAP)
         tx=texture2D(uMap,vUv);
       #endif
       #ifdef USE_ALPHA
@@ -120,9 +124,14 @@ export function mk(o = {}) {
       #ifdef USE_FADE
         { vec2 q=floor(gl_FragCoord.xy); float dz=fract(52.9829189*fract(dot(q,vec2(.06711056,.00583715)))); if(dz>uFade) discard; }
       #endif
-      vec3 alb=tx.rgb*uTint*vI; float rough=uPar.x, metal=uPar.y, ao=vC.r; vec3 n=normalize(vN); if(!gl_FrontFacing) n=-n;
+      vec3 alb=tx.rgb*uTint*vI; float rough=uPar.x, metal=uPar.y, ao=vC.r; vec3 n=n0;
+      #ifndef KEEP_N
+        if(!gl_FrontFacing) n=-n;
+      #endif
       vec3 v=cameraPosition-vW; float dist=length(v); v/=dist;
-      #ifdef USE_NMAP
+      #ifdef USE_TRI
+        { vec3 a=texture2D(uNmap,tp.zy).rgb,b=texture2D(uNmap,tp.xz).rgb,c0=texture2D(uNmap,tp.xy).rgb; vec3 d=vec3(0.,a.y*2.-1.,a.x*2.-1.)*tw.x+vec3(b.x*2.-1.,0.,b.y*2.-1.)*tw.y+vec3(c0.x*2.-1.,c0.y*2.-1.,0.)*tw.z; n=normalize(n+d*1.1); rough*=a.z*tw.x+b.z*tw.y+c0.z*tw.z; }
+      #elif defined(USE_NMAP)
         vec4 nt=texture2D(uNmap,vUv); vec2 nx=(nt.xy*2.-1.); vec3 q0=dFdx(vW),q1=dFdy(vW); vec2 s0=dFdx(vUv),s1=dFdy(vUv); vec3 N=n; vec3 q1p=cross(q1,N),q0p=cross(N,q0); vec3 T=q1p*s0.x+q0p*s1.x,B=q1p*s0.y+q0p*s1.y; float dt=max(dot(T,T),dot(B,B)); float sc=dt==0.?0.:inversesqrt(dt); n=normalize(T*(nx.x*sc)+B*(nx.y*sc)+N*sqrt(max(1.-dot(nx,nx),.05))); rough*=nt.b;
       #endif
       #ifdef USE_MMAP
