@@ -43,7 +43,7 @@ export class UI {
   speech(name, t, s) { this.subE.innerHTML = `${name ? `<b>${name}</b>` : ''}${t}`; this.subE.classList.toggle('top', !!this.bossF || this.h.classList.contains('off')); this.subE.classList.add('on'); clearTimeout(this.suT); if (s !== 0) this.suT = setTimeout(() => this.subE.classList.remove('on'), (s || Math.max(2.6, 1.3 + t.length * .062)) * 1000); }
   hush() { this.subE.classList.remove('on'); }
   region(id, quiet) { const d = this.G.save.d, first = !d.map[id]; if (id !== 'rv') d.map[id] = 1; if (quiet && !first || !REGIONS[id]) return; const [n, s] = REGIONS[id]; this.title(n, s); }
-  title(n, s = '') { const e = this.regE; e.innerHTML = `<h2>${n}</h2><i class="orn"></i><p>${s}</p>`; e.classList.remove('on'); void e.offsetWidth; e.classList.add('on'); }
+  title(n, s = '') { this.ttl = 4.4; const e = this.regE; e.innerHTML = `<h2>${n}</h2><i class="orn"></i><p>${s}</p>`; e.classList.remove('on'); void e.offsetWidth; e.classList.add('on'); }
   /** things picked up, one card after another */
   got(L) { for (const w of L) this.gq.push(w); this.gotNext(); }
   gotNext() { while (this.gq.length && this.shown < 3) { const w = this.gq.shift(); this.shown++; const e = el('div', 'got', `<span>${face(w)}</span><span><b>${w.n}${w.q > 1 ? (w.kind === 'g' ? ' ' + num(w.q) : ' ×' + w.q) : ''}</b>${w.d ? `<small>${w.d}</small>` : ''}</span>`, this.gotE); const big = 'watpsm'.includes(w.kind); this.G?.au.play(big ? 'found' : 'pickup', big ? .8 : .5); setTimeout(() => { e.classList.add('out'); setTimeout(() => { e.remove(); this.shown--; this.gotNext(); }, 380); }, big ? 5200 : 3000); } }
@@ -56,7 +56,7 @@ export class UI {
   quest(t) { if (t === this.qT) return; this.qT = t; if (t) this.qE.innerHTML = `<b>היעד</b>${t}`; this.qE.classList.toggle('on', !!t); }
   // ---- each frame
   tx(e, v) { v = Math.round(v * 1000) / 1000; if (e._v !== v) { e._v = v; e.style.transform = `scaleX(${v})`; } }
-  update(dt) {
+  update(dt) { if (this.ttl > 0) this.ttl -= dt;
     const G = this.G, P = G?.pl; this.t += dt; if (!P || !this.on) return; const B = this.b, S = (o, v) => { v = clamp(v); o.v = v; o.l = v > o.l ? v : (o.w > 0 ? (o.w -= dt, o.l) : Math.max(v, o.l - dt * .55)); if (v < o.pv - .004) o.w = .45; o.pv = v; this.tx(o.fl, v); this.tx(o.lag, o.l); }; S(B.hp, P.hp / P.hpMax); S(B.fp, P.fp / P.fpMax); S(B.st, P.stam / P.stMax); const low = P.hp < P.hpMax * .28 && !P.dead; if (low !== this.lw) { this.lw = low; this.barsE.classList.toggle('low', low); } const sk = G.save.d.sparks; if (sk !== this.spkN) { this.spkN = sk; this.spk.children[1].textContent = num(sk); }
     if ((this.ta = (this.ta || 0) - dt) <= 0) { this.ta = .12; this.slow(G, P); } const b = this.bossF; if (b) { const o = this.bo, v = clamp(b.hp / b.hpMax); o.l = v > o.l ? v : Math.max(v, o.nt > 1 ? o.l : o.l - dt * .3); this.tx(this.boF ||= this.boE.querySelector('.fl'), v); this.tx(this.boL ||= this.boE.querySelector('.lag'), o.l); if (o.nt > 0 && (o.nt -= dt) <= 0) this.boE.children[1].classList.remove('on'); }
     this.foes(G, P, dt); const ch = P.st === 'draw' ? clamp(P.dk ?? P.charge ?? 0) : clamp(P.charge || 0); this.ringK(ch); const am = P.st === 'draw' || P.streaming; if (am !== this.am) { this.am = am; this.aimE.style.opacity = am && !P.lock ? 1 : 0; }
