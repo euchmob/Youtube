@@ -94,7 +94,7 @@ def sfx():
     s=t['6'];f('zap1',s,-12,ofs=1.4,dur=.5);f('boom',s+.50,-5);f('squish2',s+.50,-4);f('bone1',s+.56,-3);f('rope1',s+.80,-6);f('zap2',s+.55,-14,dur=1.5,fo=.4)
     s=t['7'];f('night',s,-20,dur=2.7,fo=.3);f('snore1',s,-6,dur=1.6,fo=.05);f('transform-inflate',s+.9,-19);f('bubpop',s+1.62,-2);f('swish-hard',s+1.62,-14);f('gasp2',s+1.72,-5)
     s=t['8'];f('sheet1',s-.05,-9);f('slap',s+.04,-12)
-    s=t['8b'];f('night',s,-13,dur=.8,fo=.05);f('light',s+.12,-1);f('light',s+.40,-5,pan=-.5);f('light',s+.50,-4,pan=.5);f('dog',s+.18,-7,dur=1.2,fo=.4)
+    s=t['8b'];f('night',s,-13,dur=1.05,fo=.2);f('light',s+.12,-1);f('light',s+.40,-5,pan=-.5);f('light',s+.50,-4,pan=.5);f('dog',s+.18,-7,dur=1.2,fo=.4)
     if __import__('os').path.exists('scream.wav'):   # צרחה אמיתית: בחדר, ואז עמומה מבחוץ כשרואים את הבית
         x=load('scream.wav');x=x/np.abs(x).max();i=max(0,np.argmax(np.abs(x).max(1)>.08)-240);x=x[i:];c=t['8b'];a=.16;L=NF['8b']/FPS+a-.04;lp=sosfilt(butter(3,1900,'low',fs=SR,output='sos'),x,axis=0);y=lp.copy()
         for d_,g_ in((.031,.35),(.057,.25),(.089,.18)):q=int(d_*SR);y[q:]+=lp[:-q]*g_
@@ -107,8 +107,9 @@ def sfx():
     w=fx('feet');cy=1/.78/2
     for i in range(5):
         if s+i*cy<t['12']-.05:put(b,w,s+.02+i*cy,-7,ofs=.05+(i%3)*.6,dur=.32,fo=.12)
-    s=t['12'];f('rock1',s+.08,0);f('bone2',s+.10,-8);f('gravel',s+.30,-5,dur=1.,fo=.3)
+    s=t['12'];f('rock1',s+.08,-8);f('bone2',s+.10,-14);f('gravel',s+.30,-14,dur=1.,fo=.3)
     s=t['13'];f('vinyl',s,-7);f('gasp2',s+.06,-7);f('swish-hard',s+.40,-14)
+    if __import__('os').path.exists('scream2.wav'):x=load('scream2.wav');put(b,x/np.abs(x).max(),s+.42,SCR+1,dur=NF['13']/FPS-.43,fo=.02)   # צרחת הסיום נחתכת עם הסרטון
     return b
 if __name__=='__main__':
     m,s=music(),sfx();sf.write('mu.wav',m,SR,subtype='FLOAT');sf.write('fx.wav',s,SR,subtype='FLOAT');print(DUR,'mu',np.abs(m).max().round(2),'fx',np.abs(s).max().round(2),{k:round(v,2) for k,v in T0.items()})
