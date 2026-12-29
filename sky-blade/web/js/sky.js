@@ -10,6 +10,8 @@ export const ATMOS = {
   r3: { name: 'יער הגחלים', fill: [0.09, 0.07, 0.065], sky: 'r3', gain: 2.6, sun: [3.7, 1.9, .95], ambT: [.40, .30, .36], ambB: [.27, .16, .12], fog: [.0021, .009, 40, .95], fogTint: [.88, .74, .70], disc: [17, 2.6, 1], exp: 1.0, sat: .98, con: 1.06, tint: [1.0, .98, .98], shaft: .5, bloom: .7, wind: 1.3, motes: 'ember' },
   r4: { name: 'פסגות הדממה', fill: [0.12, 0.16, 0.21], sky: 'r4', gain: 1.3, sun: [.98, 1.22, 1.65], ambT: [.2, .34, .5], ambB: [.13, .19, .28], fog: [.0017, .006, 120, .93], fogTint: [.85, .95, 1.05], disc: [30, 1.7, 2], exp: 1.3, sat: 1.05, con: 1.07, tint: [.96, 1, 1.05], shaft: .35, bloom: .8, wind: 1.6, motes: 'snow', aurora: 1 },
   r5: { name: 'עיר הלהב', fill: [0.04, 0.04, 0.04], sky: 'r5', gain: 2.7, sun: [4.4, 3.3, 1.95], ambT: [.46, .5, .56], ambB: [.36, .29, .19], fog: [.0011, .012, 120, .9], fogTint: [1, .95, .85], disc: [23, 1.6, 1], exp: .84, sat: 1.05, con: 1.05, tint: [1.02, 1, .95], shaft: .5, bloom: .6, wind: .8, motes: 'gold' },
+  ed: { name: 'השחר', fill: [0.07, 0.06, 0.06], sky: 'ed', gain: 2.5, sun: [4.5, 2.7, 1.75], ambT: [.42, .44, .60], ambB: [.33, .25, .22], fog: [.00115, .010, 26, .92], fogTint: [1, .90, .84], disc: [8.5, 1.8, 1], exp: .92, sat: 1.1, con: 1.05, tint: [1.02, .99, .98], shaft: .5, bloom: .6, wind: .9, motes: 'bless' },
+  en: { name: 'הלילה', fill: [0.13, 0.16, 0.22], sky: 'en', gain: 1.45, sun: [.92, 1.08, 1.5], ambT: [.17, .25, .42], ambB: [.09, .12, .19], fog: [.0013, .011, 26, .9], fogTint: [.9, .96, 1.05], disc: [38, 2.5, 2], exp: 1.32, sat: 1.06, con: 1.06, tint: [.97, 1, 1.04], shaft: .4, bloom: .85, wind: .6, motes: 'firefly' },
   rv: { name: 'הריק', fill: [0.15, 0.14, 0.24], sky: 'rv', gain: 3, sun: [1.1, .95, .85], ambT: [.13, .13, .24], ambB: [.05, .045, .08], fog: [.0035, .03, 0, .9], fogTint: [1, 1, 1], disc: [27, 0, 0], exp: 1.15, sat: 1.1, con: 1.1, tint: [1, .98, 1.04], shaft: .9, bloom: .95, wind: .4, motes: 'star' },
 };
 const C3 = a => new THREE.Color(a[0], a[1], a[2]);
@@ -37,8 +39,11 @@ export class Sky {
     });
     const s = this.mesh = new THREE.Mesh(new THREE.SphereGeometry(100, 40, 24), m); s.frustumCulled = false; s.renderOrder = 50; s.layers.enable(3); gfx.scene.add(s);
   }
+  /** after the story ends, one sky covers every land */
+  atm(id) { return ATMOS[this.mood && id !== 'rv' ? this.mood : id]; }
+  setMood(m, id = this.id, secs = 0) { this.mood = m; this.want = null; return this.set(id, secs); }
   async loadSky(id) {
-    const a = ATMOS[id]; if (this.tex[a.sky]) return this.tex[a.sky];
+    const a = this.atm(id); if (this.tex[a.sky]) return this.tex[a.sky];
     return this.tex[a.sky] = getTex(`assets/sky/${a.sky}.webp`, { srgb: true, clampT: true, aniso: 1 }).then(t => {
       const w = this.g.q.sky; if (t.image.width > w) { const c = document.createElement('canvas'); c.width = w; c.height = Math.round(t.image.height * w / t.image.width); c.getContext('2d').drawImage(t.image, 0, 0, c.width, c.height); t.image = c; t.needsUpdate = true; }
       this.g.r.initTexture(t); return t;
@@ -46,7 +51,7 @@ export class Sky {
   }
   /** cross-fade to a region. secs = 0 switches at once */
   async set(id, secs = 5) {
-    if (this.want === id) return; this.want = id; const tex = await this.loadSky(id); if (this.want !== id) return; const a = ATMOS[id];
+    if (this.want === id) return; this.want = id; const tex = await this.loadSky(id); if (this.want !== id) return; const a = this.atm(id);
     if (!this.cur || secs <= 0) { this.snap(a, tex); this.id = id; return; }
     if (this.next) this.snap(this.next.a, this.next.tex);
     this.from = this.state(); this.next = { a, tex, id }; U.uSkyB.value = tex; U.uSkyGain.value.y = a.gain; this.t = 0; this.secs = secs; this.id = id;

@@ -221,6 +221,14 @@ if 'rv' in WHICH:  # inside Night: faint nebula and an eclipsed star
     fl = ndi.zoom(rr, 720/64, order=3, mode='grid-wrap', grid_mode=True)[((th/(2*np.pi)+.5)*719).astype(int) % 720]; fl2 = ndi.zoom(rr2, 2000/200, order=3, mode='grid-wrap', grid_mode=True)[((th/(2*np.pi)+.5)*1999).astype(int) % 2000]; flare = np.clip(fl*.8+fl2*.4, 0, 1.3)**2
     R = .15; g = np.maximum(ang-R, 0); cor = np.exp(-g/.03)*1.5+np.exp(-g/.15)*.62*flare+np.exp(-g/.42)*.10; a = a+st*.9*(1-np.exp(-g/.1))[..., None]; a = np.where(ang[..., None] < R, .002, a+cor[..., None]*V(1.0, .84, .66)*1.1)
     a = a+np.exp(-((ang-R)/.0045)**2)[..., None]*V(6, 5, 3.8)*(.35+.65*np.clip(np.cos(th-.9), 0, 1)[..., None]); a = a+np.exp(-np.maximum(DY, 0)*8)[..., None]*V(.022, .02, .05); enc('rv', a, 3.); print('rv', round(time.time()-t0, 1))
+if 'ed' in WHICH:  # the first real sunrise (ending)
+    sky('ed', math.radians(7), [(0, V(1.3, .60, .34)), (.05, V(1.08, .60, .45)), (.14, V(.74, .57, .60)), (.34, V(.33, .47, .70)), (1, V(.10, .23, .50))], [(.7, (1.1, .40, .16)), (.2, (2.4, 1.15, .5)), (.04, (11, 7, 3.6))],
+        C(1.7, 4.0, .45, 20., .12, .42, .3, 61, 17, .045, 1.4), (4.0, 1.75, .95), (.42, .42, .64), (.46, .26, .29), 42., .04, (2.8, 1.35, .7), 4., cir=((21, 8., .03, .9, .72), (2.3, 1.05, .72), .85))
+if 'en' in WHICH:  # the night that came back (ending)
+    st = stars(34, 15000, .03, 2.8); mw = np.clip(fbm2d(38, 6, 3, 7, .58)*2.7-.85, 0, 1); d2 = np.clip(fbm2d(39, 9, 5, 6)*3-1.2, 0, 1)
+    b = (DY*.45-DX*.7+DZ*.42-.30); band = np.exp(-(b/.20)**2); ex = st+(band*mw*(1-d2*.8*np.exp(-(b/.07)**2)))[..., None]*V(.15, .145, .25)*.9
+    sky('en', math.radians(38), [(0, V(.085, .12, .20)), (.05, V(.055, .085, .175)), (.2, V(.026, .046, .122)), (.5, V(.012, .024, .08)), (1, V(.007, .014, .054))], [(.5, (.035, .05, .09)), (.12, (.17, .21, .3)), (.03, (.6, .7, .85))],
+        C(1.3, 2.4, .33, 14., .14, .45, .4, 40, 77, .06, 1.3), (.55, .66, .92), (.022, .04, .1), (.02, .028, .06), 36., .008, (.4, .5, .8), 1.4, ex)
 if PREV != '-':
     rows = []
     for n, (g, s) in SKY.items():

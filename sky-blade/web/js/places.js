@@ -32,7 +32,7 @@ export const CHESTS = {
   start: [-46.5, 714, .9, ['stone1:1', 'bomb:2', 'G:120']], shrineW: [-191, 639, 0, ['W:spear', 'stone1:1']], camp: [-120, 497, N, ['stone1:3', 'T:edge', 'G:300']], hut: [243, 674, N, ['A:wanderer', 'bomb:3']], watch: [184, 466, W, ['W:bow', 'T:crow']], church: [82.5, 505.4, 0, ['T:heart', 'seed']], castle: [33, 299, W, ['W:halberd', 'stone1:2']], ward: [-31, 299.5, E, ['P:bolt', 'S:s_kite']], ring: [-37, 236, E, ['seed', 'stone2:1'], 'roam'], beach: [-140, 668, .5, ['tear', 'G:400']],
   village: [-466, 158, 1.2, ['W:scythe', 'stone2:2']], isle: [-419, -120.5, .2, ['W:ghostblade', 'S:s_moon']], plaza: [-566, -29, .8, ['T:tide', 'seed'], 'twins'], nave: [-612, -150, E, ['stone2:3', 'T:bell']], altar: [-600, -203.5, 0, ['A:moon', 'tear'], 'sahar'], lakenorth: [-436, -214, .3, ['stone2:2', 'G:1200']], westshore: [-663, 60, E, ['A:star', 'seed']],
   cult: [468, 126, -2.4, ['P:fireball', 'stone2:3']], ash: [505, 24, .8, ['tear', 'stone2:2'], 'treant'], fort: [452, -137, -.4, ['A:ember', 'P:ground']], fort2: [421, -137, 1.4, ['stone3:1', 'G:1500']], caldera: [640, -196, -1.6, ['seed', 'stone3:2'], 'dragon'],
-  monk: [-190, -544, .5, ['P:vow', 'T:owl']], ice: [221, -573, -2.2, ['A:wolf', 'seed'], 'iceguard'], throne: [0, -712, 0, ['stone3:3', 'tear'], 'eitan'], bridge: [9, -354, N, ['stone4:1', 'G:4000'], 'golem'], pass: [-300, -500, .4, ['stone3:2', 'S:s_tower']],
+  monk: [-190, -544, .5, ['P:vow', 'T:owl']], ice: [221, -573, -2.2, ['A:wolf', 'seed'], 'iceguard'], throne: [0, -712, 0, ['stone3:3', 'tear'], 'eitan'], bridge: [9, -354, N, ['stone4:1', 'G:4000'], 'golem'], pass: [-300, -500, .4, ['stone3:2', 'G:2600']],
   city1: [-121, -70, 1.2, ['W:dawnblade', 'stone3:2']], city2: [121, -70, -1.2, ['A:dawn', 'stone3:2']], city3: [0, -168, 0, ['T:sun', 'stone4:1']], city4: [74, 84, -2.4, ['seed', 'G:6000']],
 };
 /** glowing finds on the ground: [x, z, what] */
@@ -64,8 +64,8 @@ export const ECHOES = {
 /** boss id: when it starts, what it leaves */
 export const BOSS = {
   roam: { main: 1, title: 'האביר הכורע', drop: ['tear'] }, sahar: { main: 1, title: 'רקדנית הירח', drop: ['tear'] }, dragon: { main: 1, title: 'בולע הרסיס', drop: ['tear'] }, eitan: { main: 1, title: 'הענק הישן', drop: ['horn', 'seed'] }, king: { main: 1, title: 'המלך שעצר את השקיעה', drop: ['stone4:1'] }, layla: { main: 1, title: 'הלילה הרעבה', drop: [], call: 1 },
-  moonwolf: { title: 'מי ששומרת על המעגל', drop: ['T:blood', 'stone1:2'] }, golem: { title: 'מי שנבנה כדי לא לתת לעבור', drop: ['stone3:2', 'seed'] }, twins: { title: 'שני אחים, שבועה אחת', drop: ['W:twinblade', 'stone2:1'] }, treant: { title: 'העץ שלא שמע שהשריפה נגמרה', drop: ['T:ember', 'seed'] }, iceguard: { title: 'מי ששכח על מה הוא שומר', drop: ['T:turtle', 'stone3:1'] }, shadow: { title: 'מי שהיית בלי עדים', drop: ['W:katana', 'stone2:2'] },
-  rider: { title: 'הולך בעקבות היום האחרון', drop: ['S:s_tower', 'stone2:1', 'T:stone'], spot: [-96, 566], r: 24, far: 95 },
+  moonwolf: { title: 'מי ששומרת על המעגל', drop: ['W:fang', 'T:blood', 'stone1:2'] }, golem: { title: 'מי שנבנה כדי לא לתת לעבור', drop: ['stone3:2', 'seed'] }, twins: { title: 'שני אחים, שבועה אחת', drop: ['W:twinblade', 'stone2:1'] }, treant: { title: 'העץ שלא שמע שהשריפה נגמרה', drop: ['T:ember', 'seed'] }, iceguard: { title: 'מי ששכח על מה הוא שומר', drop: ['T:turtle', 'stone3:1'] }, shadow: { title: 'מי שהיית בלי עדים', drop: ['W:katana', 'stone2:2'] },
+  rider: { title: 'הולך בעקבות היום האחרון', drop: ['S:s_tower', 'stone2:1', 'bomb:4'], spot: [-96, 566], r: 24, far: 95 },
 };
 /** which bodies each land needs, so they can be loaded ahead and let go afterwards */
 export const CAST = { r1: ['hollow_a', 'hollow_b', 'guard', '~wolf'], r2: ['drowned', 'acolyte'], r3: ['cultist', 'ember_m', '~hound'], r4: ['wolf_m', '~snowwolf', 'troll'], r5: ['sentinel'] };
