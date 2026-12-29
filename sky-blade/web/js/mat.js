@@ -48,7 +48,7 @@ vec3 lit(vec3 alb,vec3 n,vec3 v,vec3 w,float rough,float metal,float ao,float sh
     e=max(e,mix(uAmbB*.55,uAmbT*.85,smoothstep(-.5,.5,r.y))); am*=1.2;
   #endif
   c+=dif*am*ao+e*envB(f0,rough,nv)*ao*mix(.55,1.,sh);
-  for(int i=0;i<4;i++){ vec3 l=uPL[i].xyz-w; float q=dot(l,l)*uPL[i].w; if(q<1.){ float at=(1.-q)*(1.-q)/(1.+q*14.); vec3 ld=normalize(l); float k=max(dot(n,ld)*.8+.2,0.); c+=dif*uPC[i]*at*k; vec3 hh=normalize(ld+v); float s2=max(dot(n,hh),0.); c+=uPC[i]*f0*at*pow(s2,mix(90.,8.,rough))*mix(3.,.5,rough); } }
+  vec3 pl=vec3(0.); for(int i=0;i<4;i++){ vec3 l=uPL[i].xyz-w; float q=dot(l,l)*uPL[i].w; if(q<1.){ float at=(1.-q)*(1.-q)/(1.+q*14.); vec3 ld=normalize(l); float k=max(dot(n,ld)*.8+.2,0.); pl+=dif*uPC[i]*at*k; vec3 hh=normalize(ld+v); float s2=max(dot(n,hh),0.); pl+=uPC[i]*f0*at*pow(s2,mix(90.,8.,rough))*mix(3.,.5,rough); } } c+=pl/(1.+.55*max(pl.r,max(pl.g,pl.b)));
   return c;
 }`;
 let id = 0;
