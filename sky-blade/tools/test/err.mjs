@@ -1,0 +1,2 @@
+// prints console output and errors of a page: node tools/test/err.mjs "dev.html?m=char&..." [seconds]
+import { open } from './shot.mjs'; const { s, b, p, url } = await open({ dpr: 1 }); await p.goto(url + process.argv[2]); await p.waitForFunction('window.ready||(window.__err&&window.__err.length)', null, { timeout: (+process.argv[3] || 40) * 1000 }).catch(() => console.log('timeout')); console.log(await p.evaluate('JSON.stringify(window.__err)')); await b.close(); s.close();
