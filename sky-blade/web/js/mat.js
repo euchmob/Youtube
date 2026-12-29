@@ -43,7 +43,7 @@ vec3 lit(vec3 alb,vec3 n,vec3 v,vec3 w,float rough,float metal,float ao,float sh
   vec3 sun=uSunCol*sh; float d=max(nl,0.); vec3 c=dif*sun*mix(d,max((nl+.45)/1.45,0.),trans);
   c+=dif*sun*trans*.85*pow(max(dot(-v,uSunDir),0.),3.);
   vec3 h=normalize(uSunDir+v); float nh=max(dot(n,h),0.), lh=max(dot(uSunDir,h),.1), a=rough*rough, a2=a*a+.0004, dd=nh*nh*(a2-1.)+1.; c+=sun*d*f0*min(a2/(dd*dd)*.25/(lh*lh*(rough+.5)),14.);
-  vec3 am=mix(uAmbB,uAmbT,n.y*.5+.5); c+=dif*am*ao;
+  vec3 am=mix(uAmbB,uAmbT,n.y*.5+.5); am+=uAmbT*max(-dot(n.xz,normalize(uSunDir.xz)),0.)*.6*(1.-abs(n.y)*.5); c+=dif*am*ao;
   vec3 r=reflect(-v,n); vec3 e=skyTex(vec3(r.x,abs(r.y)*.9+.04,r.z),1.5+rough*5.); e=mix(e*.35*(uAmbB*2.+.12),e,smoothstep(-.25,.2,r.y)); c+=e*envB(f0,rough,nv)*ao*mix(.55,1.,sh);
   for(int i=0;i<4;i++){ vec3 l=uPL[i].xyz-w; float q=dot(l,l)*uPL[i].w; if(q<1.){ float at=(1.-q)*(1.-q)/(1.+q*14.); vec3 ld=normalize(l); float k=max(dot(n,ld)*.8+.2,0.); c+=dif*uPC[i]*at*k; vec3 hh=normalize(ld+v); float s2=max(dot(n,hh),0.); c+=uPC[i]*f0*at*pow(s2,mix(90.,8.,rough))*mix(3.,.5,rough); } }
   return c;
@@ -55,7 +55,7 @@ let id = 0;
 export function mk(o = {}) {
   const D = {}; const u = {
     ...U, uMap: { value: o.map || white }, uNmap: { value: o.nmap || dummy }, uEmap: { value: o.emap || white }, uMmap: { value: o.mmap || white },
-    uTint: { value: new THREE.Color(1, 1, 1).copy(o.tint ? new THREE.Color(o.tint) : new THREE.Color(1, 1, 1)) }, uPar: { value: new THREE.Vector4(o.rough ?? .9, o.metal ?? 0, o.uv ?? 1, o.trans ?? 0) },
+    uTint: { value: new THREE.Color(o.tint || '#fff').multiplyScalar(o.tintK ?? 1) }, uPar: { value: new THREE.Vector4(o.rough ?? .9, o.metal ?? 0, o.uv ?? 1, o.trans ?? 0) },
     uEmit: { value: o.emit ? new THREE.Color(o.emit).multiplyScalar(o.emitK ?? 1) : new THREE.Color(0, 0, 0) }, uCover: { value: new THREE.Color(o.cover || '#000') }, uCovK: { value: o.coverK ?? .5 }, uFade: { value: 1 }, uHit: { value: new THREE.Vector4(1, .3, .2, 0) }, ...(o.uniforms || {}),
   };
   if (o.map) D.USE_CMAP = 1; if (o.nmap) D.USE_NMAP = 1; if (o.emap) D.USE_EMAP = 1; if (o.mmap) D.USE_MMAP = 1; if (o.emit) D.USE_EMIT = 1; if (o.vcol) D.USE_VC = 1; if (o.cover) D.USE_COVER = 1;
@@ -130,7 +130,11 @@ export function mk(o = {}) {
       #endif
       vec3 v=cameraPosition-vW; float dist=length(v); v/=dist;
       #ifdef USE_TRI
-        { vec3 a=texture2D(uNmap,tp.zy).rgb,b=texture2D(uNmap,tp.xz).rgb,c0=texture2D(uNmap,tp.xy).rgb; vec3 d=vec3(0.,a.y*2.-1.,a.x*2.-1.)*tw.x+vec3(b.x*2.-1.,0.,b.y*2.-1.)*tw.y+vec3(c0.x*2.-1.,c0.y*2.-1.,0.)*tw.z; n=normalize(n+d*1.1); rough*=a.z*tw.x+b.z*tw.y+c0.z*tw.z; }
+        { vec3 a=texture2D(uNmap,tp.zy).rgb,b=texture2D(uNmap,tp.xz).rgb,c0=texture2D(uNmap,tp.xy).rgb; vec3 d=vec3(0.,a.y*2.-1.,a.x*2.-1.)*tw.x+vec3(b.x*2.-1.,0.,b.y*2.-1.)*tw.y+vec3(c0.x*2.-1.,c0.y*2.-1.,0.)*tw.z; 
+#ifndef TRI_N
+#define TRI_N 1.1
+#endif
+ n=normalize(n+d*TRI_N); rough*=a.z*tw.x+b.z*tw.y+c0.z*tw.z; }
       #elif defined(USE_NMAP)
         vec4 nt=texture2D(uNmap,vUv); vec2 nx=(nt.xy*2.-1.); vec3 q0=dFdx(vW),q1=dFdy(vW); vec2 s0=dFdx(vUv),s1=dFdy(vUv); vec3 N=n; vec3 q1p=cross(q1,N),q0p=cross(N,q0); vec3 T=q1p*s0.x+q0p*s1.x,B=q1p*s0.y+q0p*s1.y; float dt=max(dot(T,T),dot(B,B)); float sc=dt==0.?0.:inversesqrt(dt); n=normalize(T*(nx.x*sc)+B*(nx.y*sc)+N*sqrt(max(1.-dot(nx,nx),.05))); rough*=nt.b;
       #endif

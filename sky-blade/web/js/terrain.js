@@ -59,7 +59,7 @@ export class Terrain {
         { float s=smoothstep(.15,.6,snow+(det-.5)*.5)*(1.-rock*.75); alb=mix(alb,vec3(.74,.82,.94)*(.86+.2*det),s); rough=mix(rough,.62,s); float sp=step(.9965,hh(floor(p*46.)))*nearK*s; n=normalize(n+vec3(hh(floor(p*46.)+3.)-.5,0.,hh(floor(p*46.)+7.)-.5)*sp*1.4); rough=mix(rough,.2,sp); }
         { float wl=p.y<225.&&p.x<-120.?14.:(p.y>420.&&p.x>100.&&p.x<360.?22.:0.); float wet=1.-smoothstep(.1,1.5,vW.y-wl-(det-.5)*.5); if(p.y<225.&&p.x>=-120.) wet=0.; alb*=1.-wet*.5; rough=mix(rough,.22,wet*.85); }
         if(uLava>.01){ float dv=distance(p,vec2(606.,-176.)); float zone=(1.-smoothstep(60.,150.,dv)); float forest=smoothstep(250.,330.,p.x)*smoothstep(-352.,-300.,p.y)*(1.-smoothstep(200.,250.,p.y)); if(zone+forest>.01){ vec2 q=p*.055+vn(p*.05)*1.4; float cr=abs(vn(q*1.7+vn(q*4.)*.5)-.5)*2.; float c2=abs(vn(q*5.1+7.)-.5)*2.; float pool=smoothstep(.60,.75,vn(p*.021+3.))*(1.-smoothstep(54.,64.,dv));
-          float k=max(smoothstep(.10,.0,cr)*(.35+.65*smoothstep(.35,.0,c2)),pool*1.0)*zone+smoothstep(.05,.0,cr)*smoothstep(.56,.72,vn(p*.013+9.))*forest*.8*(1.-path); float fl=.72+.28*sin(uTime*1.3+vn(p*.4+uTime*.1)*9.); k*=(.5+.7*(1.-det)); emi+=vec3(4.6,1.05,.16)*k*fl*uLava; alb*=1.-min(k*1.6,.85); } }
+          float k=max(smoothstep(.10,.0,cr)*(.35+.65*smoothstep(.35,.0,c2)),pool*1.0)*zone+smoothstep(.05,.0,cr)*smoothstep(.56,.72,vn(p*.013+9.))*forest*.8*(1.-path); float fl=.72+.28*sin(uTime*1.3+vn(p*.4+uTime*.1)*9.); k*=(.5+.7*(1.-det))*smoothstep(.70,.90,gn.y); emi+=vec3(4.6,1.05,.16)*k*fl*uLava; alb*=1.-min(k*1.6,.85); } }
       `,
       sh: `sh*=lm.r; `,
     });
