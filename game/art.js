@@ -1,8 +1,8 @@
 // Drawing: everything is flat ink-cartoon shapes, projected by hand onto a 2D canvas.
 const INK='#12171a', BONE='#f6edd6', BRASS='#d99a2b', BRASS2='#a86a1c', RED='#e9452f', TEAL='#69d2c4', DEEP='#123b40';
 const cv=document.getElementById('c'), g=cv.getContext('2d');
-let W=0,H=0,F=0;
-function fit(){const d=Math.min(devicePixelRatio||1,1.75);W=innerWidth;H=innerHeight;cv.width=W*d;cv.height=H*d;g.setTransform(d,0,0,d,0,0);F=H*.85}
+let W=0,H=0,F=0,quality=1;
+function fit(){const d=Math.min(devicePixelRatio||1,1.75)*quality;W=innerWidth;H=innerHeight;cv.width=W*d;cv.height=H*d;g.setTransform(d,0,0,d,0,0);F=H*.85}
 addEventListener('resize',fit);fit();
 const TAU=Math.PI*2;
 const cam={x:0,z:0,a:0,y:1.7,sx:0,sy:0,c:1,s:0};
