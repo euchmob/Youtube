@@ -8,7 +8,7 @@ export class Geo {
   tri(a, b, c) { this.i.push(a, b, c); }
   /** four corners counter-clockwise seen from outside */
   quad(a, b, c, d, uv = [0, 0, 1, 0, 1, 1, 0, 1], col = this.col, cols) {
-    const n = _a.subVectors(b, a).cross(_b.subVectors(d, a)).normalize(); const k = this.count;
+    const n = _a.subVectors(b, a).cross(_b.subVectors(d, a)); if (n.lengthSq() < 1e-12) n.subVectors(b, a).cross(_b.subVectors(c, a)); /* a corner given twice is a triangle */ n.normalize(); const k = this.count;
     [a, b, c, d].forEach((q, i) => this.v(q.x, q.y, q.z, n.x, n.y, n.z, uv[i * 2], uv[i * 2 + 1], cols ? cols[i] : col)); this.i.push(k, k + 1, k + 2, k, k + 2, k + 3); return k;
   }
   /** box centred on x,z with its base at y. rot = yaw. uv in metres */
