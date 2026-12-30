@@ -57,12 +57,12 @@ export class Water {
   }
   levelAt(x, z) { if (z > 770) return 0; if (x > 100 && x < 380 && z > 380 && z < 764) return 22; if (x < -262 && z > -350 && z < 232) return 14; return -99; }
   update(cam) {
-    const p = cam.position; let best = null, bd = 1e9; const F = this.fr ||= new THREE.Frustum(), M = this.pm ||= new THREE.Matrix4(); F.setFromProjectionMatrix(M.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse));
+    const p = cam.position, mr = this.g.q.mirR; let best = null, bd = 1e9; const F = this.fr ||= new THREE.Frustum(), M = this.pm ||= new THREE.Matrix4(); F.setFromProjectionMatrix(M.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse));
     for (const b of this.bodies) {
       const u = b.userData, dx = Math.max(u.x0 - p.x, 0, p.x - u.x1), dz = Math.max(u.z0 - p.z, 0, p.z - u.z1), d = Math.hypot(dx, dz); b.visible = d < (b === this.sea ? 1100 : 900) && p.y > u.y - 1 && !this.hide; u.mk.value = 0;
-      if (b.visible) { b.geometry.boundingSphere || b.geometry.computeBoundingSphere(); const vis = F.intersectsObject(b); if (vis && u.mirror && d < 130 && d < bd) { bd = d; best = b; } }
+      if (b.visible) { b.geometry.boundingSphere || b.geometry.computeBoundingSphere(); const vis = F.intersectsObject(b); if (vis && u.mirror && d < mr && d < bd) { bd = d; best = b; } }
     }
-    if (best) { this.mirror.on = this.g.q.mirror > 0 && !this.noMirror; this.mirror.y = best.userData.y; best.userData.mk.value = this.mirror.on ? clamp(1.3 - bd / 100) * .92 : 0; } else if (!this.hold) this.mirror.on = false;
+    if (best) { this.mirror.on = this.g.q.mirror > 0 && !this.noMirror; this.mirror.y = best.userData.y; best.userData.mk.value = this.mirror.on ? clamp(1.3 * (1 - bd / mr)) * .92 : 0; } else if (!this.hold) this.mirror.on = false;
     this.fall.visible = !this.hide && Math.hypot(p.x - 267, p.z - 762) < 700; for (const m of this.mist) m.visible = !this.hide && Math.hypot(p.x, p.z + 40) < 900;
   }
 }

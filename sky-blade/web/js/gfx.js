@@ -3,9 +3,9 @@ import { THREE, clamp, lerp, V } from './core.js';
 import { U } from './mat.js';
 
 export const QUALITY = {
-  low: { name: 'low', px: .62, maxH: 520, msaa: 0, shA: 768, shB: 1024, grass: .4, far: .6, shafts: false, mirror: .22, sky: 2048, leaf: .6 },
-  med: { name: 'med', px: .8, maxH: 720, msaa: 2, shA: 1024, shB: 1536, grass: .7, far: .85, shafts: true, mirror: .33, sky: 4096, leaf: .8 },
-  high: { name: 'high', px: 1, maxH: 980, msaa: 4, shA: 1536, shB: 2048, grass: 1, far: 1, shafts: true, mirror: .5, sky: 4096, leaf: 1 },
+  low: { name: 'low', px: .62, maxH: 520, msaa: 0, shA: 768, shB: 1024, grass: .4, far: .6, shafts: false, mirror: .22, mirR: 60, sky: 2048, leaf: .6 },
+  med: { name: 'med', px: .8, maxH: 720, msaa: 2, shA: 1024, shB: 1536, grass: .7, far: .85, shafts: true, mirror: .33, mirR: 90, sky: 4096, leaf: .8 },
+  high: { name: 'high', px: 1, maxH: 980, msaa: 4, shA: 1536, shB: 2048, grass: 1, far: 1, shafts: true, mirror: .5, mirR: 130, sky: 4096, leaf: 1 },
 };
 const VS = `varying vec2 vUv; void main(){ vUv=uv; gl_Position=vec4(position.xy,0.,1.); }`;
 const pass = (fs, un, o = {}) => new THREE.ShaderMaterial({ uniforms: un, vertexShader: VS, fragmentShader: 'varying vec2 vUv;\n' + fs, depthTest: false, depthWrite: false, ...o });
@@ -61,7 +61,7 @@ export class Gfx {
     const w = this.canvas.clientWidth || innerWidth, h = this.canvas.clientHeight || innerHeight, dpr = Math.min(window.devicePixelRatio || 1, 3);
     const short = Math.min(w, h) * dpr; const outK = Math.min(1, 1440 / short); // canvas itself
     const ow = Math.max(2, Math.round(w * dpr * outK)), oh = Math.max(2, Math.round(h * dpr * outK));
-    const k = Math.min(1, this.q.maxH / Math.min(ow, oh)) * this.scale * (this.q.px < 1 && short * this.q.px < this.q.maxH ? this.q.px : 1);
+    const k = Math.min(this.q.px, this.q.maxH / Math.min(ow, oh)) * this.scale;
     const rw = Math.max(2, Math.round(ow * k / 2) * 2), rh = Math.max(2, Math.round(oh * k / 2) * 2);
     if (!force && this.ow === ow && this.oh === oh && this.rw === rw && this.rh === rh) return;
     if (this.ow !== ow || this.oh !== oh) { this.r.setPixelRatio(1); this.r.setSize(ow, oh, false); this.ow = ow; this.oh = oh; }
@@ -110,10 +110,13 @@ export class Gfx {
     o.p0.value.set(p.exposure, p.bloom * .32, p.sat, p.contrast); o.p1.value.set(p.vig, p.flash, p.desat, p.fade); o.p2.value.set(p.hurt, p.grain, 0, 0); o.time.value = time; o.warp.value = p.warp; this.fs(this.mOut, null);
   }
   adapt(ms) { // keep the frame rate: drop the render resolution in small steps, climb back slowly
-    if (!this.auto || ms > 250) return; this.ft = lerp(this.ft, ms, .06);
-    if (this.ft > 25) { this.badT += ms; this.goodT = 0; } else if (this.ft < 18.2) { this.goodT += ms; this.badT = 0; } else { this.badT *= .9; this.goodT *= .9; }
-    if (this.badT > 1100 && this.scale > .5) { this.scale = Math.max(.5, this.scale - (this.ft > 38 ? .16 : .08)); this.badT = 0; this.resize(); this.capT = performance.now(); }
-    else if (this.goodT > 9000 && this.scale < 1 && performance.now() - (this.capT || 0) > 25000) { this.scale = Math.min(1, this.scale + .06); this.goodT = 0; this.resize(); }
+    if (ms > 250) return; this.ft = lerp(this.ft, ms, .06); if (!this.auto) return;
+    if (this.cap && this.ft < 26) this.cap = false; // cap: a battery saver holds 30 frames a second whatever is drawn
+    if (this.ft > (this.cap ? 41 : 25)) { this.badT += ms; this.goodT = 0; } else if (this.ft < (this.cap ? 36 : 18.2)) { this.goodT += ms; this.badT = 0; } else { this.badT *= .9; this.goodT *= .9; }
+    if (this.badT > 1100) {
+      this.badT = 0; if (this.scale > .5) { this.scale = Math.max(.5, this.scale - (this.ft > 38 ? .16 : .08)); this.resize(); this.capT = performance.now(); }
+      else if (!this.cap && Math.abs(this.ft - 33.4) < 1.6) { this.cap = true; this.scale = 1; this.resize(); } else this.onslow?.();
+    } else if (this.goodT > 9000 && this.scale < 1 && performance.now() - (this.capT || 0) > 25000) { this.scale = Math.min(1, this.scale + .06); this.goodT = 0; this.resize(); }
   }
 }
 /** adds a depth-only twin so that a mesh casts shadows. near = every frame around the player, far = static cascade */
