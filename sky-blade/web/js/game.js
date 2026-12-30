@@ -8,6 +8,8 @@ import { REGIONS, levelOf } from './data.js';
 import { call, deaf, prep } from './ally.js';
 const t1 = V(), t2 = V();
 const DUST = { r1: '#c9b48a', r2: '#a9b6b8', r3: '#6e5a50', r4: '#e4eef6', r5: '#cfc2a8', rv: '#8a7ac0' };
+/** the level from which each of them is a fair fight; below it, falling comes with a word of advice */
+const READY = { moonwolf: 9, roam: 11, rider: 12, twins: 18, sahar: 19, treant: 24, shadow: 26, dragon: 27, golem: 28, iceguard: 28, eitan: 34, king: 42, layla: 46 };
 /** keep a fault for the log and let the game go on */
 export const note = e => { const L = window.__err ||= [], m = String(e?.stack || e); if (L.length < 30 && !L.includes(m)) { L.push(m); console.warn(m); } };
 export class Game {
@@ -47,7 +49,7 @@ export class Game {
   gain(n, f) { const d = this.save.d; if (f) { const c = f.center(V(), .5), P = this.pl; const k = clamp(Math.round(4 + n / 40), 5, 26); for (let j = 0; j < k; j++) { const s = { p: c.clone().add(V(rnd(-.4, .4), rnd(-.3, .5), rnd(-.4, .4))), v: V(rnd(-2, 2), rnd(1.5, 4), rnd(-2, 2)), t: 0, w: rnd(.25, .6) }; this.motes ||= []; this.motes.push(s); } } this.fx.after(f ? .9 : 0, () => { d.sparks += n; this.ui.sparks(n); this.au.play('sparks', .35); }); }
   moteTick(dt) { const L = this.motes; if (!L?.length) return; const c = this.pl.center(t1, .6); let n = 0; for (const s of L) { s.t += dt; if (s.t > s.w) { t2.subVectors(c, s.p); const d = t2.length(); if (d < .5 || s.t > 3) continue; s.v.lerp(t2.multiplyScalar(Math.min(26, 7 + s.t * 12) / d), 1 - Math.exp(-dt * 7)); } else s.v.y -= 5 * dt; s.p.addScaledVector(s.v, dt); this.fx.parts.add(s.p.x, s.p.y, s.p.z, 0, 0, 0, { size: .085, life: .22, col: '#ffd27a', k: 5, type: 2 }); L[n++] = s; } L.length = n; }
   hook(k, ...a) { for (const h of this.hooks) h[k]?.(...a); }
-  died(i) { const d = this.save.d; d.deaths++; this.free = false; this.au.duck?.(); const P = this.pl; const drop = d.sparks, q = this.void ? this.lip() : P.safe; d.drop = drop > 0 ? { x: q.x, y: q.y, z: q.z, n: drop } : d.drop; if (drop > 0) d.sparks = 0; this.save.write(); this.ui.died(); this.au.play('death', .9); this.fx.after(4.4, () => this.respawn()); this.hook('died', i); }
+  died(i) { const d = this.save.d; d.deaths++; this.free = false; this.au.duck?.(); const P = this.pl; const drop = d.sparks, q = this.void ? this.lip() : P.safe; d.drop = drop > 0 ? { x: q.x, y: q.y, z: q.z, n: drop } : d.drop; if (drop > 0) d.sparks = 0; this.save.write(); this.ui.died(this.boss && levelOf(d.attr) < (READY[this.boss.id] || 0) ? 'הקרב הזה יחכה. אפשר להתחזק במקום אחר ולחזור' : drop > 0 && d.deaths < 5 ? this.void ? 'הניצוצות מחכים ליד הסדק' : 'הניצוצות נשארו במקום הנפילה, ומחכים שם' : ''); this.au.play('death', .9); this.fx.after(4.4, () => this.respawn()); this.hook('died', i); }
   /** the ground in front of the crack: what is lost inside waits out here */
   lip() { const c = this.st.portals.find(p => p.id === 'crack'); return { x: c.p.x, y: c.p.y - c.r, z: c.p.z + 2.8 }; }
   async respawn() { await this.ui.fade(1, .7); if (this.gone) return; const P = this.pl; this.endBoss(true); this.letGo(); if (this.void) await this.st.vd.leave(this); P.dead = false; P.st = 'free'; P.rig.stop(undefined, .01); P.stance(); P.stats(true); this.rest(true); const b = this.pop.bud(this.save.d.last || 'bud_start'); this.warp(b.x, b.z, b.yaw, b.y); this.ui.hud(); this.ui.sparks(0); this.free = true; await this.ui.fade(0, 1); }

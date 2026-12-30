@@ -43,7 +43,7 @@ export class UI {
   toast(t, s = 2.4) { this.toE.textContent = t; this.toE.classList.add('on'); clearTimeout(this.toT); this.toT = setTimeout(() => this.toE.classList.remove('on'), s * 1000); }
   sparks(n) { const d = this.G.save.d; this.spk.children[1].textContent = num(d.sparks); if (n > 0) { const e = this.spk.children[2]; this.spA = (performance.now() - (this.spT || 0) < 1300 ? this.spA || 0 : 0) + n; this.spT = performance.now(); e.textContent = '+' + num(this.spA); e.classList.remove('on'); void e.offsetWidth; e.classList.add('on'); } }
   foeHit(f, n, i) { f._ut = 3.6; f._un = (f._ut2 > 0 ? f._un || 0 : 0) + n; f._ut2 = 1.5; if (f === this.G.boss) { this.bo.n = (this.bo.nt > 0 ? this.bo.n || 0 : 0) + n; this.bo.nt = 1.7; const e = this.boE.children[1]; e.textContent = num(this.bo.n); e.classList.add('on'); } if (i?.src?.player && !i.tick) this.inp.buzz(i.crit ? 45 : i.heavy ? 22 : 10); }
-  boss(b) { this.bossF = b; this.boE.classList.toggle('on', !!b); if (b) { this.boE.children[0].textContent = b.name; this.bo.l = this.bo.v = 1; this.boE.querySelector('.fl').style.transform = this.boE.querySelector('.lag').style.transform = 'scaleX(1)'; this.quest(null); } }
+  boss(b) { this.bossF = b; this.boE.classList.toggle('on', !!b); this.root.classList.toggle('bs', !!b); if (b) { this.boE.children[0].textContent = b.name; this.bo.l = this.bo.v = 1; this.boE.querySelector('.fl').style.transform = this.boE.querySelector('.lag').style.transform = 'scaleX(1)'; this.quest(null); } }
   speech(name, t, s) { this.subE.innerHTML = `${name ? `<b>${name}</b>` : ''}${t}`; this.subE.classList.toggle('top', !!this.bossF || this.h.classList.contains('off')); this.subE.classList.add('on'); clearTimeout(this.suT); if (s !== 0) this.suT = setTimeout(() => this.subE.classList.remove('on'), (s || Math.max(2.6, 1.3 + t.length * .062)) * 1000); }
   hush() { this.subE.classList.remove('on'); }
   region(id, quiet) { const d = this.G.save.d, first = !d.map[id]; if (id !== 'rv') d.map[id] = 1; if (quiet && !first || !REGIONS[id]) return; const [n, s] = REGIONS[id]; this.title(n, s); }
@@ -53,7 +53,7 @@ export class UI {
   gotNext() { while (this.gq.length && this.shown < 3) { const w = this.gq.shift(); this.shown++; const e = el('div', 'got', `<span>${face(w)}</span><span><b>${w.n}${w.q > 1 ? (w.kind === 'g' ? ' ' + num(w.q) : ' ×' + w.q) : ''}</b>${w.d ? `<small>${w.d}</small>` : ''}</span>`, this.gotE); const big = 'watpsm'.includes(w.kind); this.G?.au.play(big ? 'found' : 'pickup', big ? .8 : .5); setTimeout(() => { e.classList.add('out'); setTimeout(() => { e.remove(); this.shown--; this.gotNext(); }, 380); }, big ? 5200 : 3000); } }
   fade(k, t = .5) { return new Promise(r => { const e = this.fdE; e.style.transition = `opacity ${t}s`; requestAnimationFrame(() => { e.style.opacity = k; setTimeout(r, t * 1000 + 40); }); }); }
   big(kind, h, p = '') { const e = this.bigE; e.className = kind; e.innerHTML = `<div><h1>${h}</h1>${p ? `<p>${p}</p>` : ''}</div>`; void e.offsetWidth; e.classList.add('on'); }
-  died() { this.quiet(); this.big('dead', 'נפלת'); }
+  died(p) { this.quiet(); this.big('dead', 'נפלת', p); }
   cine(v) { this.cineEl.classList.toggle('on', v); if (v) { this.was = this.on; this.show(false); } else this.show(this.was ?? true); }
   skip(f) { this.onskip = f; this.skE.classList.toggle('on', !!f); }
   hint(html) { this.root.classList.toggle('hin', !!html); if (html) { this.hintE.innerHTML = html; this.hintE.classList.add('on'); } else this.hintE.classList.remove('on'); }

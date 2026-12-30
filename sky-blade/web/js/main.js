@@ -73,6 +73,7 @@ async function create() {
 async function boot() {
   const t = $('#lt'), bar = $('#lb'), fail = m => { t.textContent = m; }; { const c = document.createElement('canvas'), x = c.getContext('webgl2'); if (!x) return fail('הדפדפן הזה לא מצליח להציג תלת־ממד. בדפדפן מעודכן זה יעבוד.'); x.getExtension('WEBGL_lose_context')?.loseContext(); }
   const phone = matchMedia('(pointer:coarse)').matches; if (save.first) save.opt.q = !phone ? 'high' : (navigator.deviceMemory || 8) < 4 ? 'low' : 'med';
+  if (!save.opt.v) { save.opt.v = 2; if (!save.first && save.opt.q === 'low') save.opt.again = 1; save.opts(); } // the drawing has become lighter since: worth another try
   // a phone short of memory closes a page while it loads. if that happened a moment ago, this time is lighter
   const lives = v => { try { v ? localStorage.setItem('skyblade.boot', v) : localStorage.removeItem('skyblade.boot'); } catch { } }; try { if (Date.now() - (+localStorage.getItem('skyblade.boot') || 0) < 6e5 && save.opt.q !== 'low') { save.opt.q = { high: 'med' }[save.opt.q] || 'low'; save.opts(); } } catch { } lives(Date.now()); const calm = () => lives(0); addEventListener('pagehide', calm); document.addEventListener('visibilitychange', () => { if (document.hidden) calm(); });
   const Q = new URLSearchParams(location.search); if (Q.get('q')) save.opt.q = Q.get('q'); load.half = save.opt.q === 'low';
