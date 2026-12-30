@@ -1,0 +1,16 @@
+// Plays the sound engine by itself and measures what comes out. node tools/test/sound.mjs
+import { open } from './shot.mjs';
+const { s, b, p, url } = await open({}); await p.goto(url + 'dev_sound.html'); await p.waitForFunction('window.ready'); const say = async (n, f, ...a) => console.log(n, JSON.stringify(await p.evaluate(f, ...a)));
+const lvl = async (sec = .8) => { const L = []; for (let i = 0; i < sec * 20; i++) { L.push(await p.evaluate('rms()')); await p.waitForTimeout(50); } return (20 * Math.log10(Math.max(...L) + 1e-9)).toFixed(1) + ' dB'; };
+await p.evaluate(() => au.music('title')); await p.waitForTimeout(400); await p.click('#b'); await p.waitForTimeout(2500);
+await say('state', () => ({ ctx: au.ctx.state, rate: au.ctx.sampleRate, mem: !!au.mem, wait: au.tr.map(t => !!t.wait), on: au.tr.map(t => [t.id, t.on, +t.v.toFixed(2), +t.time.toFixed(2), t.el.paused, t.el.duration]), off: Object.fromEntries(Object.entries(au.buf).map(([k, v]) => [k, [v.duration, v.off]])) })); console.log('title music', await lvl());
+// every effect has a voice
+const names = await p.evaluate(() => Object.keys(au.ix.s)); await p.evaluate(() => { au.bM.gain.cancelScheduledValues(0); au.bM.gain.value = 0; au.save.opt.mus = 0; au.vol(); }); await p.waitForTimeout(400); const q = []; for (const n of names) { if (n === 'bud') continue; await p.evaluate(n => au.play(n, 1), n); let m = 0; for (let i = 0; i < 5; i++) { await p.waitForTimeout(45); m = Math.max(m, await p.evaluate('rms()')); } q.push([n, +(20 * Math.log10(m + 1e-9)).toFixed(0)]); await p.waitForTimeout(60); } console.log('effects', q.map(x => x.join(' ')).join(' | '));
+await p.evaluate(() => { au.save.opt.mus = .7; au.vol(); }); 
+// the piece hands over to itself
+await p.evaluate(() => { const t = au.now; t.el.currentTime = au.ix.m[t.id][0] - 1.2; }); for (let i = 0; i < 5; i++) { await p.waitForTimeout(600); await say('loop', () => au.tr.map(t => [t.id, t.on, +t.v.toFixed(2), +t.time.toFixed(2)])); }
+await p.evaluate(() => { au.music(null); au.region('r2'); au.rest = .5; }); await p.waitForTimeout(3500); await say('lake', () => ({ tr: au.tr.map(t => [t.id, t.on, +t.v.toFixed(2)]), amb: Object.entries(au.amb).map(([k, a]) => [k, !!a.s, a.g?.gain.value]) })); console.log('air+music', await lvl());
+await p.evaluate(() => au.music('dragon')); await p.waitForTimeout(1500); await say('fight', () => au.tr.map(t => [t.id, t.on, +t.v.toFixed(2)])); console.log('fight music', await lvl(1.5));
+await p.evaluate(() => { au.at('dragon', { x: 20, y: 1, z: 0 }, 1); }); await p.waitForTimeout(500); await say('ducked', () => +au.dv.toFixed(2)); await p.evaluate(() => au.hush(true)); await p.waitForTimeout(400); await say('hidden', () => [au.ctx.state, au.tr.map(t => t.el.paused)]); await p.evaluate(() => au.hush(false)); await p.waitForTimeout(500); await say('back', () => [au.ctx.state, au.tr.map(t => [t.id, t.on, t.el.paused])]);
+// a page that refuses streamed audio
+await p.evaluate(() => { au.mem = true; au.music('sahar'); }); await p.waitForTimeout(3000); await say('memory', () => au.tr.map(t => [t.id, t.on, +t.v.toFixed(2), +t.time.toFixed(2)])); console.log('memory music', await lvl()); await say('errors', () => err); await b.close(); s.close();

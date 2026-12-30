@@ -1,0 +1,6 @@
+<!doctype html><meta charset="utf-8"><base href="./"><body><button id="b">go</button><script type="importmap">{"imports":{"three":"./lib/three.module.min.js"}}</script><script type="module">
+import * as THREE from 'three'; import { Au } from './js/audio.js'; window.err = []; addEventListener('error', e => err.push(e.message)); addEventListener('unhandledrejection', e => err.push(String(e.reason)));
+const cam = window.cam = new THREE.PerspectiveCamera(); cam.updateMatrixWorld(); const save = { opt: { q: 'high', mus: .7, sfx: .9 } }, au = window.au = new Au(save); au.prefetch(); window.G = null;
+for (const k of ['pointerdown', 'pointerup', 'touchend', 'click', 'keydown']) addEventListener(k, e => { au.unlock(e); if (au.ctx && !window.an) { const c = au.ctx; an = window.an = c.createAnalyser(); an.fftSize = 8192; au.out.connect(an); } }, { capture: true });
+setInterval(() => au.listen(cam, window.G), 16); window.rms = () => { if (!window.an) return -1; const d = new Float32Array(an.fftSize); an.getFloatTimeDomainData(d); return Math.sqrt(d.reduce((a, b) => a + b * b, 0) / d.length); }; window.ready = 1;
+</script>
