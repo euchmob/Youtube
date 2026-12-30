@@ -7,7 +7,7 @@ import { loadArms } from './arms.js';
 import { Input } from './input.js';
 import { UI, el, num } from './ui.js';
 import { Menu, Talk } from './menu.js';
-import { Game } from './game.js';
+import { Game, note } from './game.js';
 import { Pop } from './pop.js';
 import { Story } from './story.js';
 import { Save, fresh } from './save.js';
@@ -35,7 +35,7 @@ function frame(now) {
   requestAnimationFrame(frame); const d = now - last; last = now; if (document.hidden || T.hold) return; const dt = clamp(d / 1000, .001, .1); step(dt); g.adapt(d);
 }
 function step(dt, blind) {
-  time += dt; if (G) { if (inp.take('menu', 2)) { if (G.cine.on) G.cine.skip(); else if (menu.isOpen) menu.close(); else menu.open(); } if (inp.take('map')) { if (menu.isOpen) menu.close(); else menu.open('map'); } G.update(dt); if (menu.isOpen) { menu.tick(Math.min(dt, .05)); menu.pad(); } au.listen(g.cam, G); } else if (vista && mode === 'title') { vista.update(Math.min(dt, .05)); au.listen(g.cam, null); } else return; if (!blind) g.render(Math.min(dt, .05), time);
+  time += dt; if (G) { if (inp.take('menu', 2)) { if (G.cine.on) G.cine.skip(); else if (menu.isOpen) menu.close(); else menu.open(); } if (inp.take('map')) { if (menu.isOpen) menu.close(); else menu.open('map'); } try { G.update(dt); } catch (e) { note(e); } if (menu.isOpen) { menu.tick(Math.min(dt, .05)); menu.pad(); } au.listen(g.cam, G); } else if (vista && mode === 'title') { vista.update(Math.min(dt, .05)); au.listen(g.cam, null); } else return; if (!blind) g.render(Math.min(dt, .05), time);
 }
 // ------------------------------------------------------------------ a journey begins or goes on
 async function begin(d) {
@@ -46,7 +46,9 @@ async function newborn(d) { mode = 'play'; await fresh0(d); await scenes.intro(G
 async function resume(d) {
   mode = 'play'; await ui.fade(1, .5); hideTitle(); if (!d.flags.woke) return newborn(d); const N = await begin(d); N.cut = true; const p = d.pos, land = p ? st.regionAt(p[0], p[2]) : null; let at; if (p && !d.flags.inVoid) at = { x: p[0], y: p[1], z: p[2], yaw: p[3] }; else at = d.last ? N.pop.bud(d.last) : { ...st.spots.start, yaw: 3.1 }; delete d.flags.inVoid; N.warp(at.x, at.z, at.yaw, at.y); if (d.flags.ended) await scenes.world(N.story, d.flags.ended); await st.sky.loadSky(N.region); G = N; ui.bind(N); N.cut = false; N.free = true; ui.show(true); await ms(250); await ui.fade(0, .9); ui.title(...REGIONS[N.region]); au.region(N.region);
 }
-async function quit() { au.play('ui', .5); au.music(null); inp.on = true; await ui.fade(1, .5); if (menu.isOpen) { menu.onclose = null; menu.close(); } if (talk.on) talk.close(); await G.st.vd?.leave?.(G); G.dispose(); G = null; window.G = null; ui.cine(false); ui.skip(null); ui.show(false); showTitle(); await vista.go(0, true); await ms(120); await ui.fade(0, .7); }
+/** remember the place and put everything on disk */
+function keep() { if (!G || G.gone || mode !== 'play' || !save.d?.flags.woke) return; const P = G.pl; if (!G.void && G.free && P.ground && !P.dead) save.d.pos = [P.safe.x, P.safe.y, P.safe.z, P.yaw]; save.write(); }
+async function quit() { keep(); au.play('ui', .5); au.music(null); inp.on = true; await ui.fade(1, .5); if (menu.isOpen) { menu.onclose = null; menu.close(); } if (talk.on) talk.close(); await G.st.vd?.leave?.(G); G.dispose(); G = null; window.G = null; ui.cine(false); ui.skip(null); ui.show(false); ui.quiet(); showTitle(); await vista.go(0, true); await ms(120); await ui.fade(0, .7); }
 async function restart() { await ui.fade(1, .8); await G.st.vd?.leave?.(G); const d = save.d; await newborn(d); }
 // ------------------------------------------------------------------ title
 function hideTitle() { $('#title').classList.add('off'); vista && (vista.v.classList.remove('on')); }
@@ -74,7 +76,7 @@ async function boot() {
     await Promise.all([st.load(() => { }, { region: 'r1' }), loadArms(), loadAnims('assets/anim/base.json', 'assets/anim/moves.json')]); await st.setRegion('r1', 0); vista = new Vista(); await document.fonts?.ready; clearInterval(tip); load.onprogress = () => { }; bar.setAttribute('stroke-dasharray', '392 400'); showTitle(); last = performance.now(); requestAnimationFrame(frame); await ms(300); $('#load').classList.add('off'); save.link?.().then(c => { if (c && c.v === 1 && (!save.peek() || (c.at || 0) > (save.peek().at || 0) + 5000)) { try { localStorage.setItem('skyblade.save.v1', JSON.stringify(c)); } catch { } if (mode === 'title') showTitle(); } }); window.ready = true; au.prefetch();
   } catch (e) { console.error(e); window.__err.push(String(e?.stack || e)); clearInterval(tip); fail('משהו לא נטען. בדיקת החיבור לרשת וטעינה מחדש של הדף בדרך כלל עוזרות.'); }
 }
-document.addEventListener('visibilitychange', () => { if (document.hidden) { if (G && !G.gone) { const P = G.pl; if (!G.void && G.free && P.ground && !P.dead) save.d.pos = [P.safe.x, P.safe.y, P.safe.z, P.yaw]; if (mode === 'play' && save.d?.flags.woke) save.write(); menu?.open(); } au?.hush(true); } else { last = performance.now(); au?.hush(false); } });
+document.addEventListener('visibilitychange', () => { if (document.hidden) { if (G && !G.gone) { keep(); menu?.open(); } au?.hush(true); } else { last = performance.now(); au?.hush(false); } });
 for (const k of ['pointerdown', 'pointerup', 'touchend', 'click', 'keydown']) addEventListener(k, e => au?.unlock(e), { capture: true, passive: true });
 const T = window.T = { step, hold: false, get G() { return G; }, save, begin, resume, newborn, scenes, fresh, set mode(v) { mode = v; }, get mode() { return mode; } };
 boot();

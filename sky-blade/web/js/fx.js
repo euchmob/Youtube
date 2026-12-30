@@ -120,7 +120,7 @@ class Shapes {
       const me = o.mesh = new THREE.Mesh(g, m); me.frustumCulled = false; me.renderOrder = s.solid ? 20 : 88; if (id === 'orb' || id === 'sword' || id === 'beam') me.layers.enable(3); scene.add(me); this.t[id] = o; } }
   /** returns a live handle: pos, quat, scale, col, a (alpha). life optional; call kill() otherwise */
   add(id, o = {}) { const T = this.t[id]; if (T.l.length >= T.max) T.l.shift(); const h = { pos: o.pos ? o.pos.clone() : V(), quat: o.quat ? o.quat.clone() : new THREE.Quaternion(), scale: o.scale ? (o.scale.isVector3 ? o.scale.clone() : V(o.scale, o.scale, o.scale)) : V(1, 1, 1), col: new THREE.Color(o.col || '#fff').multiplyScalar(o.k ?? 1), a: o.a ?? 1, w: o.w ?? 1, t: 0, life: o.life, fade: o.fade ?? .2, in: o.in ?? .08, upd: o.upd, dead: false, kill(f) { if (this.life === undefined) { this.life = this.t + (f ?? this.fade); this.fade = f ?? this.fade; } } }; T.l.push(h); return h; }
-  update(dt) { for (const id in this.t) { const T = this.t[id]; let n = 0; for (const h of T.l) { h.t += dt; h.upd?.(h, dt); if (h.dead || (h.life !== undefined && h.t >= h.life)) { h.dead = true; continue; } T.l[n] = h; const f = h.a * Math.min(1, h.in ? h.t / h.in : 1) * (h.life !== undefined ? clamp((h.life - h.t) / h.fade) : 1); T.p.setXYZW(n, h.pos.x, h.pos.y, h.pos.z, 0); T.q.setXYZW(n, h.quat.x, h.quat.y, h.quat.z, h.quat.w); T.s.setXYZW(n, h.scale.x, h.scale.y, h.scale.z, h.w); T.c.setXYZW(n, h.col.r, h.col.g, h.col.b, f); n++; } T.l.length = n; T.p.needsUpdate = T.q.needsUpdate = T.s.needsUpdate = T.c.needsUpdate = true; T.geo.instanceCount = n; } }
+  update(dt) { for (const id in this.t) { const T = this.t[id]; let n = 0; for (const h of T.l) { h.t += dt; if (h.upd) try { h.upd(h, dt); } catch { h.dead = true; } if (h.dead || (h.life !== undefined && h.t >= h.life)) { h.dead = true; continue; } T.l[n] = h; const f = h.a * Math.min(1, h.in ? h.t / h.in : 1) * (h.life !== undefined ? clamp((h.life - h.t) / h.fade) : 1); T.p.setXYZW(n, h.pos.x, h.pos.y, h.pos.z, 0); T.q.setXYZW(n, h.quat.x, h.quat.y, h.quat.z, h.quat.w); T.s.setXYZW(n, h.scale.x, h.scale.y, h.scale.z, h.w); T.c.setXYZW(n, h.col.r, h.col.g, h.col.b, f); n++; } T.l.length = n; T.p.needsUpdate = T.q.needsUpdate = T.s.needsUpdate = T.c.needsUpdate = true; T.geo.instanceCount = n; } }
 }
 const BN = 16, BMAX = 12;
 class Bolts { // jagged lightning ribbons
@@ -135,6 +135,8 @@ export class Fx {
   light(x, y, z, col, s = 1, life, o = {}) { return this.lights.add({ x, y, z, col, s, life, ...o }); }
   after(t, f) { this.timers.push({ t, f }); }
   kick(k) { this.shake = Math.min(1.6, Math.max(this.shake, k)); }
+  /** a game ended: nothing it started may go on */
+  clear() { this.timers.length = 0; this.shake = 0; for (const id in this.shapes.t) this.shapes.t[id].l.length = 0; for (const t of this.trails) t.stop?.(); }
   // ---- ready-made bursts
   sparks(p, n = 14, col = '#ffc070', o = {}) { for (let i = 0; i < n; i++) { const a = rnd(TAU), e = rnd(-.3, 1.2), v = rnd(2.5, 8) * (o.v ?? 1), d = o.dir; let x = Math.cos(a) * Math.cos(e) * v, y = Math.sin(e) * v, z = Math.sin(a) * Math.cos(e) * v; if (d) { x = x * .55 + d.x * v; y = y * .55 + d.y * v; z = z * .55 + d.z * v; } this.parts.add(p.x, p.y, p.z, x, y, z, { size: rnd(.012, .026) * (o.s ?? 1), life: rnd(.18, .55) * (o.l ?? 1), col, k: o.k ?? 6, grav: o.grav ?? 12, drag: 1.5, len: .035 }); } }
   smoke(p, n = 6, o = {}) { for (let i = 0; i < n; i++) { const a = rnd(TAU), v = rnd(.3, 1.6) * (o.v ?? 1), s = (o.s ?? 1); this.parts.add(p.x + Math.cos(a) * .2 * s, p.y + rnd(.05, .3) * s, p.z + Math.sin(a) * .2 * s, Math.cos(a) * v, rnd(.1, .9) * (o.up ?? 1), Math.sin(a) * v, { size: .22 * s, size1: rnd(.6, 1.15) * s, life: rnd(.5, 1.1) * (o.l ?? 1), col: o.col || '#b9a88c', k: o.k ?? 1, alpha: o.a ?? .5, type: 1, drag: 2.2, spin: rnd(-1, 1), lit: o.lit ?? true }); } }
@@ -146,7 +148,7 @@ export class Fx {
   bolt(a, b, o) { return this.bolts.add(a, b, o); }
   strike(p, o = {}) { const col = o.col || '#ffd76a', h = o.h ?? 26; const top = V(p.x + rnd(-4, 4), p.y + h, p.z + rnd(-4, 4)); this.bolt(top, p, { w: o.w ?? .55, life: .34, col, j: .06 }); this.bolt(top.clone().lerp(p, .45), V(p.x + rnd(-3, 3), p.y + rnd(1, 5), p.z + rnd(-3, 3)), { w: .2, life: .22, col, j: .1 }); this.light(p.x, p.y + 1.5, p.z, col, 3, .4, { i: 12, r: 18 }); this.sparks(p, 18, col, { v: 1.5 }); this.decals.add(p.x, p.y, p.z, 1.6, { kind: 2, life: 4, col, k: 1 }); this.ring(p, o.r ?? 3, col, .4, 2.4); this.kick(o.kick ?? .5); }
   update(dt, t, cam, focus) {
-    this.t = t; for (let i = this.timers.length - 1; i >= 0; i--) if ((this.timers[i].t -= dt) <= 0) { const f = this.timers[i].f; this.timers.splice(i, 1); f(); }
+    this.t = t; for (let i = this.timers.length - 1; i >= 0; i--) if ((this.timers[i].t -= dt) <= 0) { const f = this.timers[i].f; this.timers.splice(i, 1); try { f(); } catch (e) { window.__err?.push(String(e?.stack || e)); } }
     this.flames.update(this.fires, cam); this.motes.update(cam, this.g.rh); this.parts.update(dt); this.decals.update(dt); this.shapes.update(dt); this.bolts.update(dt, cam); for (const q of this.trails) q.update(dt); this.lights.update(cam, this.fires, dt, t, focus); this.shake = Math.max(0, this.shake - dt * 2.4);
   }
 }

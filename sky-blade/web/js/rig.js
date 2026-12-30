@@ -137,7 +137,7 @@ export class Cloth {
     const pin = i => { r.at(b, w, this.rest[i * 3] - H[b * 3], this.rest[i * 3 + 1] - H[b * 3 + 1], this.rest[i * 3 + 2] - H[b * 3 + 2]); };
     if (this.first || dt > .2) { this.first = false; for (let i = 0; i < n; i++) { pin(i); x[i * 3] = o[i * 3] = w.x; x[i * 3 + 1] = o[i * 3 + 1] = w.y; x[i * 3 + 2] = o[i * 3 + 2] = w.z; } }
     pin(0); if (Math.hypot(w.x - x[0], w.y - x[1], w.z - x[2]) > 4 * s) { this.first = true; return this.update(dt); }
-    const cm = r.calm = Math.max(0, (r.calm || 0) - dt), T = performance.now() * .001, h = Math.min(dt, .033), damp_ = Math.pow(cm > 0 ? .012 : .18, h), gy = -9.8 * h * h * (.55 + .45 * Math.min(s, 3)) * (cm > 0 ? 2.1 : 1), vm = 7.5 * h * s, wx = Math.sin(T * .9) * .8 + .45, wz = Math.cos(T * .7) * .7 + .2; const wk = this.wind * h * h * 1.5;
+    const cm = r.calm = Math.max(0, (r.calm || 0) - dt), T = performance.now() * .001, h = Math.min(dt, .05), damp_ = Math.pow(cm > 0 ? .012 : .28, h), gy = -9.8 * h * h * (.55 + .45 * Math.min(s, 3)) * (cm > 0 ? 2.1 : 1), vm = 7.5 * h * s, wx = Math.sin(T * .9) * .8 + .45, wz = Math.cos(T * .7) * .7 + .2; const wk = this.wind * h * h * 1.5;
     for (let i = C; i < n; i++) { const a = i * 3, vx = (x[a] - o[a]) * damp_, vy = (x[a + 1] - o[a + 1]) * damp_, vz = (x[a + 2] - o[a + 2]) * damp_, vv = Math.hypot(vx, vy, vz), vk = vv > vm ? vm / vv : 1; o[a] = x[a]; o[a + 1] = x[a + 1]; o[a + 2] = x[a + 2]; const f = Math.sin(T * 3.1 + i * .7) * .7; x[a] += vx * vk + (wx + f) * wk; x[a + 1] += vy * vk + gy; x[a + 2] += vz * vk + (wz + f * .6) * wk; }
     for (let i = 0; i < C; i++) { pin(i); x[i * 3] = w.x; x[i * 3 + 1] = w.y; x[i * 3 + 2] = w.z; }
     // body: a plane behind the back, spheres for the legs

@@ -35,6 +35,8 @@ export class UI {
   buffs() { const P = this.G?.pl; if (!P) return; this.fxK = null; }
   pulse(k) { const e = this.b[k].e; e.classList.remove('pl'); void e.offsetWidth; e.classList.add('pl'); }
   hit(n) { this.inp.buzz(n > this.G.pl.hpMax * .2 ? 60 : 28); }
+  /** nothing left hanging in the air */
+  quiet() { this.ttl = 0; for (const e of [this.toE, this.regE, this.subE]) e?.classList.remove('on'); }
   flash(k) { if (k === 'perfect') { this.inp.buzz(16); this.toast('התחמקות מושלמת', .9); } }
   toast(t, s = 2.4) { this.toE.textContent = t; this.toE.classList.add('on'); clearTimeout(this.toT); this.toT = setTimeout(() => this.toE.classList.remove('on'), s * 1000); }
   sparks(n) { const d = this.G.save.d; this.spk.children[1].textContent = num(d.sparks); if (n > 0) { const e = this.spk.children[2]; this.spA = (performance.now() - (this.spT || 0) < 1300 ? this.spA || 0 : 0) + n; this.spT = performance.now(); e.textContent = '+' + num(this.spA); e.classList.remove('on'); void e.offsetWidth; e.classList.add('on'); } }
@@ -49,10 +51,10 @@ export class UI {
   gotNext() { while (this.gq.length && this.shown < 3) { const w = this.gq.shift(); this.shown++; const e = el('div', 'got', `<span>${face(w)}</span><span><b>${w.n}${w.q > 1 ? (w.kind === 'g' ? ' ' + num(w.q) : ' ×' + w.q) : ''}</b>${w.d ? `<small>${w.d}</small>` : ''}</span>`, this.gotE); const big = 'watpsm'.includes(w.kind); this.G?.au.play(big ? 'found' : 'pickup', big ? .8 : .5); setTimeout(() => { e.classList.add('out'); setTimeout(() => { e.remove(); this.shown--; this.gotNext(); }, 380); }, big ? 5200 : 3000); } }
   fade(k, t = .5) { return new Promise(r => { const e = this.fdE; e.style.transition = `opacity ${t}s`; requestAnimationFrame(() => { e.style.opacity = k; setTimeout(r, t * 1000 + 40); }); }); }
   big(kind, h, p = '') { const e = this.bigE; e.className = kind; e.innerHTML = `<div><h1>${h}</h1>${p ? `<p>${p}</p>` : ''}</div>`; void e.offsetWidth; e.classList.add('on'); }
-  died() { this.big('dead', 'נפלת'); }
+  died() { this.quiet(); this.big('dead', 'נפלת'); }
   cine(v) { this.cineEl.classList.toggle('on', v); if (v) { this.was = this.on; this.show(false); } else this.show(this.was ?? true); }
   skip(f) { this.onskip = f; this.skE.classList.toggle('on', !!f); }
-  hint(html) { if (html) { this.hintE.innerHTML = html; this.hintE.classList.add('on'); } else this.hintE.classList.remove('on'); }
+  hint(html) { this.root.classList.toggle('hin', !!html); if (html) { this.hintE.innerHTML = html; this.hintE.classList.add('on'); } else this.hintE.classList.remove('on'); }
   quest(t) { if (t === this.qT) return; this.qT = t; if (t) this.qE.innerHTML = `<b>היעד</b>${t}`; this.qE.classList.toggle('on', !!t); }
   // ---- each frame
   tx(e, v) { v = Math.round(v * 1000) / 1000; if (e._v !== v) { e._v = v; e.style.transform = `scaleX(${v})`; } }
