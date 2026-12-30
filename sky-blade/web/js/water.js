@@ -12,14 +12,14 @@ export function waveTexture(n = 256) { // tileable slopes in xy, foam noise in z
 export class Mirror { // renders layer 3 mirrored at height y
   constructor(gfx) { this.g = gfx; this.y = 0; this.on = false; this.cam = new THREE.PerspectiveCamera(); this.cam.layers.set(3); this.M = new THREE.Matrix4(); this.rt = null; this.mix = { value: 0 }; this.map = { value: null }; gfx.mirrors.push(this); }
   update(g) {
-    const want = this.on && g.cam.position.y > this.y + .05; this.mix.value = want ? 1 : 0; if (!want) return; const w = Math.max(64, Math.round(g.rw * g.q.mirror)), h = Math.max(64, Math.round(g.rh * g.q.mirror));
-    if (!this.rt || this.rt.width !== w || this.rt.height !== h) { this.rt?.dispose(); this.rt = new THREE.WebGLRenderTarget(w, h, { type: g.hdr ? THREE.HalfFloatType : THREE.UnsignedByteType, samples: 0, depthBuffer: true, generateMipmaps: false }); this.map.value = this.rt.texture; }
+    const want = this.on && g.cam.position.y > this.y + .05; this.mix.value = want ? 1 : 0; if (!want) { this.turn = 0; return; } if (this.turn++ & 1 && this.rt) return; /* every second picture is enough: the matrix that belongs to it keeps it in place */ const w = Math.max(64, Math.round(g.rw * g.q.mirror)), h = Math.max(64, Math.round(g.rh * g.q.mirror));
+    if (!this.rt || this.rt.width !== w || this.rt.height !== h) { this.rt?.dispose(); this.rt = new THREE.WebGLRenderTarget(w, h, { type: g.hdr ? THREE.HalfFloatType : THREE.UnsignedByteType, ...(g.hdr ? g.small : {}), samples: 0, depthBuffer: true, generateMipmaps: false }); this.map.value = this.rt.texture; }
     const c = g.cam, v = this.cam, n = V(0, 1, 0), p = V(0, this.y, 0), pos = c.position, view = p.clone().sub(pos).reflect(n).negate().add(p); view.set(pos.x, 2 * this.y - pos.y, pos.z);
     const look = c.getWorldDirection(V()).add(pos), tgt = V(look.x, 2 * this.y - look.y, look.z); v.position.copy(view); const up = V(0, 1, 0).applyQuaternion(c.quaternion); v.up.set(-up.x, up.y, -up.z); v.up.set(0, 1, 0).applyQuaternion(c.quaternion).reflect(n); v.up.y = Math.abs(v.up.y) < 1e-3 ? 1 : v.up.y; v.lookAt(tgt); v.projectionMatrix.copy(c.projectionMatrix); v.updateMatrixWorld(true); v.matrixWorldInverse.copy(v.matrixWorld).invert();
     this.M.set(.5, 0, 0, .5, 0, .5, 0, .5, 0, 0, .5, .5, 0, 0, 0, 1).multiply(v.projectionMatrix).multiply(v.matrixWorldInverse);
     const pl = new THREE.Plane().setFromNormalAndCoplanarPoint(n, p).applyMatrix4(v.matrixWorldInverse), k = new THREE.Vector4(pl.normal.x, pl.normal.y, pl.normal.z, pl.constant), P = v.projectionMatrix, q = new THREE.Vector4((Math.sign(k.x) + P.elements[8]) / P.elements[0], (Math.sign(k.y) + P.elements[9]) / P.elements[5], -1, (1 + P.elements[10]) / P.elements[14]);
     k.multiplyScalar(2 / k.dot(q)); P.elements[2] = k.x; P.elements[6] = k.y; P.elements[10] = k.z + 1 - .003; P.elements[14] = k.w; v.projectionMatrixInverse.copy(P).invert();
-    const kx = U.uShK.value.x; U.uShK.value.x = 0; g.r.setRenderTarget(this.rt); g.r.clear(true, true, false); g.r.render(g.scene, v); U.uShK.value.x = kx;
+    const kx = U.uShK.value.x; U.uShK.value.x = 0; g.r.setRenderTarget(this.rt); g.r.clear(true, true, false); g.r.render(g.scene, v); g.spare(this.rt, false, true); U.uShK.value.x = kx;
   }
 }
 export class Water {

@@ -18,4 +18,4 @@ export function warm(g, st) {
   let n = 0; pet.onAfterRender = () => { if (++n > 1) B.visible = false; }; g.scene.add(B);
 }
 /** the rest of the world, hidden parts included, is prepared in the background */
-export function warmRest(g) { try { return g.r.compileAsync(g.scene, g.cam).catch(() => { }); } catch { } }
+export function warmRest(g, st) { try { if (st && !st.sky.lit) g.r.compileAsync(st.sky.mkLights(), g.fsCam, g.fsScene).catch(() => { }); return g.r.compileAsync(g.scene, g.cam).catch(() => { }); } catch { } }

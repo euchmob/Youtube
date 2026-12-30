@@ -20,17 +20,16 @@ export class Sky {
   constructor(gfx) { this.fill = V(.05, .05, .05);
     this.g = gfx; this.tex = {}; this.cur = null; this.t = 1; this.uAur = { value: 0 }; this.uDisc = { value: new THREE.Vector4(0, 1, 0, .02) }; this.uDiscC = { value: V(0, 0, 0) }; this.uKind = { value: 1 };
     const m = this.mat = new THREE.ShaderMaterial({
-      uniforms: { ...U, uAur: this.uAur, uDisc: this.uDisc, uDiscC: this.uDiscC, uKind: this.uKind }, side: THREE.BackSide, depthWrite: false,
+      uniforms: { ...U, uLights: this.uLights = { value: null }, uAur: this.uAur, uDisc: this.uDisc, uDiscC: this.uDiscC, uKind: this.uKind }, side: THREE.BackSide, depthWrite: false,
       vertexShader: `varying vec3 vD; void main(){ vD=position; vec4 p=projectionMatrix*mat4(mat3(viewMatrix))*vec4(position,1.); gl_Position=p.xyww; }`,
-      fragmentShader: /* glsl */`${COMMON} varying vec3 vD; uniform float uAur,uKind; uniform vec4 uDisc; uniform vec3 uDiscC;
+      fragmentShader: /* glsl */`${COMMON} varying vec3 vD; uniform float uAur,uKind; uniform vec4 uDisc; uniform vec3 uDiscC; uniform sampler2D uLights;
         float h1(vec2 p){ ${H2} }
         float n2(vec2 p){ vec2 i=floor(p),f=fract(p); f=f*f*(3.-2.*f); return mix(mix(h1(i),h1(i+vec2(1,0)),f.x),mix(h1(i+vec2(0,1)),h1(i+vec2(1,1)),f.x),f.y); }
         vec3 sk(vec3 d){ vec2 u=skyUV(d); u.y=clamp(u.y,.012,.996); float ph=uTime/70.; float a=fract(ph),b=fract(ph+.5); float w=abs(a*2.-1.); float k=.0052*smoothstep(.05,.4,u.y);
           vec2 ua=u+vec2((a-.5)*k,0.),ub=u+vec2((b-.5)*k,0.); vec3 c=mix(textureLod(uSkyA,ua,0.).rgb,textureLod(uSkyA,ub,0.).rgb,w)*uSkyGain.x;
           if(uSkyMix>.003) c=mix(c,textureLod(uSkyB,u,0.).rgb*uSkyGain.y,uSkyMix); return c; }
         void main(){ vec3 d=normalize(vD); vec3 c=sk(d);
-          if(uAur>.01&&d.y>.03){ vec3 a=vec3(0.); float jt=fract(52.9829189*fract(dot(floor(gl_FragCoord.xy),vec2(.06711056,.00583715)))); for(int i=0;i<14;i++){ float f=(float(i)+jt)/14.; float hh=1.+f*1.5; vec2 p=d.xz/(d.y+.16)*hh*.62; p+=vec2(uTime*.006,uTime*.003); float r=n2(p*1.3+vec2(n2(p*.8+uTime*.02)*2.2,0.)); float band=pow(max(1.-abs(r*2.-1.),0.),9.); float fine=.55+.45*n2(p*13.+uTime*.12); vec3 tc=mix(vec3(.12,1.,.5),vec3(.5,.22,1.),smoothstep(.1,.95,f)); a+=tc*band*fine*exp(-f*1.9); }
-            c+=a*uAur*.115*smoothstep(.03,.24,d.y)*(1.-smoothstep(.62,.98,d.y)); }
+          if(uAur>.01&&d.y>.03) c+=texture2D(uLights,d.xz/max(length(d.xz),1e-4)*(.5-asin(min(d.y,1.))*.31830989)+.5).rgb*uAur;
           float ang=acos(clamp(dot(d,uDisc.xyz),-1.,1.)); float R=uDisc.w;
           if(R>.0001&&ang<R*9.){ float e=(1.-smoothstep(R*.94,R,ang)); vec3 rt=normalize(cross(vec3(0,1,0),uDisc.xyz)),up=cross(uDisc.xyz,rt); vec2 q=vec2(dot(d,rt),dot(d,up))/R; vec3 dc=uDiscC;
             if(uKind>1.5){ float m=n2(q*2.3+4.)*.55+n2(q*5.1+9.)*.3+n2(q*11.)*.15; dc*=.42+.95*smoothstep(.2,.78,m); dc*=.72+.28*sqrt(max(1.-dot(q,q),0.)); }
@@ -38,6 +37,19 @@ export class Sky {
           gl_FragColor=vec4(c,0.); }`,
     });
     const s = this.mesh = new THREE.Mesh(new THREE.SphereGeometry(100, 40, 24), m); s.frustumCulled = false; s.renderOrder = 50; s.layers.enable(3); gfx.scene.add(s);
+  }
+  /** the northern lights are painted on a small round picture of the whole sky, a strip of it every frame, each time at slightly other heights that melt into the ones before: they move slowly, and a phone cannot work them out anew for every dot */
+  mkLights() {
+    const g = this.g; this.lit = new THREE.WebGLRenderTarget(512, 512, { type: g.hdr ? THREE.HalfFloatType : THREE.UnsignedByteType, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, generateMipmaps: false, depthBuffer: false }); this.lit.scissorTest = true; this.li = this.lj = 0; this.uLights.value = this.lit.texture;
+      this.mLit = new THREE.ShaderMaterial({ uniforms: { uTime: U.uTime, uJ: { value: new THREE.Vector2(0, 1) } }, depthTest: false, depthWrite: false, transparent: true, vertexShader: 'varying vec2 q; void main(){ q=uv*2.-1.; gl_Position=vec4(position.xy,0.,1.); }', fragmentShader: /* glsl */`varying vec2 q; uniform highp float uTime; uniform vec2 uJ; float h1(vec2 p){ ${H2} } float n2(vec2 p){ vec2 i=floor(p),f=fract(p); f=f*f*(3.-2.*f); return mix(mix(h1(i),h1(i+vec2(1,0)),f.x),mix(h1(i+vec2(0,1)),h1(i+vec2(1,1)),f.x),f.y); }
+        void main(){ float m=length(q),e=(1.-m)*1.57079633; vec3 a=vec3(0.); if(e>.02){ float dy=sin(e); vec2 b=q/max(m,1e-4)*cos(e)/(dy+.16)*.62; for(int i=0;i<16;i++){ float f=(float(i)+uJ.x)/16.; vec2 p=b*(1.+f*1.5)+vec2(uTime*.006,uTime*.003); float r=n2(p*1.3+vec2(n2(p*.8+uTime*.02)*2.2,0.)); float band=pow(max(1.-abs(r*2.-1.),0.),9.); float fine=.55+.45*n2(p*13.+uTime*.12); vec3 tc=mix(vec3(.12,1.,.5),vec3(.5,.22,1.),smoothstep(.1,.95,f)); a+=tc*band*fine*exp(-f*1.9); }
+          a*=.100625*smoothstep(.03,.24,dy)*(1.-smoothstep(.62,.98,dy)); } gl_FragColor=vec4(a,uJ.y); }` });
+    return new THREE.Mesh(g.fsMesh.geometry, this.mLit);
+  }
+  lights() {
+    const g = this.g, N = 512, R = 8; if (!this.lit) this.mkLights();
+    const go = (n, w) => { for (let k = 0; k < n; k++) { if (!(this.li = (this.li + 1) % R)) this.lj = (this.lj + .381966) % 1; this.lit.scissor.set(0, this.li * N / R, N, N / R); this.mLit.uniforms.uJ.value.set(this.lj, w); g.fs(this.mLit, this.lit); } };
+    if (this.lon) go(1, .16); else { this.lon = true; go(R, 1); go(R, .5); } g.r.setRenderTarget(null);
   }
   /** after the story ends, one sky covers every land */
   atm(id) { return ATMOS[this.mood && id !== 'rv' ? this.mood : id]; }
@@ -68,6 +80,7 @@ export class Sky {
   snap(a, tex) { this.cur = a; U.uSkyA.value = tex; U.uSkyB.value = tex; U.uSkyGain.value.set(a.gain, a.gain); U.uSkyMix.value = 0; this.next = null; this.kindA = a.disc[2]; this.uKind.value = a.disc[2]; const s = Sky.target(a); this.apply(s, s, 1); this.t = 1; this.trim(a.sky); }
   update(dt) {
     if (this.next) { this.t = Math.min(1, this.t + dt / this.secs); const k = this.t * this.t * (3 - 2 * this.t); this.apply(this.from, Sky.target(this.next.a), k); U.uSkyMix.value = k; if (this.t >= 1) this.snap(this.next.a, this.next.tex); }
+    if (this.uAur.value > .01) this.lights(); else this.lon = false;
     this.mesh.position.set(0, 0, 0);
   }
 }

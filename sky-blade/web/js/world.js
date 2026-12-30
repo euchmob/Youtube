@@ -24,7 +24,7 @@ export class Stage {
     step('ground'); await frame(); const h = decodeHeight(hj); await frame(); this.ter = new Terrain(g, h, { macro, splat, light, groundL, groundN }); await frame();
     step('places'); this.col = new World(this.ter); this.kit = new Kit(g, this.col, this.ter, siteMaterials(n => tex[n])); this.spots = buildSites(this.kit); this.kit.sink(); this.kit.pave(light); this.blade = new Blade(g, tex.cliff); await frame();
     step('plants'); this.grass = new Grass(g, this.ter); this.grass.flowers(leafC); this.water = new Water(g, this.ter); await frame();
-    const mask = readMask(splat, light); mask.clear = (x, z) => this.kit.clear(x, z); mask.trees = this.kit.trees; this.flora = new Flora(g, this.ter, { leafC, leafN, barkC, barkN, cliffC: tex.cliff.c, cliffN: tex.cliff.n }, mask); for (const s of this.flora.solids) this.col.cyl(s.x, s.z, s.r, s.y - 2, s.y + s.h, { f: 1 }); g.onfar = c => this.flora.shadowFar(c); await frame();
+    this.grass.plan(light); const mask = readMask(splat, light); mask.clear = (x, z) => this.kit.clear(x, z); mask.trees = this.kit.trees; this.flora = new Flora(g, this.ter, { leafC, leafN, barkC, barkN, cliffC: tex.cliff.c, cliffN: tex.cliff.n }, mask); for (const s of this.flora.solids) this.col.cyl(s.x, s.z, s.r, s.y - 2, s.y + s.h, { f: 1 }); g.onfar = c => this.flora.shadowFar(c); await frame();
     this.worldObjs = g.scene.children.filter(o => o !== g.cam && o !== this.sky.mesh && !this.sky.keep?.includes(o)); this.fx = new Fx(g); this.fx.fires = this.kit.fires; { const n = g.scene.children.length; this.extras(); this.worldObjs.push(...g.scene.children.slice(n)); } this.col.water = (x, z) => this.water.levelAt(x, z); this.tex = tex; return this;
   }
   /** glowing portal films and window light */

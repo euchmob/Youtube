@@ -33,24 +33,38 @@ uniform highp sampler2DShadow uShA, uShB; uniform mat4 uShAM, uShBM; uniform mat
 float shTap(highp sampler2DShadow s,vec3 p){ return texture(s,p); }
 float sunShadow(vec3 w,vec3 n){
   float s=1.;
-  if(uShK.y>.5){ vec3 q=(uShBM*vec4(w+n*(uShK.w*1140.),1.)).xyz; if(all(greaterThan(q.xy,vec2(.002)))&&all(lessThan(q.xy,vec2(.998)))&&q.z<1.){ float t=uShK.w*1.2; s=(shTap(uShB,q+vec3(t,t*.4,0))+shTap(uShB,q+vec3(-t*.4,t,0))+shTap(uShB,q+vec3(-t,-t*.4,0))+shTap(uShB,q+vec3(t*.4,-t,0)))*.25; } }
+  if(uShK.y>.5){ vec3 q=(uShBM*vec4(w+n*(uShK.w*1140.),1.)).xyz; if(all(greaterThan(q.xy,vec2(.002)))&&all(lessThan(q.xy,vec2(.998)))&&q.z<1.){ float t=uShK.w*1.2;
+    #ifdef SH_FAST
+      s=(shTap(uShB,q+vec3(t*.8,t*.6,0))+shTap(uShB,q-vec3(t*.8,t*.6,0)))*.5;
+    #else
+      s=(shTap(uShB,q+vec3(t,t*.4,0))+shTap(uShB,q+vec3(-t*.4,t,0))+shTap(uShB,q+vec3(-t,-t*.4,0))+shTap(uShB,q+vec3(t*.4,-t,0)))*.25;
+    #endif
+  } }
   if(uShK.x>.5){ vec3 q=(uShAM*vec4(w+n*(uShK.z*50.),1.)).xyz; vec2 e=abs(q.xy-.5); float m=max(e.x,e.y); if(m<.5&&q.z<1.){ float t=uShK.z*1.1;
     // each tap is compared with the surface's own depth at that spot, so flat ground in a low sun has no stripes
     #ifdef SH_FAST
-      float zx=0.,zy=0.;
+      float a=(shTap(uShA,q+vec3(-t*.6,t*.8,0))+shTap(uShA,q+vec3(t*.6,-t*.8,0)))*.5;
     #else
       vec3 pk=uShN*n; float pz=t/((pk.z<0.?-1.:1.)*max(abs(pk.z),.22)), zx=-pk.x*pz, zy=-pk.y*pz;
+      float a=(shTap(uShA,q+vec3(t,t*.4,zx+zy*.4))+shTap(uShA,q+vec3(-t*.4,t,zy-zx*.4))+shTap(uShA,q+vec3(-t,-t*.4,-zx-zy*.4))+shTap(uShA,q+vec3(t*.4,-t,zx*.4-zy)))*.25;
     #endif
-    float a=(shTap(uShA,q+vec3(t,t*.4,zx+zy*.4))+shTap(uShA,q+vec3(-t*.4,t,zy-zx*.4))+shTap(uShA,q+vec3(-t,-t*.4,-zx-zy*.4))+shTap(uShA,q+vec3(t*.4,-t,zx*.4-zy)))*.25; s=min(s,mix(a,1.,smoothstep(.42,.5,m))); } }
+    s=min(s,mix(a,1.,smoothstep(.42,.5,m))); } }
   return s;
 }
+vec3 gSky; // the sky low in the direction of the eye: gives the fog its colour, and rough ground its faint shine
 vec3 envB(vec3 f0,float r,float nv){ vec4 c0=vec4(-1.,-.0275,-.572,.022),c1=vec4(1.,.0425,1.04,-.04); vec4 k=r*c0+c1; float a=min(k.x*k.x,exp2(-9.28*nv))*k.x+k.y; vec2 ab=vec2(-1.04,1.04)*a+k.zw; return f0*ab.x+ab.y; }
 vec3 lit(vec3 alb,vec3 n,vec3 v,vec3 w,float rough,float metal,float ao,float sh,float trans){
   float nl=dot(n,uSunDir), nv=clamp(dot(n,v),.02,1.); vec3 dif=alb*(1.-metal), f0=mix(vec3(.04),alb,metal);
   vec3 sun=uSunCol*sh; float d=max(nl,0.); vec3 c=dif*sun*mix(d,max((nl+.45)/1.45,0.),trans);
   c+=dif*sun*trans*.85*pow(max(dot(-v,uSunDir),0.),3.);
   vec3 h=normalize(uSunDir+v); float nh=max(dot(n,h),0.), lh=max(dot(uSunDir,h),.1), a=rough*rough, a2=a*a+.0004, dd=nh*nh*(a2-1.)+1.; c+=sun*d*f0*min(a2/(dd*dd)*.25/(lh*lh*(rough+.5)),14.);
-  vec3 am=mix(uAmbB,uAmbT,n.y*.5+.5); am+=uAmbT*max(-dot(n.xz,normalize(uSunDir.xz)),0.)*.6*(1.-abs(n.y)*.5); vec3 r=reflect(-v,n); vec3 e=skyTex(vec3(r.x,abs(r.y)*.9+.04,r.z),1.5+rough*5.); e=mix(e*.35*(uAmbB*2.+.12),e,smoothstep(-.25,.2,r.y));
+  vec3 am=mix(uAmbB,uAmbT,n.y*.5+.5); am+=uAmbT*max(-dot(n.xz,normalize(uSunDir.xz)),0.)*.6*(1.-abs(n.y)*.5); vec3 r=reflect(-v,n);
+  #ifdef ENV_FOG
+    vec3 e=gSky;
+  #else
+    vec3 e=skyTex(vec3(r.x,abs(r.y)*.9+.04,r.z),1.5+rough*5.);
+  #endif
+  e=mix(e*.35*(uAmbB*2.+.12),e,smoothstep(-.25,.2,r.y));
   #ifdef IS_CHAR
     e=max(e,mix(uAmbB*.55,uAmbT*.85,smoothstep(-.5,.5,r.y))); am*=1.2; c+=(dif+f0*.4)*uUnder*clamp(.55-n.y*.65,0.,1.)*ao; c+=dif*uFill.rgb*(.3+.8*max(dot(n,v),0.))*ao+uFill.rgb*pow(1.-nv,3.)*(.25+.75*max(n.y*.6+.4,0.))*ao*(.5+metal);
   #endif
@@ -108,7 +122,7 @@ export function mk(o = {}) {
       #endif
       ${o.vworld || ''}
       vW=wp.xyz; vBS=1.;
-      #ifdef USE_BAKED
+      #if defined(USE_BAKED) && !defined(DEPTH_ONLY)
         vBS=mix(textureLod(uLight,mapUV(wp.xz),0.).r,1.,smoothstep(9.,42.,wp.y-hAt(wp.xz)));
       #endif
       gl_Position=projectionMatrix*viewMatrix*wp;
@@ -165,6 +179,9 @@ export function mk(o = {}) {
         #endif
       #endif
       ${o.frag || ''}
+      #ifndef NO_FOG
+        gSky=skyTex(normalize(vec3(-v.x,max(-v.y,0.)*.7+.035,-v.z)),4.6);
+      #endif
       vec3 c;
       #ifdef UNLIT
         c=alb+emi;
@@ -178,7 +195,7 @@ export function mk(o = {}) {
       #endif
       ${o.post || ''}
       #ifndef NO_FOG
-        c=mix(c,fogColor(-v),fogAmount(cameraPosition,-v,dist));
+        c=mix(c,gSky*uFogTint,fogAmount(cameraPosition,-v,dist));
       #endif
       gl_FragColor=vec4(c,${o.outA || '1.'});
     }`;
@@ -187,7 +204,7 @@ export function mk(o = {}) {
   const m = new THREE.ShaderMaterial(mt); m.name = o.name || 'mk' + (++id);
   // depth-only twin for the shadow passes, same vertex deformation and alpha test
   if (!o.blend) {
-    const d = new THREE.ShaderMaterial({ uniforms: u, vertexShader: vert, defines: D, side: o.shadowSide ?? THREE.DoubleSide, colorWrite: false,
+    const d = new THREE.ShaderMaterial({ uniforms: u, vertexShader: vert, defines: { ...D, DEPTH_ONLY: 1 }, side: o.shadowSide ?? THREE.DoubleSide, colorWrite: false,
       fragmentShader: `uniform sampler2D uMap; varying vec2 vUv; void main(){
         #ifdef USE_ALPHA
           if(texture2D(uMap,vUv).a<USE_ALPHA) discard;

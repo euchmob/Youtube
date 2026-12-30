@@ -37,7 +37,7 @@ export class Terrain {
     this.max = 220; this.ia = new THREE.InstancedBufferAttribute(new Float32Array(this.max * 4), 4); this.ia.setUsage(THREE.DynamicDrawUsage); g.setAttribute('iP', this.ia); g.instanceCount = 0; this.geo = g;
     this.uLava = { value: 1 };
     this.mat = mk({
-      name: 'terrain', bakedSun: false, rough: .95, uniforms: { uNrm: { value: nt }, uSplat: { value: tex.splat }, uGl: { value: tex.groundL }, uGn: { value: tex.groundN }, uLava: this.uLava, uRange: { value: this.range } },
+      name: 'terrain', defines: { ENV_FOG: 1 }, bakedSun: false, rough: .95, uniforms: { uNrm: { value: nt }, uSplat: { value: tex.splat }, uGl: { value: tex.groundL }, uGn: { value: tex.groundN }, uLava: this.uLava, uRange: { value: this.range } },
       vpars: `attribute vec4 iP; uniform float uRange[6];`,
       vworld: `{ vec2 g=position.xz; float s=iP.z/32.; vec2 w0=iP.xy+g*s; float r=uRange[int(iP.w)]; float d=distance(vec3(w0.x,hAt(w0),w0.y),cameraPosition.xyz); float m=clamp((d/r-.72)/.26,0.,1.); g-=fract(g*.5)*2.*m; vec2 w=iP.xy+g*s; wp=vec4(w.x,hAt(w)-position.y*iP.z*.035,w.y,1.); vN=vec3(0.,1.,0.); }`,
       fpars: /* glsl */`uniform sampler2D uNrm,uSplat,uGl,uGn,uLight,uMacro; uniform float uLava;
@@ -47,18 +47,19 @@ export class Terrain {
         vec2 p=vW.xz; vec2 mu=vec2(p.x/SZ+.5,.5-p.y/SZ)*(1024./1025.)+.5/1025.; vec2 md=vec2(p.x/SZ+.5,p.y/SZ+.5)*(1024./1025.)+.5/1025.;
         vec3 mac=texture2D(uMacro,mu).rgb, spl=texture2D(uSplat,mu).rgb, lm=texture2D(uLight,mu).rgb; vec2 nm=texture2D(uNrm,md).rg*2.-1.; vec3 gn=vec3(nm.x,sqrt(max(1.-dot(nm,nm),.02)),nm.y); n=gn;
         float nearK=1.-smoothstep(14.,70.,dist), midK=1.-smoothstep(90.,420.,dist);
-        vec3 t1=texture2D(uGl,p*.23).rgb, t2=texture2D(uGl,p*.031+.3).rgb; vec3 tn=texture2D(uGn,p*.23).rgb; float tn2=texture2D(uGn,p.yx*.23+.37).b;
-        vec3 aw=abs(gn); aw=pow(aw,vec3(4.)); aw/=aw.x+aw.y+aw.z; vec3 rp=vW*.085;
-        vec4 rx=vec4(texture2D(uGl,rp.zy).g,texture2D(uGn,rp.zy).rg,0.), rz=vec4(texture2D(uGl,rp.xy).g,texture2D(uGn,rp.xy).rg,0.); float ry=t2.g*.5+t1.g*.5; float rk=rx.x*aw.x+rz.x*aw.z+ry*aw.y; float rk2=texture2D(uGl,(aw.x>aw.z?rp.zy:rp.xy)*.27+.2).g;
-        float rock=smoothstep(.28,.72,spl.r+(rk-.5)*.7), path=smoothstep(.3,.7,spl.g+(t1.b-.5)*.6), snow=spl.b;
+        vec2 ug=p*.23; vec3 t1=texture2D(uGl,ug).rgb, t2=texture2D(uGl,p*.031+.3).rgb;
+        vec3 aw=gn*gn; aw*=aw; aw/=aw.x+aw.y+aw.z; vec3 rp=vW*.085; float ry=t2.g*.5+t1.g*.5, rk=ry, rk2=.5; bool side=aw.x>aw.z; vec2 r2=(side?rp.zy:rp.xy)*.27+.2, r3=(side?vW.zy:vW.xy)*.62+.37;
+        // most of the land is a meadow: the stone, the pebbles and the far detail are looked up only where they can be seen
+        vec3 rx=vec3(ry,.5,.5), rz=rx; if(aw.x>.01) rx=vec3(texture2D(uGl,rp.zy).g,texture2D(uGn,rp.zy).rg); if(aw.z>.01) rz=vec3(texture2D(uGl,rp.xy).g,texture2D(uGn,rp.xy).rg); rk=rx.x*aw.x+rz.x*aw.z+ry*aw.y;
+        float rock=smoothstep(.28,.72,spl.r+(rk-.5)*.7), path=smoothstep(.3,.7,spl.g+(t1.b-.5)*.6), snow=spl.b; if(rock>.004) rk2=texture2D(uGl,r2).g;
         float gl=mix(t2.r,t1.r*.6+t2.r*.4,midK), pl=mix(t2.b,t1.b*.65+t2.b*.35,midK), rl=(rk*.62+rk2*.38);
         float det=mix(mix(gl,pl,path),rl,rock); alb=mac*(.36+det*1.28); alb=mix(alb,alb*(.62+rk2*.76),rock);
-        { vec3 dp=vW*.62; float c3=texture2D(uGl,(aw.x>aw.z?dp.zy:dp.xy)+.37).g; alb*=1.+(c3-.5)*2.6*rock*(1.-smoothstep(5.,30.,dist))*min(1.,(aw.x+aw.z)*2.); }
-        vec3 rn=vec3(0.); rn+=aw.x*vec3(0.,rx.z*2.-1.,rx.y*2.-1.)+aw.z*vec3(rz.y*2.-1.,rz.z*2.-1.,0.); vec3 gnn=vec3(tn.b*2.-1.,0.,tn2*2.-1.);
-        n=normalize(n+rn*rock*1.15*(.35+.65*midK)-gnn*(1.-rock)*.55*nearK*(1.-snow*.75)); ao=lm.g*(.72+.28*smoothstep(.1,.5,det)); rough=mix(.95,.8,rock);
+        { float k=rock*(1.-smoothstep(5.,30.,dist))*min(1.,(aw.x+aw.z)*2.); if(k>.004) alb*=1.+(texture2D(uGl,r3).g-.5)*2.6*k; }
+        vec3 rn=vec3(0.); rn+=aw.x*vec3(0.,rx.z*2.-1.,rx.y*2.-1.)+aw.z*vec3(rz.y*2.-1.,rz.z*2.-1.,0.); vec2 ub=p.yx*.23+.37; float gk=(1.-rock)*.55*nearK*(1.-snow*.75); vec3 gnn=vec3(0.); if(gk>.004) gnn=vec3(texture2D(uGn,ug).b*2.-1.,0.,texture2D(uGn,ub).b*2.-1.);
+        n=normalize(n+rn*rock*1.15*(.35+.65*midK)-gnn*gk); ao=lm.g*(.72+.28*smoothstep(.1,.5,det)); rough=mix(.95,.8,rock);
         #ifdef R_SNOW
         #endif
-        { float s=smoothstep(.15,.6,snow+(det-.5)*.5)*(1.-rock*.75); alb=mix(alb,vec3(.74,.82,.94)*(.86+.2*det),s); rough=mix(rough,.62,s); float sp=step(.9965,hh(floor(p*46.)))*nearK*s; n=normalize(n+vec3(hh(floor(p*46.)+3.)-.5,0.,hh(floor(p*46.)+7.)-.5)*sp*1.4); rough=mix(rough,.2,sp); }
+        { float s=smoothstep(.15,.6,snow+(det-.5)*.5)*(1.-rock*.75); alb=mix(alb,vec3(.74,.82,.94)*(.86+.2*det),s); rough=mix(rough,.62,s); if(s*nearK>.01){ float sp=step(.9965,hh(floor(p*46.)))*nearK*s; n=normalize(n+vec3(hh(floor(p*46.)+3.)-.5,0.,hh(floor(p*46.)+7.)-.5)*sp*1.4); rough=mix(rough,.2,sp); } }
         { float wl=p.y<225.&&p.x<-120.?14.:(p.y>420.&&p.x>100.&&p.x<360.?22.:0.); float wet=1.-smoothstep(.1,1.5,vW.y-wl-(det-.5)*.5); if(p.y<225.&&p.x>=-120.) wet=0.; alb*=1.-wet*.5; rough=mix(rough,.22,wet*.85); }
         if(uLava>.01){ float far=max(length(dFdx(p)),length(dFdy(p))), dv=distance(p,vec2(606.,-176.)), zone=1.-smoothstep(60.,150.,dv), forest=smoothstep(250.,330.,p.x)*smoothstep(-352.,-300.,p.y)*(1.-smoothstep(200.,250.,p.y)); if(zone+forest>.01){ float w1=vn(p*.05); vec2 q=p*.055+w1*1.4; float cr=abs(vn(q*1.7+vn(q*4.)*.5)-.5)*2., c2=abs(vn(q*5.1+7.)-.5)*2.;
           // a ring of fire under a drifting crust round the dragon's floor, open at the gate

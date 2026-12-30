@@ -68,13 +68,15 @@ function growBush(o, seed, lod) {
 const REGION_TREES = { // species, share, spacing, noise threshold
   r1: [['oak', .62], ['cypress', .16], ['gold', .22]], r2: [['willow', .55], ['drowned', .45]], r3: [['burnt', .72], ['maple', .28]], r4: [['pine', .7], ['pine2', .3]], r5: [['gold', .7], ['cypress', .3]],
 };
+/** how many of an instanced mesh are drawn this time. none: it is left out altogether, and only the part of the list that is used goes to the card */
+const fill = (L, n) => { for (const m of L) { m.count = n; m.visible = n > 0; if (n) { const a = m.instanceMatrix; a.clearUpdateRanges(); a.addUpdateRange(0, n * 16); a.needsUpdate = true; } } };
 const LEAF_F = /* glsl */`alb*=mix(vec3(1.),uT2/max(uTint,vec3(.02)),vC.a*.75); ao=mix(ao,1.,.08);`;
 
 export class Flora {
   constructor(gfx, ter, tex, mask) {
     this.g = gfx; this.ter = ter; this.mask = mask; this.types = {}; this.fr = new THREE.Frustum(); this.pm = new THREE.Matrix4(); this.sph = new THREE.Sphere(); this.solids = [];
     this.tex = tex; const cap = (k, f) => Math.max(8, Math.round(k * f));
-    const leafMat = o => mk({ name: 'leaf', defines: { SH_FAST: 1 }, map: tex.leafC, nmap: tex.leafN, vcol: 1, alpha: .42, double: true, keepN: true, trans: o.trans ?? .6, wind: 1, rough: .72, tint: o.tint, cover: o.snow, coverK: .52, emit: o.glow ? o.tint2 : null, emitK: o.glow, uniforms: { uT2: { value: new THREE.Color(o.tint2) } }, fpars: 'uniform vec3 uT2;', frag: LEAF_F + (o.glow ? 'emi*=tx.g*(.4+vC.a);' : '') });
+    const leafMat = o => mk({ name: 'leaf', defines: { SH_FAST: 1, ENV_FOG: 1 }, map: tex.leafC, nmap: tex.leafN, vcol: 1, alpha: .42, double: true, keepN: true, trans: o.trans ?? .6, wind: 1, rough: .72, tint: o.tint, cover: o.snow, coverK: .52, emit: o.glow ? o.tint2 : null, emitK: o.glow, uniforms: { uT2: { value: new THREE.Color(o.tint2) } }, fpars: 'uniform vec3 uT2;', frag: LEAF_F + (o.glow ? 'emi*=tx.g*(.4+vC.a);' : '') });
     const barkMat = o => mk({ name: 'bark', map: tex.barkC, nmap: tex.barkN, vcol: 1, wind: 1, rough: .95, tint: o.bark, uv: 1, cover: o.snow, coverK: .62, emit: o.ember ? '#ff5a18' : null, emitK: 2.4, frag: o.ember ? '{ float e1=abs(sin(vW.x*3.1+vW.y*1.7+sin(vW.y*4.3+vW.z*2.)*1.6)*sin(vW.z*3.7-vW.y*2.3+sin(vW.x*5.)*1.2)); emi*=(1.-smoothstep(.0,.055,e1))*(1.-smoothstep(.2,4.5,vW.y-hB))*(.6+.4*sin(uTime*1.1+vW.x*2.+vW.y*3.))*(1.3-tx.g); }' : '', vpars: o.ember ? 'varying float hB;' : '', fpars: o.ember ? 'varying float hB;' : '', vworld: o.ember ? 'hB=(modelMatrix*instanceMatrix*vec4(0.,0.,0.,1.)).y;' : '' });
     this.bill = []; for (const k in SPECIES) { const o = SPECIES[k], lm = leafMat(o), bm = barkMat(o); for (let v = 0; v < 2; v++) { const seed = k.length * 97 + k.charCodeAt(0) * 13 + v * 31; const a = growTree(o, seed, 0), b = growTree(o, seed, 1); this.type(k + v, [[[a.bark, bm], [a.leaf, lm]], [[b.bark, bm], [b.leaf, lm]]], { d: [34, 120], h: a.h, r: a.r, bill: true, cap: [40, 170], far: true, solid: o.r * .95, tint: o.tint2 }); } }
     for (const k in BUSH) { const o = BUSH[k], lm = leafMat({ ...o, trans: .6 }); const a = growBush(o, 5 + k.length + k.charCodeAt(4), 0), b = growBush(o, 5 + k.length + k.charCodeAt(4), 1); this.type(k, [[[a.leaf, lm]], [[b.leaf, lm]]], { d: [22, 70], h: a.h, r: a.r, cap: [150, 420], near: true }); }
@@ -135,13 +137,13 @@ export class Flora {
     this.bm = new THREE.Mesh(g, mat); this.bm.frustumCulled = false; this.bm.layers.enable(3); this.g.scene.add(this.bm);
   }
   shadowFar(c) { // static cascade: everything within reach of the light frustum
-    for (const k in this.types) { const T = this.types[k]; if (!T.far.length) continue; let n = 0; const cap = 420; for (const it of T.items) { if (n >= cap) break; if (T.o.rock && it.s < 1.2) continue; if (Math.hypot(it.x - c.x, it.z - c.z) > 330) continue; for (const m of T.far) m.instanceMatrix.array.set(it.m, n * 16); n++; } for (const m of T.far) { m.count = n; m.instanceMatrix.needsUpdate = true; } }
+    if (this.off) return; for (const k in this.types) { const T = this.types[k]; if (!T.far.length) continue; let n = 0; const cap = 420; for (const it of T.items) { if (n >= cap) break; if (T.o.rock && it.s < 1.2) continue; if (Math.hypot(it.x - c.x, it.z - c.z) > 330) continue; for (const m of T.far) m.instanceMatrix.array.set(it.m, n * 16); n++; } fill(T.far, n); }
   }
   update(cam) {
     const p = cam.position, F = this.fr.setFromProjectionMatrix(this.pm.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse)), S = this.sph, q = this.g.q.far, foc = this.g.focus, sd = U.uSunDir.value; let bn = 0; const A = this.ba.array, B = this.bb.array; const refl = this.reflect;
     for (const k in this.types) {
       const T = this.types[k], o = T.o, d0 = o.d[0] * q, d1 = o.d[1] * q; let a = 0, b = 0, s = 0, rf = 0; const c0 = o.cap[0], c1 = o.cap[1], L0 = T.lods[0], L1 = T.lods[1];
-      if (this.hide) { for (const m of L0) m.count = 0; for (const m of L1) m.count = 0; for (const m of T.near) m.count = 0; continue; }
+      if (this.hide) { fill(L0, 0); fill(L1, 0); fill(T.near, 0); if (T.refl) fill(T.refl, 0); continue; }
       for (const it of T.items) {
         const dx = it.x - p.x, dz = it.z - p.z, d2 = dx * dx + dz * dz; const lim = o.bill ? 1e9 : o.cullK ? (o.cullK * q * (.4 + it.s)) ** 2 : d1 * d1; if (d2 > lim) continue; const d = Math.sqrt(d2);
         if (d < 85 && s < 60) { const fx = it.x - foc.x, fz = it.z - foc.z, al = fx * sd.x + fz * sd.z, hl = Math.hypot(sd.x, sd.z), t = al / hl, px = Math.abs(fx * sd.z / hl - fz * sd.x / hl); if (px < 24 + it.r && t > -24 - it.r && t < 26 + it.r + it.h * 2.7 && (o.bill || o.rock || d < 16)) { for (const m of T.near) m.instanceMatrix.array.set(it.m, s * 16); s++; } }
@@ -149,9 +151,9 @@ export class Flora {
         if (d < d0 && a < c0) { for (const m of L0) m.instanceMatrix.array.set(it.m, a * 16); a++; } else if ((d < d1 || !o.bill) && b < c1) { for (const m of L1) m.instanceMatrix.array.set(it.m, b * 16); b++; } else if (o.bill && bn < this.bcap) { const j = bn * 4; A[j] = it.x; A[j + 1] = it.y; A[j + 2] = it.z; A[j + 3] = it.s; B[j] = T.bw * it.s; B[j + 1] = T.bh * it.s; B[j + 2] = T.cell; B[j + 3] = (it.x * 7 | 0) & 1 ? 1 : -1; bn++; }
         if (refl && T.refl && d < d1 && rf < 200) { for (const m of T.refl) m.instanceMatrix.array.set(it.m, rf * 16); rf++; }
       }
-      for (const m of L0) { m.count = a; m.instanceMatrix.needsUpdate = a > 0; } for (const m of L1) { m.count = b; m.instanceMatrix.needsUpdate = b > 0; } for (const m of T.near) { m.count = s; m.instanceMatrix.needsUpdate = s > 0; } if (T.refl) for (const m of T.refl) { m.count = rf; m.instanceMatrix.needsUpdate = rf > 0; }
+      fill(L0, a); fill(L1, b); fill(T.near, s); if (T.refl) fill(T.refl, rf);
     }
-    this.bg.instanceCount = this.hide ? 0 : bn; this.ba.needsUpdate = this.bb.needsUpdate = true; this.bn = bn;
+    this.bg.instanceCount = this.hide ? 0 : bn; this.bm.visible = this.bg.instanceCount > 0; for (const a of [this.ba, this.bb]) { a.clearUpdateRanges(); a.addUpdateRange(0, Math.max(4, bn * 4)); a.needsUpdate = true; } this.bn = bn;
   }
 }
 /** reads the packed world masks back to the CPU */
