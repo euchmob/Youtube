@@ -6,6 +6,8 @@ import { caster } from './gfx.js';
 
 export class Kit {
   constructor(gfx, world, ter, mats) { this.g = gfx; this.w = world; this.ter = ter; this.mats = mats; this.sites = []; this.fires = []; this.lights = []; this.clearList = []; this.paved = []; this.sinks = []; this.trees = []; }
+  /** raises the land to height y where f(x, z) agrees; call it before anything is put there */
+  fill(x0, z0, x1, z1, y, f) { const T = this.ter, C = 1600 / 1024; for (let j = Math.ceil((z0 + 800) / C); j <= (z1 + 800) / C; j++) for (let i = Math.ceil((x0 + 800) / C); i <= (x1 + 800) / C; i++) { const k = j * T.n + i; if (T.h[k] < y && f(i * C - 800, j * C - 800)) T.h[k] = y; } }
   /** the ground never shows through a flight of steps */
   sink() { const T = this.ter, n = T.n, h = T.h, C = 1600 / 1024; for (const [x, z, hw, hr, rot, y, rise] of this.sinks) { const R = Math.hypot(hw, hr), c = Math.cos(rot), s = Math.sin(rot), i0 = Math.ceil((x - R + 800) / C), i1 = (x + R + 800) / C, j1 = (z + R + 800) / C; for (let j = Math.ceil((z - R + 800) / C); j <= j1; j++) for (let i = i0; i <= i1; i++) { if (i < 0 || j < 0 || i >= n || j >= n) continue; const dx = i * C - 800 - x, dz = j * C - 800 - z, u = dx * c - dz * s, v = dx * s + dz * c; if (Math.abs(u) > hw || Math.abs(v) > hr - .1) continue; const k = j * n + i; h[k] = Math.min(h[k], y + rise * (hr - v) / (2 * hr) - .8); } } U.uHeight.value.needsUpdate = true; }
   site(name, x, z, o = {}) { const s = new Site(this, name, x, z, o); this.sites.push(s); this.clearList.push([x, z, o.clear ?? o.r ?? 20]); return s; }
