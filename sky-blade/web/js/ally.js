@@ -1,7 +1,8 @@
 // Those who went before and ask to stand once more. A spirit answers one call between rests, walks beside the hero and fights until it falls.
 import { V, TAU, clamp, damp, rnd, pick } from './core.js';
 import { Foe, Pack, KINDS } from './enemy.js';
-import { SHADE, SPIR } from './rig.js';
+import { SHADE, SPIR, loadChar } from './rig.js';
+import { loadBeast } from './beast.js';
 import { atkSum, levelOf } from './data.js';
 const t1 = V(), look = { alpha: 1, frag: SPIR + SHADE };
 /** who answers: the figure, how many, health and blows next to the hero's own, and what they say */
@@ -49,7 +50,7 @@ const spirit = Base => class extends Base {
   light(n = 26) { const G = this.G, p = this.pos; G.fx.decals.add(p.x, p.y, p.z, 1.3, { kind: 1, life: 1.6, col: this.S.col, k: 1.3, rot: rnd(6) }); G.fx.light(p.x, p.y + 1, p.z, this.S.col, 1.8, 1.2, { i: 6, r: 9 }); for (let i = 0; i < n; i++) { const a = rnd(TAU), r = rnd(.1, .9); G.fx.parts.add(p.x + Math.cos(a) * r, p.y + rnd(0, 1.5), p.z + Math.sin(a) * r, Math.cos(a + 1.6) * .3, rnd(.5, 2), Math.sin(a + 1.6) * .3, { size: rnd(.03, .07), life: rnd(.7, 1.6), col: this.S.col, k: 4.5, type: 2, fadeIn: .2 }); } }
   // ---- each frame
   update(dt) {
-    const G = this.G, P = G.pl; if (!this.ready) return; const u = this.rig.mat.uniforms.uDis, end = this.dead || this.over;
+    const G = this.G, P = G.pl; if (!this.ready || !this.sp3) return; const u = this.rig.mat.uniforms.uDis, end = this.dead || this.over;
     if (end || G.cut || P.mount || P.dead) { if (this.k > 0) { this.dt = dt; this.k = Math.max(0, this.k - dt * (this.dead ? (this.deadT += dt) > .9 ? .8 : 0 : 3)); u.value = 1 - this.k; if (this.dead) this.physics(dt); this.rig.pos.copy(this.pos); this.rig.update(dt); if (rnd() < dt * 40) this.mote(1.6); } if (this.k <= 0) { if (end) return this.dispose(); if (!this.hidden) { this.hidden = true; this.rig.show(false); this.endMove(true); this.calm(); } } return; }
     if (this.k < 1) { if (this.k <= 0) { this.hidden = true; this.place(); this.rig.show(true); this.hidden = false; this.light(); if (this.born) { this.born = false; this.hello(); } } this.k = Math.min(1, this.k + dt * 1.25); } u.value = this.k < 1 ? 1 - this.k : 0; if (this.pos.y < -20 || P.pos.y - this.pos.y > 30 || this.dist(P.pos) > 42) return this.again(); if (rnd() < dt * 5) this.mote(.7); this.rest -= dt * (this.S.hurry || 0); super.update(dt);
   }
@@ -67,6 +68,8 @@ const spirit = Base => class extends Base {
   hello() { const G = this.G, L = this.S.on; if (this.side < 0) return; if (!L) { G.au.at('growl', this.pos, .5, 1.25); return; } G.ui.speech(this.name, pick(L)); }
 };
 const Walker = spirit(Foe), Runner = spirit(Pack);
+/** fetch the bodies of those who may be called, so that a call is answered at once */
+export function prep(G) { for (const k of G.save.d.eq.spells) { const K = KINDS[SPIRITS[k]?.k]; if (K) (K.beast ? loadBeast(K.beast, true) : loadChar(K.rigs[0], true)).catch(() => { }); } }
 /** why a call would not be answered now, or null */
 export function deaf(G, id) { if (G.pl.mount) return 'לרוחות קוראים ברגל'; const L = G.spirits.filter(s => !s.dead); if (L.some(s => s.sp === id)) return L.length > 1 ? 'הם כבר לצידך' : 'כבר לצידך'; return G.save.d.sp?.used ? 'הקריאה כבר נענתה. היא חוזרת אחרי מנוחה ליד ניצן' : null; }
 /** bring them; o: {hp, q, quiet} when they were already here before the game was closed */

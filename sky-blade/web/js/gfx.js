@@ -53,6 +53,13 @@ export class Gfx {
         c=mix(c,flashCol,p1.y); float n=fract(sin(dot(gl_FragCoord.xy+fract(time)*61.,vec2(12.9898,78.233)))*43758.5453); c+=(n-.5)*p2.y; c*=1.-p1.w; gl_FragColor=vec4(c,1.); }`,
       { t: t(), tb: t(), ts: t(), p0: { value: new THREE.Vector4() }, p1: { value: new THREE.Vector4() }, p2: { value: new THREE.Vector4() }, tint: { value: this.post.tint }, lift: { value: this.post.lift }, flashCol: { value: this.post.flashCol }, time: { value: 0 }, shaft: { value: 0 }, warp: { value: 0 }, px: v2() });
   }
+  /** the soft far and near of a real lens, for photographs only: a gather over a spiral, then the sharp picture laid back on top */
+  mkSoft() {
+    const t = () => ({ value: null }), Z = 'uniform sampler2D td; uniform vec4 k; uniform vec2 nf; float Z(vec2 u){ float d=texture2D(td,u).r; return nf.x*nf.y/(nf.y-d*(nf.y-nf.x)); } float C(float z){ float c=1.-k.x/z; return clamp(sign(c)*max(abs(c)-.06,0.)*k.y,-1.,1.); } '; const k = this.softK = { value: new THREE.Vector4(5, 1, .02, 1) }, nf = { value: new THREE.Vector2(this.cam.near, this.cam.far) };
+    this.mSoft = pass(Z + `uniform sampler2D t; void main(){ float z0=Z(vUv), c0=abs(C(z0)); vec3 e=texture2D(t,vUv).rgb; if(!(e.r+e.g+e.b<4e4)) e=vec3(0.); vec3 s=min(e,vec3(12.))*.02; float w=.02, nr=0.; for(int i=0;i<80;i++){ float r=sqrt((float(i)+.5)/80.), a=float(i)*2.39996323; vec2 u=vUv+vec2(cos(a)/k.w,sin(a))*r*k.z; vec3 c=texture2D(t,u).rgb; if(!(c.r+c.g+c.b<4e4)) c=vec3(0.); float z=Z(u), q=C(z), b=abs(q); if(z>z0) b=min(b,c0*1.3); float m=smoothstep(r-.1,r+.1,b); s+=min(c,vec3(12.))*m; w+=m; if(q<0.&&z<z0) nr+=m; } gl_FragColor=vec4(s/w,clamp(nr/80.*2.4,0.,1.)); }`, { t: t(), td: t(), k, nf });
+    this.mLay = pass(Z + `uniform sampler2D t,tb; void main(){ vec4 a=texture2D(t,vUv), b=texture2D(tb,vUv); float m=max(smoothstep(.03,.28,abs(C(Z(vUv)))),b.a); gl_FragColor=vec4(mix(a.rgb,b.rgb,m),a.a); }`, { t: t(), tb: t(), td: t(), k, nf });
+  }
+  setSoft(v) { if (!!v === !!this.soft) return; if (v && !this.mSoft) this.mkSoft(); this.soft = !!v; this.resize(true); }
   setQuality(name) {
     const q = QUALITY[name]; if (!q || q === this.q) return; this.q = q; this.scale = 1;
     this.shA.dispose(); this.shA.depthTexture.dispose(); this.shB.dispose(); this.shB.depthTexture.dispose(); this.shA = this.mkShadow(q.shA); this.shB = this.mkShadow(q.shB); this.farDirty = true; this.resize(true); this.onquality?.(q);
@@ -69,6 +76,7 @@ export class Gfx {
     this.rt?.dispose(); this.b?.forEach(x => x.dispose()); this.s1?.dispose(); this.s2?.dispose();
     const type = this.hdr ? THREE.HalfFloatType : THREE.UnsignedByteType, o = { type, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, generateMipmaps: false, stencilBuffer: false };
     this.rt = new THREE.WebGLRenderTarget(rw, rh, { ...o, samples: this.q.msaa, depthBuffer: true });
+    this.f1?.dispose(); this.f2?.dispose(); this.f1 = this.f2 = null; if (this.soft) { const d = this.rt.depthTexture = new THREE.DepthTexture(rw, rh, THREE.UnsignedIntType); d.minFilter = d.magFilter = THREE.NearestFilter; this.f1 = new THREE.WebGLRenderTarget(rw >> 1, rh >> 1, { ...o, depthBuffer: false }); this.f2 = new THREE.WebGLRenderTarget(rw, rh, { ...o, depthBuffer: false }); }
     this.b = []; let bw = rw, bh = rh; for (let i = 0; i < 6; i++) { bw = Math.max(2, bw >> 1); bh = Math.max(2, bh >> 1); this.b.push(new THREE.WebGLRenderTarget(bw, bh, { ...o, depthBuffer: false })); }
     this.s1 = new THREE.WebGLRenderTarget(Math.max(2, rw >> 2), Math.max(2, rh >> 2), { ...o, depthBuffer: false }); this.s2 = this.s1.clone();
     this.cam.aspect = w / h; this.onresize?.(w, h);
@@ -98,16 +106,17 @@ export class Gfx {
     for (const m of this.mirrors) m.update(this);
     r.setRenderTarget(this.rt); r.setClearColor(0, 0); r.clear(true, true, false); r.render(this.scene, this.cam);
     // bloom
-    const D = this.mDown.uniforms, Up = this.mUp.uniforms; let src = this.rt.texture, sw = this.rw, sh = this.rh;
+    let pic = this.rt.texture; if (this.f1) { const a = this.mSoft.uniforms, b = this.mLay.uniforms; this.softK.value.w = this.cam.aspect; a.t.value = b.t.value = pic; a.td.value = b.td.value = this.rt.depthTexture; this.fs(this.mSoft, this.f1); b.tb.value = this.f1.texture; this.fs(this.mLay, this.f2); pic = this.f2.texture; }
+    const D = this.mDown.uniforms, Up = this.mUp.uniforms; let src = pic, sw = this.rw, sh = this.rh;
     for (let i = 0; i < this.b.length; i++) { D.t.value = src; D.px.value.set(1 / sw, 1 / sh); D.first.value = i ? 0 : 1; this.fs(this.mDown, this.b[i]); src = this.b[i].texture; sw = this.b[i].width; sh = this.b[i].height; }
     for (let i = this.b.length - 1; i > 0; i--) { Up.t.value = this.b[i].texture; Up.px.value.set(.5 / this.b[i].width, .5 / this.b[i].height); Up.k.value = .92; this.fs(this.mUp, this.b[i - 1]); }
     // light shafts
     const s = this.sunScreen(this.shaftDir || this.sunDir); let sk = 0;
     if (this.q.shafts && p.shaft > .01 && s.f > .05) {
       const e = Math.max(Math.abs(s.x - .5), Math.abs(s.y - .5)); sk = p.shaft * clamp(1.75 - e * 1.15) * clamp(s.f * 2.5);
-      if (sk > .01) { const m = this.mMask.uniforms; m.t.value = this.rt.texture; m.sun.value.set(s.x, s.y); m.asp.value = this.cam.aspect; this.fs(this.mMask, this.s1); const h = this.mShaft.uniforms; h.sun.value.set(s.x, s.y); h.t.value = this.s1.texture; h.len.value = .22; this.fs(this.mShaft, this.s2); h.t.value = this.s2.texture; h.len.value = .8; this.fs(this.mShaft, this.s1); }
+      if (sk > .01) { const m = this.mMask.uniforms; m.t.value = pic; m.sun.value.set(s.x, s.y); m.asp.value = this.cam.aspect; this.fs(this.mMask, this.s1); const h = this.mShaft.uniforms; h.sun.value.set(s.x, s.y); h.t.value = this.s1.texture; h.len.value = .22; this.fs(this.mShaft, this.s2); h.t.value = this.s2.texture; h.len.value = .8; this.fs(this.mShaft, this.s1); }
     }
-    const o = this.mOut.uniforms; o.t.value = this.rt.texture; o.tb.value = this.b[0].texture; o.ts.value = this.s1.texture; o.shaft.value = sk; o.px.value.set(1 / this.rw, 1 / this.rh);
+    const o = this.mOut.uniforms; o.t.value = pic; o.tb.value = this.b[0].texture; o.ts.value = this.s1.texture; o.shaft.value = sk; o.px.value.set(1 / this.rw, 1 / this.rh);
     o.p0.value.set(p.exposure, p.bloom * .32, p.sat, p.contrast); o.p1.value.set(p.vig, p.flash, p.desat, p.fade); o.p2.value.set(p.hurt, p.grain, 0, 0); o.time.value = time; o.warp.value = p.warp; this.fs(this.mOut, null);
   }
   adapt(ms) { // keep the frame rate: drop the render resolution in small steps, climb back slowly

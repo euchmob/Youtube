@@ -1,0 +1,60 @@
+// Just looking. The screen empties, the world holds its breath, and the eye goes wherever the fingers lead it.
+import { THREE, V, clamp, damp, dampA, wrapA } from './core.js';
+import { icon } from './icons.js';
+import { el } from './ui.js';
+const LENS = [['רגילה', 46], ['רחבה', 72], ['צרה', 21]], POSE = [null, ['raise', .72], ['guard', 0, 1], ['kneelI', 0, 1], ['charge', .5], ['roar', 1.2]];
+const SKY = [['r1', 'זהב'], ['en', 'לילה'], ['r2', 'ירח'], ['r4', 'זוהר'], ['r3', 'גחלים'], ['ed', 'שחר']], FACE = [0, .75, -.75, Math.PI];
+const s = V(), q = V(), u = V(), u4 = new THREE.Quaternion();
+export class Photo {
+  constructor(ui) { this.ui = ui; this.on = false; this.p = new Map(); this.keys = new Set(); this.mk(); }
+  mk() {
+    const e = this.e = el('div', '#photo', '', this.ui.root); this.tip = el('p', '', '', e); const b = this.bar = el('div', 'pb', '', e); this.b = {};
+    for (const [k, ic, t, f] of [['out', 'close', 'לצאת', () => this.close()], ['hide', 'eye', 'להסתיר', () => this.hide(!this.gone)], ['pose', 'person', 'תנוחה', () => this.pose(this.po + 1)], ['face', 'turn', 'לסובב', () => this.face()], ['lens', 'lens', 'רגילה', () => this.lens(this.li + 1)], ['soft', 'soft', 'רקע רך', () => this.soft(!this.G.g.soft)], ['sky', 'sky', 'שמיים', () => this.sky(this.si + 1)], ['stop', 'pause', 'לעצור', () => this.stop(!this.still)]]) { const c = this.b[k] = el('button', '', icon(ic) + `<small>${t}</small>`, b); c.onclick = () => { this.G.au.play('ui', .4); f(); }; }
+    const at = o => { const r = e.getBoundingClientRect(); return { x: o.clientX - r.left, y: o.clientY - r.top }; };
+    e.addEventListener('pointerdown', o => { if (o.target.closest('.pb')) return; o.preventDefault(); try { e.setPointerCapture(o.pointerId); } catch { } if (!this.p.size) { this.t0 = performance.now(); this.far = 0; this.many = false; } this.p.set(o.pointerId, { ...at(o), pan: o.pointerType === 'mouse' && (o.button > 0 || o.shiftKey) }); if (this.p.size > 1) this.many = true; });
+    e.addEventListener('pointermove', o => { const a = this.p.get(o.pointerId); if (!a) return; const n = at(o), dx = n.x - a.x, dy = n.y - a.y; this.far += Math.hypot(dx, dy); if (this.p.size === 1) { if (a.pan) this.slide(dx, dy); else this.turn(dx, dy); } else if (this.p.size === 2) { const b = [...this.p.values()].find(v => v !== a), d0 = Math.hypot(a.x - b.x, a.y - b.y), d1 = Math.hypot(n.x - b.x, n.y - b.y); this.slide(dx / 2, dy / 2); if (d0 > 12 && d1 > 12) this.near(d0 / d1); } a.x = n.x; a.y = n.y; });
+    const up = o => { if (!this.p.delete(o.pointerId) || this.p.size) return; if (!this.many && this.far < 9 && performance.now() - this.t0 < 380) this.bare(!e.classList.contains('bare')); }; e.addEventListener('pointerup', up); e.addEventListener('pointercancel', o => this.p.delete(o.pointerId)); e.addEventListener('contextmenu', o => o.preventDefault()); e.addEventListener('wheel', o => { o.preventDefault(); this.near(Math.exp(clamp(o.deltaY, -120, 120) * .0016)); }, { passive: false });
+    addEventListener('keydown', o => { if (this.on) this.keys.add(o.code); }); addEventListener('keyup', o => this.keys.delete(o.code)); addEventListener('blur', () => this.keys.clear());
+  }
+  word(k, t) { this.b[k].lastElementChild.textContent = t; }
+  get k() { return Math.tan(this.fov * Math.PI / 360) * 2 / innerHeight; }
+  turn(dx, dy) { const I = this.G.inp, k = (this.k * 1.15 + .0012) * I.sens; this.yw = wrapA(this.yw - dx * k); this.pt = clamp(this.pt + dy * k * (I.invert ? -1 : 1), -1.35, 1.45); }
+  slide(dx, dy) { const k = this.k * Math.max(this.D, 2.2), c = Math.cos(this.yw), z = Math.sin(this.yw), up = Math.cos(this.pt), n = Math.sin(this.pt); this.go((dx * c + dy * z * n) * k, dy * k * up, (dy * c * n - dx * z) * k); }
+  /** closer or farther; once close, the whole view moves on */
+  near(f) { const D = this.D * f; if (D < 1.1 && f < 1) { this.D = 1.1; const st = (1 - f) * 3.2; this.go(Math.sin(this.yw) * Math.cos(this.pt) * st, -Math.sin(this.pt) * st, Math.cos(this.yw) * Math.cos(this.pt) * st); } else this.D = clamp(D, 1.1, 46); }
+  /** the point that is looked at, kept over the ground, out of walls and not too far from home */
+  go(x, y, z) { const G = this.G, P = G.pl.pos, a = this.at; s.set(a.x + x, a.y + y, a.z + z); const d = Math.hypot(s.x - P.x, s.z - P.z), R = G.void ? 34 : 85; if (d > R) { s.x = P.x + (s.x - P.x) * R / d; s.z = P.z + (s.z - P.z) * R / d; } G.col.push(s, .22, .3, 0); const g = G.col.ground(s.x, s.z, s.y + .5, .4, .1) + .25, w = G.col.water(s.x, s.z) + .2; s.y = clamp(s.y, Math.max(g, w), P.y + 60); a.copy(s); }
+  // ---- coming and going
+  open(G, menu) {
+    if (this.on || G.cut || G.pl.dead || G.talking || G.story?.busy || !G.free) return false; const quick = !menu.isOpen, busy = G.danger || G.boss || G.pl.mv || G.pl.st !== 'free' && !G.pl.mount; if (menu.isOpen) { if (menu.onclose) return false; menu.close(); } this.G = G; const c = G.cam, P = G.pl; this.on = true; G.paused = true; G.photo = this; G.inp.on = false; G.inp.clear(); for (const k in G.inp.held) G.inp.release(k); G.inp.clear(); this.ui.show(false); this.ui.root.classList.add('ph'); this.p.clear(); this.keys.clear();
+    const f = V().subVectors(quick ? c.view || c.focus : P.center(V(), .62), c.eye).normalize(); if (!quick) { this.yw = Math.atan2(c.eye.x - P.pos.x, c.eye.z - P.pos.z) + Math.PI; this.pt = .12; } else { this.yw = Math.atan2(f.x, f.z); this.pt = -Math.asin(clamp(f.y, -1, 1)); } this.D = clamp(quick ? s.subVectors(P.center(q, .7), c.eye).dot(f) : 4.2, 1.6, 9); this.at = quick ? c.eye.clone().addScaledVector(f, this.D) : P.center(V(), .66); this.y1 = this.yw; this.p1 = this.pt; this.d1 = this.D; this.a1 = this.at.clone(); this.cl = this.D; this.fo = this.D;
+    this.li = 0; this.fov = c.c.fov; this.gone = false; this.po = 0; this.fi = -1; this.hy = null; this.si = -1; this.lens(0); this.hide(false); this.pose(0); this.word('sky', 'שמיים'); this.b.soft.classList.remove('sel'); this.b.sky.classList.remove('sel'); this.stop(!!(quick && busy)); const no = !!P.mount || !!(quick && busy); for (const k of ['pose', 'face']) this.b[k].classList.toggle('off', no); this.b.sky.classList.toggle('off', !!G.void); this.bare(false); this.tip.textContent = G.inp.mode === 'keys' ? 'גוררים כדי להסתכל, גלגלת מקרבת, WASD מזיז. לחיצה אחת מסתירה את הכפתורים' : 'אצבע אחת מסתכלת, שתיים מזיזות ומקרבות. נגיעה מסתירה את הכפתורים, ואז מצלמים את המסך'; this.tip.style.opacity = ''; clearTimeout(this.tt); this.tt = setTimeout(() => this.tip.style.opacity = 0, 7500); this.e.classList.add('on');
+    const g = G.g; this.was = [g.auto, g.scale]; this.mood = G.st.sky.mood; g.auto = false; g.scale = 1.3; g.resize(); G.look = this.a1; c.play({ cut: 0, f: (t, e, b) => this.eye(e, b) }); return true;
+  }
+  close() { if (!this.on) return; const G = this.G, g = G.g, P = G.pl; this.on = false; clearTimeout(this.tt); this.hide(false); if (this.po) this.pose(0); if (this.si >= 0) this.sky(-1); G.photo = null; G.paused = false; G.calm = false; G.look = null; G.cam.stop(); G.cam.first = true; [g.auto, g.scale] = this.was; g.soft ? g.setSoft(false) : g.resize(); G.inp.on = true; G.inp.clear(); this.e.classList.remove('on'); this.ui.root.classList.remove('ph'); this.ui.show(true); this.ui.hud(); P.vel.set(0, 0, 0); if (this.hy !== null) P.wish = P.yaw; }
+  bare(v) { this.e.classList.toggle('bare', v); }
+  lens(i) { this.li = i % LENS.length; this.word('lens', LENS[this.li][0]); }
+  soft(v) { this.G.g.setSoft(v); this.b.soft.classList.toggle('sel', v); }
+  /** another hour of the day. The world itself knows only one, so it comes back when the looking is done */
+  async sky(i) {
+    const G = this.G, S = G.st.sky, own = S.mood || G.region, L = this.on ? SKY.filter(([k]) => k !== (this.mood || G.region) && (k !== 'ed' || G.save.d.flags.ended)) : []; if (i >= L.length) i = -1; this.si = i; const [k, t] = L[i] || [this.mood, 'שמיים']; this.word('sky', t); this.b.sky.classList.toggle('sel', i >= 0); if (k === own) return; try { await S.setMood(k, G.region, this.still || !this.on ? 0 : 1.1); } catch { } G.g.farDirty = true;
+  }
+  hide(v) { const G = this.G; this.gone = v; this.b.hide.classList.toggle('sel', v); this.word('hide', v ? 'להראות' : 'להסתיר'); const P = G.pl; P.rig.show(!v); P.mount?.rig?.show(!v); P.mount?.show?.(!v); for (const a of G.spirits) if (a.ready && !a.hidden) a.rig.show(!v); }
+  pose(i) { const R = this.G.pl.rig; this.po = i % POSE.length; const c = POSE[this.po]; R.stop('all', .25); if (c) { R.play(c[0], c[2] ? { mask: 'all', loop: true, fade: .3 } : { mask: 'all', at: Math.max(0, c[1] - .3), end: c[1], hold: true, fade: .25 }); } this.b.pose.classList.toggle('sel', !!c); if (c && this.still) this.stop(false); }
+  /** the hero turns to the eye, half way past it, and away again */
+  face() { const P = this.G.pl.pos, e = this.G.cam.eye; this.fi = (this.fi + 1) % FACE.length; this.hy = wrapA(Math.atan2(e.x - P.x, e.z - P.z) + FACE[this.fi]); if (this.still) this.stop(false); }
+  stop(v) { this.still = v; this.G.calm = !v; this.b.stop.innerHTML = icon(v ? 'play' : 'pause') + `<small>${v ? 'להמשיך' : 'לעצור'}</small>`; this.b.stop.classList.toggle('sel', v); }
+  // ---- each frame
+  eye(e, b) {
+    const G = this.G, w = G.col; b.copy(this.a1); const cp = Math.cos(this.p1); u.set(-Math.sin(this.y1) * cp, Math.sin(this.p1), -Math.cos(this.y1) * cp); this.cl = clamp(w.cast(b, u, this.d1 + .3, .12) - .25, .35, this.d1); e.copy(b).addScaledVector(u, this.cl); const g = Math.max(w.ground(e.x, e.z, e.y + .6, .8, .05) + .16, w.water(e.x, e.z) + .12); if (e.y < g) e.y = g; if (e.distanceToSquared(b) < .04) e.addScaledVector(u, .3); return this.fov;
+  }
+  /** what is sharp: the hero while in the picture, otherwise the middle */
+  aim(dt) { const G = this.G, g = G.g, c = g.cam; let F = this.cl; if (!this.gone) { G.pl.center(q, .75); s.copy(q).sub(c.position).applyQuaternion(u4.copy(c.quaternion).invert()); const h = Math.tan(this.fov * Math.PI / 360) * -s.z; if (s.z < -.6 && Math.abs(s.y) < h * .95 && Math.abs(s.x) < h * c.aspect * .95) F = -s.z; } this.fo = damp(this.fo, F, 7, dt); g.softK?.value.set(this.fo, clamp(1.5 * Math.sqrt(4 / this.fo) * Math.pow(46 / this.fov, .8), .4, 2.3), .019 * clamp(46 / this.fov, .8, 1.5), 1); }
+  tick(dt) {
+    if (!this.on) return; const G = this.G, P = G.pl, K = this.keys; let x = 0, y = 0, z = 0; if (K.has('KeyW') || K.has('ArrowUp')) z++; if (K.has('KeyS') || K.has('ArrowDown')) z--; if (K.has('KeyA') || K.has('ArrowLeft')) x--; if (K.has('KeyD') || K.has('ArrowRight')) x++; if (K.has('KeyE')) y++; if (K.has('KeyQ')) y--;
+    const pad = [...(navigator.getGamepads?.() || [])].find(Boolean); if (pad) { const a = pad.axes, d = v => Math.abs(v) > .16 ? v : 0; x += d(a[0] || 0); z -= d(a[1] || 0); this.turn(-d(a[2] || 0) * 620 * dt, -d(a[3] || 0) * 480 * dt); y += (pad.buttons[7]?.value || 0) - (pad.buttons[6]?.value || 0); const n = pad.buttons[1]?.pressed, m = pad.buttons[0]?.pressed; if (n && !this.pn) { this.pn = n; return this.close(); } if (m && !this.pm) this.bare(!this.e.classList.contains('bare')); this.pn = n; this.pm = m; }
+    if (x || y || z) { const v = 5.5 * dt * (K.has('ShiftLeft') ? 3 : 1), c = Math.cos(this.yw), n = Math.sin(this.yw); this.go((n * z - c * x) * v, y * v, (c * z + n * x) * v); }
+    const k = 1 - Math.exp(-14 * dt); this.y1 = wrapA(this.y1 + wrapA(this.yw - this.y1) * k); this.p1 += (this.pt - this.p1) * k; this.d1 += (this.D - this.d1) * k; this.a1.lerp(this.at, k); this.fov = damp(this.fov, LENS[this.li][1] * (innerHeight > innerWidth ? 1.22 : 1), 7, dt); G.cam.c.fov = this.fov; if (G.g.soft) this.aim(dt);
+    if (!this.still) { if (this.hy !== null) P.rig.yaw = P.yaw = dampA(P.yaw, this.hy, 6, dt); if (P.mount) P.mount.update(dt, P.gnd); P.rig.update(dt, P.mount ? null : P.gnd); for (const f of G.foes) if (!f.dead && !f.mv && f.ready && f.rig?.vis && f.dist(P.pos) < 48) { f.rig.loco.sp = damp(f.rig.loco.sp, 0, 5, dt); f.rig.update(dt); } } const p = G.g.post; p.hurt = p.desat = p.flash = 0;
+  }
+}

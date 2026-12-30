@@ -5,7 +5,7 @@ import { Shots } from './spells.js';
 import { Player } from './player.js';
 import { Cam } from './camera.js';
 import { REGIONS, levelOf } from './data.js';
-import { call, deaf } from './ally.js';
+import { call, deaf, prep } from './ally.js';
 const t1 = V(), t2 = V();
 const DUST = { r1: '#c9b48a', r2: '#a9b6b8', r3: '#6e5a50', r4: '#e4eef6', r5: '#cfc2a8', rv: '#8a7ac0' };
 /** keep a fault for the log and let the game go on */
@@ -26,7 +26,7 @@ export class Game {
   /** who still stands, for the save */
   keepSpirits() { const L = this.spirits.filter(s => !s.dead && !s.over && !s.gone), d = this.save.d.sp ||= {}; d.id = L[0]?.sp || null; d.q = L.length; d.hp = L.length ? +(L.reduce((a, s) => a + s.hp / s.hpMax, 0) / L.length).toFixed(2) : 0; }
   /** those who were here when the game was closed */
-  recall() { const d = this.save.d.sp; if (d?.id) this.call(d.id, { hp: d.hp, q: d.q, quiet: true }); }
+  recall() { const d = this.save.d.sp; if (d?.id) this.call(d.id, { hp: d.hp, q: d.q, quiet: true }); this.fx.after(6, () => { if (!this.gone) prep(this); }); }
   letGo() { for (const s of this.spirits) s.over = true; this.save.d.sp = {}; }
   clearLine(a, b, high) { const p = t1.set(a.pos.x, a.pos.y + Math.min(a.h * .8, 2.2), a.pos.z), q = t2.set(b.pos.x, b.pos.y + Math.min(b.h * .7, 2.2), b.pos.z).sub(p), L = q.length(); if (L < .6) return true; q.divideScalar(L); return this.col.cast(p, q, L, .02, L > 6) >= L - Math.max(.5, b.r); }
   dust() { return DUST[this.region] || '#c9b48a'; }
@@ -64,7 +64,7 @@ export class Game {
     const g = this.g, P = this.pl; raw = Math.min(raw, .05); let k = 1; if (this.hs > 0) { this.hs -= raw; k = .06; } else if (this.slowT > 0) { this.slowT -= raw; k = lerp(1, this.slowK, clamp(this.slowT * 5)); } if (this.paused) k = 0; const dt = raw * k; this.time += dt; this.dt = dt; this.save.d.time += dt; this.inp.update(raw); this.cine?.tick(raw);
     const lk = this.inp.takeLook(); if (this.free && !this.cam.shot) { if (P.lock) { this.fl = (this.fl || 0) * Math.exp(-raw * 9) + lk.x; if (Math.abs(this.fl) > .42) { P.nextLock(Math.sign(this.fl)); this.fl = -this.fl * .1; } } else this.cam.look(lk.x, lk.y); } if (this.free) { if (this.inp.take('lock')) P.toggleLock(); if (this.inp.take('nextS')) P.nextSpell(); }
     if (dt > 0) { P.update(dt); let act = 0; for (let i = 0; i < this.foes.length; i++) { const f = this.foes[i]; if (f.gone) continue; /* put away since the last frame */ try { f.update(dt); } catch (e) { note(e); f.co = null; if ((f.bad = (f.bad || 0) + 1) > 6 && !f.boss) f.gone = true; } if (f.aggro && !f.dead) act++; } this.foes = this.foes.filter(f => !f.gone); for (const n of this.npcs) try { n.update?.(dt); } catch (e) { note(e); n.co = null; } if (this.spirits.some(s => s.gone)) { this.spirits = this.spirits.filter(s => !s.gone); this.npcs = this.npcs.filter(s => !s.gone); } const near = this.foes.filter(f => !f.dead && f.solid && !f.asleep && f.ready && f.dist(P.pos) < 40); for (let i = 0; i < near.length; i++) { for (let j = i + 1; j < near.length; j++) near[i].crowd(near[j]); if (P.st !== 'roll' || near[i].giant || near[i].boss) near[i].crowd(P); } for (const s of this.spirits) if (!s.hidden && !s.dead && s.ready) { for (const f of near) s.crowd(f); for (const q of this.spirits) if (q !== s && !q.hidden) s.crowd(q); s.yieldTo(P); } this.danger = act > 0; this.sh.update(dt); this.moteTick(dt); this.pop?.update(dt); this.story?.update(dt); if (this.arena) this.arenaTick(dt); }
-    else if (this.paused && this.calm) { for (const n of this.npcs) if (!n.sp) n.update?.(raw); else if (!n.hidden) n.rig?.update(raw); for (const b of this.pop?.buds || []) if (b.m) b.update(raw, b.d); }
+    else if (this.paused && this.calm) { for (const n of this.npcs) if (!n.sp) n.update?.(raw); else if (!n.hidden && n.rig) { n.rig.loco.sp = damp(n.rig.loco.sp, 0, 6, raw); n.rig.update(raw); } for (const b of this.pop?.buds || []) if (b.m) b.update(raw, b.d); }
     const r = this.regionOf(P.pos); if (r !== this.region) { this.rT = (this.rT || 0) + raw; if (this.rT > .8) { this.region = r; this.rT = 0; this.st.setRegion(r, 5); if (!this.cut) this.ui.region(r); this.au.region?.(r); this.hook('region', r); } } else this.rT = 0;
     this.camTick(raw, dt); for (const s of this.spirits) s.veil(raw); const p = g.post; p.hurt = damp(p.hurt, P.hp < P.hpMax * .25 && !P.dead ? .28 + Math.sin(this.time * 5) * .08 : 0, 3, raw); p.flash = damp(p.flash, 0, 7, raw); p.warp = damp(p.warp, 0, 1.6, raw); p.desat = damp(p.desat, P.dead ? .8 : 0, 1.4, raw); if ((this.saveT += raw) > 25 && !this.danger && !this.cut && P.ground && !P.dead && !this.boss && !this.void && this.free) { this.saveT = 0; this.save.d.pos = [P.safe.x, P.safe.y, P.safe.z, P.yaw]; this.save.write(); }
     const vk = this.paused ? (this.calm ? 1 : 0) : this.hs > 0 ? .3 : k; this.vt += raw * vk; this.st.update(raw * vk, this.vt, g.focus.copy(this.look || P.pos)); this.ui.update(raw);

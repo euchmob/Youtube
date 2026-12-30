@@ -8,6 +8,7 @@ import { loadArms } from './arms.js';
 import { Input } from './input.js';
 import { UI, el, num } from './ui.js';
 import { Menu, Talk } from './menu.js';
+import { Photo } from './photo.js';
 import { Game, note } from './game.js';
 import { Pop, give } from './pop.js';
 import { Story } from './story.js';
@@ -36,11 +37,11 @@ function frame(now) {
   requestAnimationFrame(frame); const d = now - last; if (d < 10.5) return; /* fast screens: 60 to 90 pictures a second are plenty, and the phone stays cool */ last = now; if (document.hidden || T.hold) return; const dt = clamp(d / 1000, .001, .1); step(dt); g.adapt(d);
 }
 function step(dt, blind) {
-  time += dt; if (G) { if (inp.take('menu', 2)) { if (G.cine.on) G.cine.skip(); else if (menu.isOpen) menu.close(); else menu.open(); } if (inp.take('map')) { if (menu.isOpen) menu.close(); else menu.open('map'); } try { G.update(dt); } catch (e) { note(e); } if (menu.isOpen) { menu.tick(Math.min(dt, .05)); menu.pad(); } au.listen(g.cam, G); } else if (vista && mode === 'title') { vista.update(Math.min(dt, .05)); au.listen(g.cam, null); } else return; if (!blind) g.render(Math.min(dt, .05), time);
+  time += dt; if (G) { if (inp.take('menu', 2)) { if (G.photo) G.photo.close(); else if (G.cine.on) G.cine.skip(); else if (menu.isOpen) menu.close(); else menu.open(); } if (inp.take('map') && !G.photo) { if (menu.isOpen) menu.close(); else menu.open('map'); } try { G.update(dt); } catch (e) { note(e); } if (menu.isOpen) { menu.tick(Math.min(dt, .05)); menu.pad(); } G.photo?.tick(Math.min(dt, .05)); au.listen(g.cam, G); } else if (vista && mode === 'title') { vista.update(Math.min(dt, .05)); au.listen(g.cam, null); } else return; if (!blind) g.render(Math.min(dt, .05), time);
 }
 // ------------------------------------------------------------------ a journey begins or goes on
 async function begin(d) {
-  if (talk?.on) talk.close(); if (G) { G.dispose(); G = null; } save.d = d; const N = new Game(g, st, { inp, ui, au, save }); N.pop = new Pop(N); if (!menu) { menu = new Menu(N, ui); talk = new Talk(N, ui); } menu.G = talk.G = N; menu.seen = new Set(d.seen || []); N.menu = menu; N.talk = talk; N.quit = quit; N.restart = restart; N.story = new Story(N, ui); await N.pl.dress(); N.pl.stats(true); inp.clear(); ui.G = N; ui.bossF = null; window.G = N; return N;
+  if (talk?.on) talk.close(); if (G) { G.dispose(); G = null; } save.d = d; const N = new Game(g, st, { inp, ui, au, save }); N.pop = new Pop(N); if (!menu) { menu = new Menu(N, ui); talk = new Talk(N, ui); const ph = menu.photo = new Photo(ui); ui.onphoto = () => G ? ph.open(G, menu) : false; } menu.G = talk.G = N; menu.seen = new Set(d.seen || []); N.menu = menu; N.talk = talk; N.quit = quit; N.restart = restart; N.story = new Story(N, ui); await N.pl.dress(); N.pl.stats(true); inp.clear(); ui.G = N; ui.bossF = null; window.G = N; return N;
 }
 async function fresh0(d) { G = await begin(d); const s = st.spots.start; G.cut = true; G.free = false; G.warp(s.x, s.z, s.yaw ?? 3.1, s.y); ui.bind(G); ui.show(false); return G; }
 async function newborn(d) { mode = 'play'; await fresh0(d); await scenes.intro(G.story); await scenes.wake(G.story); au.music(null); au.region(G.region); }
