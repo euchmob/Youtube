@@ -17,7 +17,7 @@ const L = [
   ['ride', 26, (S, P) => S.f.hind && !S.G.danger && !S.G.noRide() && !P.mount, (S, P) => !!P.mount, [`${i('ride')} לקרוא לאיילת ולרכוב. ${i('jump')} קפיצה כפולה`, `${k('H')} לקרוא לאיילת ולרכוב. ${k('F')} קפיצה כפולה`, `${k('L3')} לקרוא לאיילת ולרכוב`]],
   ['deep', 16, (S, P) => S.f.hind && !P.mount && P.deepN > 30 && !S.G.noRide(), (S, P) => !!P.mount && P.level > .9, [`עמוק מדי להליכה. ${i('ride')} האיילת חוצה מים כאלה`, `עמוק מדי להליכה. ${k('H')} האיילת חוצה מים כאלה`, `עמוק מדי להליכה. ${k('L3')} האיילת חוצה מים כאלה`]],
   ['level', 11, (S, P) => S.d.buds.length && S.d.sparks >= levelCost(levelOf(S.d.attr)) && !S.G.danger, S => S.hv.lv !== undefined && levelOf(S.d.attr) > S.hv.lv, ['יש מספיק ניצוצות לדרגה. נחים ליד ניצן כדי לעלות', 'יש מספיק ניצוצות לדרגה. נחים ליד ניצן כדי לעלות', 'יש מספיק ניצוצות לדרגה. נחים ליד ניצן כדי לעלות']],
-  ['map', 11, (S, P) => S.d.buds.length > 1 && S.f.h_ride && !S.G.danger, S => false, [`${i('map')} המפה. ליד ניצן אפשר לעבור ממנה לכל ניצן שנפתח`, `${k('M')} המפה. ליד ניצן אפשר לעבור ממנה לכל ניצן שנפתח`, `${k('Select')} המפה`]],
+  ['map', 11, (S, P) => S.d.buds.length > 1 && S.f.h_ride && !S.G.danger, S => false, [`${i('map')} המפה. כשאין אויבים קרובים אפשר לנסוע ממנה לכל ניצן שנפתח`, `${k('M')} המפה. כשאין אויבים קרובים אפשר לנסוע ממנה לכל ניצן שנפתח`, `${k('Select')} המפה`]],
 ];
 /** which lesson belongs on screen now. called four times a second */
 export function hintFor(S) {

@@ -243,7 +243,39 @@ mask = np.clip(1-ss(205, 185, F['rp']), .0, 1)*(1-.55*F['w2']); mask = np.where(
 h = erode(h.astype(np.float64), 420000, 5, mask); h = thermal(h, 14, 1.75*CELL, mask); print('erode', round(time.time()-t0, 1))
 prof = carve(h); h, pd = apply_paths(h, prof); h = apply_pads(h); h, pd = apply_paths(h, {k: prof[k] for k in ()}) if False else (h, pd)
 h = lerp(h, ndi.gaussian_filter(h, .8), .5)
-# castle and arena pads stay flat; plateau rebuilt crisp
+# castle and arena pads stay flat; every road is then graded so that it can be walked in both directions
+@njit(cache=True)
+def relax(p, pin, lim):
+    n = len(p)
+    for _ in range(6000):
+        m = 0.0
+        for i in range(n-1):
+            d = p[i+1]-p[i]; e = min(max(d, -lim), lim)-d
+            if abs(e) < 1e-4 or (pin[i] and pin[i+1]): continue
+            m = max(m, abs(e))
+            if pin[i]: p[i+1] += e
+            elif pin[i+1]: p[i] -= e
+            else: p[i] -= e*.5; p[i+1] += e*.5
+        if m < .004: break
+    return p
+GRADE = {'r3c': .72, 'main': .42}
+def grade(h, prof):
+    for name, (px, pz, t, hh) in prof.items():
+        n = int(t[-1])+1; s = np.linspace(0, t[-1], n); x = np.interp(s, t, px); z = np.interp(s, t, pz); ds = s[1]-s[0]
+        p0 = samp2(h, x, z); pin = np.zeros(n, dtype=np.bool_)
+        for q in FIXED: pin |= np.hypot(x-q[0], z-q[1]) < q[2]
+        g = GRADE.get(name, .5); p = relax(p0.copy(), pin, g*ds); p2 = ndi.gaussian_filter1d(p, 3.0/ds, mode='nearest'); p = np.where(pin, p, p2); p = relax(p, pin, g*1.12*ds)
+        need = np.abs(p-p0); m = ndi.maximum_filter1d(np.clip((need-.25)/.5, 0, 1), int(9/ds)*2+1); m = ndi.gaussian_filter1d(m, 3.0/ds, mode='nearest')
+        steep = np.abs(np.diff(p0))/ds; w = WIDTH.get(name, 3.0)
+        print('grade', name, 'steepest', round(float(steep.max()), 2), '->', round(float((np.abs(np.diff(p))/ds).max()), 2), 'moved up to', round(float(need.max()), 1), 'm on', int((need > .25).sum()*ds), 'm')
+        if need.max() < .3: continue
+        d, arc, _ = seg_dist(X, Z, list(zip(x[::2], z[::2]))+[(x[-1], z[-1])]); i = np.clip(arc*(s[-1]/max(arc.max(), 1e-3)), 0, s[-1])
+        ph = np.interp(i, s, p); mk = np.interp(i, s, m); dh = np.abs(ph-h); fall = np.clip(dh*1.5, 6, 26)
+        k = (1-ss(w+.8, w+.8+fall*(1+.35*PN), d))*mk; h = lerp(h, ph, k)
+    return h
+def samp2(h, x, z): return ndi.map_coordinates(h, [(z+HALF)/CELL, (x+HALF)/CELL], order=1)
+FIXED = [(0, 336, 11), (0, 290, 40), (606, -176, 57), (0, -580, 5), (0, -350, 27)]
+h = grade(h, prof)
 print('range', h.min(), h.max())
 
 gx = np.gradient(h, CELL, axis=1); gz = np.gradient(h, CELL, axis=0); slope = np.hypot(gx, gz)
