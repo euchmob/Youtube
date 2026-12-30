@@ -168,10 +168,13 @@ function drawMap(m,t,save){
   g.globalAlpha=.55;shape([[735,430],[845,430],[845,375],[735,375]],BONE,4);for(let i=0;i<3;i++)shape([[745+i*36,430],[763+i*36,430],[763+i*36,375],[745+i*36,375]],RED,0);shape([[720,380],[860,380],[790,310]],RED,4);
   shape([[815,215],[905,215],[890,235],[830,235]],'#6b2b1d',4);line([[860,215],[860,165]],INK,5);shape([[864,168],[895,205],[864,205]],BONE,3);g.globalAlpha=1;
   // hero
+  if(!m.hero){
   const b=m.moving?Math.abs(Math.sin(t*11))*6:0;oval(m.x,m.y+2,15,5,'#0006',0);g.save();g.translate(m.x,m.y-b);g.scale(m.dir*24,24);
   hose(-.2,-.5,-.3,-.2,-.25,-.05+(m.moving?Math.sin(t*11)*.15:0),INK,.08);hose(.2,-.5,.3,-.2,.25,-.05-(m.moving?Math.sin(t*11)*.15:0),INK,.08);
   oval(0,-.85,.42,.48,'#1b6b69',.1);circ(0,-1.55,.52,BONE,.1);eye(.05,-1.6,.2);eye(.36,-1.6,.18);shape([[-.6,-1.85],[.6,-1.85],[.1,-2.6]],RED,.1);g.restore();
+  }
   g.font='700 26px Karantina,Impact';g.textAlign='center';g.direction='rtl';
   for(const n of NODES){const y=n.id==='yard'?492:n.id==='tower'?396:n.id==='circus'?492:286;g.lineWidth=5;g.strokeStyle=INK;g.strokeText(n.n,n.x,y);g.fillStyle=BONE;g.fillText(n.n,n.x,y)}
+  if(m.hero){oval(m.x,m.y+2,18,5,'#0006',0);g.save();g.translate(m.x,m.y);g.scale(m.dir*36,36);m.hero(t);g.restore()}
   g.restore();
 }
