@@ -43,7 +43,7 @@ export class Water {
     const plane = (x0, z0, x1, z1, y, o) => { const g = new THREE.PlaneGeometry(x1 - x0, z1 - z0, 1, 1); g.rotateX(-Math.PI / 2); const m = new THREE.Mesh(g, mat(o)); m.position.set((x0 + x1) / 2, y, (z0 + z1) / 2); m.renderOrder = 60; m.userData = { y, x0, z0, x1, z1, mk: m.material.uniforms.uMK, mirror: o.mirror }; m.visible = false; gfx.scene.add(m); this.bodies.push(m); return m; };
     this.sea = plane(-3000, 690, 3000, 3300, 0, { deep: '#0d3b46', shal: '#4f9a8f', calm: .62, clear: .32, foam: 1 });
     this.lake = plane(100, 380, 380, 764, 22, { deep: '#14424a', shal: '#6f9b78', calm: .3, clear: .5, foam: .5, mirror: true });
-    this.mir = plane(-800, -350, -262, 232, 14, { deep: '#041c26', shal: '#1f5a5c', calm: .085, clear: .75, foam: .16, mirror: true });
+    this.mir = plane(-800, -350, -262, 232, 14, { deep: '#0b3f50', shal: '#2f8083', calm: .085, clear: .75, foam: .16, mirror: true });
     // waterfall where the river meets the sea
     const wf = this.fall = new THREE.Mesh(new THREE.PlaneGeometry(1, 1, 14, 26), new THREE.ShaderMaterial({ uniforms: { ...U, uW: { value: this.wave } }, transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.CustomBlending, blendSrc: THREE.SrcAlphaFactor, blendDst: THREE.OneMinusSrcAlphaFactor, blendSrcAlpha: THREE.OneFactor, blendDstAlpha: THREE.OneFactor,
       vertexShader: `${COMMON} varying vec2 vU; varying vec3 vW; void main(){ float t=1.-uv.y; vec3 q=vec3(position.x*(26.+t*10.),-t*t*23.+.1,t*13.+sin(uv.x*17.)*.7*t); vec4 w=modelMatrix*vec4(q,1.); vW=w.xyz; vU=vec2(uv.x,t); gl_Position=projectionMatrix*viewMatrix*w; }`,

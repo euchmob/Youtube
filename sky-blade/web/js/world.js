@@ -22,9 +22,9 @@ export class Stage {
     const skyP = (this.sky = new Sky(g)).loadSky(opt.region || 'r1');
     const [hj, macro, splat, light, groundL, groundN, leafC, leafN, barkC, barkN] = await Promise.all([getJSON('assets/world/height.json'), W('macro', { srgb: true }), W('splat'), W('light'), T('ground_l', { aniso: 8 }), T('ground_n'), T('leaf_c', { srgb: true, aniso: 4 }), T('leaf_n'), T('bark_c', { srgb: true }), T('bark_n'), skyP, ...WALLS.map(async n => { const [c, m] = await Promise.all([T(n + '_c', { srgb: true, half: true }), T(n + '_n', { half: true })]); tex[n] = { c, n: m }; })]);
     step('ground'); await frame(); const h = decodeHeight(hj); await frame(); this.ter = new Terrain(g, h, { macro, splat, light, groundL, groundN }); await frame();
-    step('places'); this.col = new World(this.ter); this.kit = new Kit(g, this.col, this.ter, siteMaterials(n => tex[n])); this.spots = buildSites(this.kit); this.kit.pave(light); this.blade = new Blade(g, tex.cliff); await frame();
+    step('places'); this.col = new World(this.ter); this.kit = new Kit(g, this.col, this.ter, siteMaterials(n => tex[n])); this.spots = buildSites(this.kit); this.kit.sink(); this.kit.pave(light); this.blade = new Blade(g, tex.cliff); await frame();
     step('plants'); this.grass = new Grass(g, this.ter); this.grass.flowers(leafC); this.water = new Water(g, this.ter); await frame();
-    const mask = readMask(splat, light); mask.clear = (x, z) => this.kit.clear(x, z); this.flora = new Flora(g, this.ter, { leafC, leafN, barkC, barkN, cliffC: tex.cliff.c, cliffN: tex.cliff.n }, mask); for (const s of this.flora.solids) this.col.cyl(s.x, s.z, s.r, s.y - 2, s.y + s.h, { f: 1 }); g.onfar = c => this.flora.shadowFar(c); await frame();
+    const mask = readMask(splat, light); mask.clear = (x, z) => this.kit.clear(x, z); mask.trees = this.kit.trees; this.flora = new Flora(g, this.ter, { leafC, leafN, barkC, barkN, cliffC: tex.cliff.c, cliffN: tex.cliff.n }, mask); for (const s of this.flora.solids) this.col.cyl(s.x, s.z, s.r, s.y - 2, s.y + s.h, { f: 1 }); g.onfar = c => this.flora.shadowFar(c); await frame();
     this.worldObjs = g.scene.children.filter(o => o !== g.cam && o !== this.sky.mesh && !this.sky.keep?.includes(o)); this.fx = new Fx(g); this.fx.fires = this.kit.fires; { const n = g.scene.children.length; this.extras(); this.worldObjs.push(...g.scene.children.slice(n)); } this.col.water = (x, z) => this.water.levelAt(x, z); this.tex = tex; return this;
   }
   /** glowing portal films and window light */
@@ -45,5 +45,5 @@ export class Stage {
   }
 }
 // places that need more light than the open land gives: x, z, half sizes, ambient, fill on people
-const ZONES = [[0, 246, 40, 40, 1.75, 1.9], [-600, -171, 26, 46, 2.3, 1.7], [78, 540, 14, 22, 1.25, 1.5], [200, -560, 40, 40, 1.15, 1.25], [628, 121, 18, 18, 1.2, 1.5], [440, -140, 60, 60, 1.1, 1.3], [606, -176, 60, 60, 1.25, 1.7, [1.5, .52, .14]]];
+const ZONES = [[0, 246, 40, 40, 1.75, 1.9], [0, 318, 56, 40, 1.4, 1.6], [-600, -171, 26, 46, 2.3, 1.7], [78, 540, 14, 22, 1.25, 1.5], [200, -560, 40, 40, 1.15, 1.25], [628, 121, 18, 18, 1.2, 1.5], [440, -140, 60, 60, 1.1, 1.3], [606, -176, 60, 60, 1.25, 1.7, [1.5, .52, .14]]];
 export const MOTE = { r1: 'gold', r2: 'firefly', r3: 'ember', r4: 'snow', r5: 'bless', rv: 'star' };

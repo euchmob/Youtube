@@ -78,8 +78,8 @@ export class Flora {
     const barkMat = o => mk({ name: 'bark', map: tex.barkC, nmap: tex.barkN, vcol: 1, wind: 1, rough: .95, tint: o.bark, uv: 1, cover: o.snow, coverK: .62, emit: o.ember ? '#ff5a18' : null, emitK: 2.4, frag: o.ember ? '{ float e1=abs(sin(vW.x*3.1+vW.y*1.7+sin(vW.y*4.3+vW.z*2.)*1.6)*sin(vW.z*3.7-vW.y*2.3+sin(vW.x*5.)*1.2)); emi*=(1.-smoothstep(.0,.055,e1))*(1.-smoothstep(.2,4.5,vW.y-hB))*(.6+.4*sin(uTime*1.1+vW.x*2.+vW.y*3.))*(1.3-tx.g); }' : '', vpars: o.ember ? 'varying float hB;' : '', fpars: o.ember ? 'varying float hB;' : '', vworld: o.ember ? 'hB=(modelMatrix*instanceMatrix*vec4(0.,0.,0.,1.)).y;' : '' });
     this.bill = []; for (const k in SPECIES) { const o = SPECIES[k], lm = leafMat(o), bm = barkMat(o); for (let v = 0; v < 2; v++) { const seed = k.length * 97 + k.charCodeAt(0) * 13 + v * 31; const a = growTree(o, seed, 0), b = growTree(o, seed, 1); this.type(k + v, [[[a.bark, bm], [a.leaf, lm]], [[b.bark, bm], [b.leaf, lm]]], { d: [34, 120], h: a.h, r: a.r, bill: true, cap: [40, 170], far: true, solid: o.r * .95, tint: o.tint2 }); } }
     for (const k in BUSH) { const o = BUSH[k], lm = leafMat({ ...o, trans: .6 }); const a = growBush(o, 5 + k.length + k.charCodeAt(4), 0), b = growBush(o, 5 + k.length + k.charCodeAt(4), 1); this.type(k, [[[a.leaf, lm]], [[b.leaf, lm]]], { d: [22, 70], h: a.h, r: a.r, cap: [150, 420], near: true }); }
-    const rockMat = (tint, cover, ck) => mk({ name: 'rock', map: tex.cliffC, nmap: tex.cliffN, tri: true, uv: .42, vcol: 1, rough: 1, tint, cover, coverK: ck });
-    const RM = { r1: rockMat('#c2b59e', '#5c6626', .74), r2: rockMat('#8d9a9a', '#2f5148', .7), r3: rockMat('#6b5550', '#1c1614', .9), r4: rockMat('#8d98ab', '#c9d6ea', .5), r5: rockMat('#d8c6a4', '#7f7a3a', .82) };
+    const rockMat = (tint, cover, ck, tintK = 1) => mk({ name: 'rock', map: tex.cliffC, nmap: tex.cliffN, tri: true, uv: .42, vcol: 1, rough: 1, tint, tintK, cover, coverK: ck });
+    const RM = { r1: rockMat('#c2b59e', '#5c6626', .74), r2: rockMat('#8d9a9a', '#2f5148', .7), r3: rockMat('#6b5550', '#1c1614', .9), r4: rockMat('#a3afc2', '#e4ecf8', .16, 2.1), r5: rockMat('#d8c6a4', '#7f7a3a', .82) };
     const G0 = [0, 1, 2, 3].map(i => growRock(31 + i * 7, 6)), G1 = [0, 1, 2, 3].map(i => growRock(31 + i * 7, 2)); for (const rg in RM) for (let i = 0; i < 4; i++) this.type(`rock_${rg}_${i}`, [[[G0[i], RM[rg]]], [[G1[i], RM[rg]]]], { d: [26, 1e4], cullK: 95, h: 1, r: 1.25, cap: [40, 260], near: true, far: true, rock: true });
     this.place(); this.makeBills();
   }
@@ -89,10 +89,14 @@ export class Flora {
     T.near = mkS(lods[0], 1, 60); T.far = o.far ? mkS(lods[1], 2, 420) : []; if (o.bill) T.refl = lods[1].filter(p => p[0]).map(([geo, mat]) => { const m = new THREE.InstancedMesh(geo, mat, 200); m.count = 0; m.frustumCulled = false; m.layers.set(3); this.g.scene.add(m); return m; });
     return T;
   }
-  add(name, x, z, s = 1, yaw = 0, o = {}) { const T = this.types[name]; if (!T) return; const y = (o.y ?? this.ter.H(x, z)) - (o.sink ?? .1); const m = new THREE.Matrix4().compose(V(x, y, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(o.rx || 0, yaw, o.rz || 0)), V(s * (o.sx || 1), s * (o.sy || 1), s * (o.sz || 1))); T.items.push({ x, y, z, s, m: m.elements, r: T.o.r * s, h: T.o.h * s }); if (T.o.solid) this.solids.push({ x, z, r: T.o.solid * s, h: T.o.h * s * .5, y }); else if (T.o.rock && s > .7) this.solids.push({ x, z, r: s * .86, h: s * .7 * (o.sy || 1), y }); }
+  add(name, x, z, s = 1, yaw = 0, o = {}) {
+    const T = this.types[name]; if (!T) return; let y = (o.y ?? this.ter.H(x, z)) - (o.sink ?? .1);
+    if (T.o.rock && o.y === undefined) { let lo = 1e9; for (let i = 0; i < 8; i++) lo = Math.min(lo, this.ter.H(x + Math.sin(i * .785) * s * 1.1, z + Math.cos(i * .785) * s * 1.1)); const drop = y - lo; /* a stone lies in the slope, and none hangs over an edge */ if (drop > s * 1.5) return; if (drop > s * .6) y -= (drop - s * .6) * .7; }
+    const m = new THREE.Matrix4().compose(V(x, y, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(o.rx || 0, yaw, o.rz || 0)), V(s * (o.sx || 1), s * (o.sy || 1), s * (o.sz || 1))); T.items.push({ x, y, z, s, m: m.elements, r: T.o.r * s, h: T.o.h * s }); if (T.o.solid) this.solids.push({ x, z, r: T.o.solid * s, h: T.o.h * s * .5, y }); else if (T.o.rock && s > .7) this.solids.push({ x, z, r: s * .86, h: s * .7 * (o.sy || 1), y }); }
   region(x, z) { const n = fbm2(x * .01 + 3, z * .01, 2) * 30 - 15; if (Math.hypot(x, z + 40) < 192) return 'r5'; if (z + n < -345) return 'r4'; if (z + n > 240) return 'r1'; return x < 0 ? 'r2' : 'r3'; }
   place() {
     const r = RNG(2024), M = this.mask, ter = this.ter; this.clear = this.mask.clear || (() => 99);
+    for (const [sp, x, z, s, yaw, o] of M.trees || []) { this.add(sp, x, z, s, yaw, o); this.mark(x, z); }
     for (let k = 0; k < 46000; k++) {
       const x = r.range(-790, 790), z = r.range(-770, 760), rg = this.region(x, z), h = ter.H(x, z); if (h < 1.5) continue; const R = Math.hypot(x, z + 40); if (R > 186 && R < 300) continue; const m = M.at(x, z), free = this.clear(x, z); const sl = ter.slope(x, z); if (m.path > .12 || free < 2) continue;
       const g = fbm2(x * .011 + 40, z * .011 - 9, 3), wl = this.water(x, z), u = r();

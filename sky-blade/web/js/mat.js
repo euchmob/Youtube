@@ -34,7 +34,10 @@ float shTap(highp sampler2DShadow s,vec3 p){ return texture(s,p); }
 float sunShadow(vec3 w,vec3 n){
   float s=1.;
   if(uShK.y>.5){ vec3 q=(uShBM*vec4(w+n*.7,1.)).xyz; if(all(greaterThan(q.xy,vec2(.002)))&&all(lessThan(q.xy,vec2(.998)))&&q.z<1.){ float t=uShK.w*1.2; s=(shTap(uShB,q+vec3(t,t*.4,0))+shTap(uShB,q+vec3(-t*.4,t,0))+shTap(uShB,q+vec3(-t,-t*.4,0))+shTap(uShB,q+vec3(t*.4,-t,0)))*.25; } }
-  if(uShK.x>.5){ vec3 q=(uShAM*vec4(w+n*.045,1.)).xyz; vec2 e=abs(q.xy-.5); float m=max(e.x,e.y); if(m<.5&&q.z<1.){ float t=uShK.z*1.1; float a=(shTap(uShA,q+vec3(t,t*.4,0))+shTap(uShA,q+vec3(-t*.4,t,0))+shTap(uShA,q+vec3(-t,-t*.4,0))+shTap(uShA,q+vec3(t*.4,-t,0)))*.25; s=min(s,mix(a,1.,smoothstep(.42,.5,m))); } }
+  if(uShK.x>.5){ vec3 q=(uShAM*vec4(w+n*(uShK.z*50.),1.)).xyz; vec2 e=abs(q.xy-.5); float m=max(e.x,e.y); if(m<.5&&q.z<1.){ float t=uShK.z*1.1;
+    // each tap is compared with the surface's own depth at that spot, so flat ground in a low sun has no stripes
+    vec3 a0=vec3(uShAM[0].x,uShAM[1].x,uShAM[2].x),a1=vec3(uShAM[0].y,uShAM[1].y,uShAM[2].y),a2=vec3(uShAM[0].z,uShAM[1].z,uShAM[2].z); float nf=dot(n,a2),l2=dot(a2,a2); nf=(nf<0.?-1.:1.)*max(abs(nf),.22*sqrt(l2)); vec2 gr=-vec2(dot(n,a0)/dot(a0,a0),dot(n,a1)/dot(a1,a1))*l2/nf; float zx=gr.x*t,zy=gr.y*t;
+    float a=(shTap(uShA,q+vec3(t,t*.4,zx+zy*.4))+shTap(uShA,q+vec3(-t*.4,t,zy-zx*.4))+shTap(uShA,q+vec3(-t,-t*.4,-zx-zy*.4))+shTap(uShA,q+vec3(t*.4,-t,zx*.4-zy)))*.25; s=min(s,mix(a,1.,smoothstep(.42,.5,m))); } }
   return s;
 }
 vec3 envB(vec3 f0,float r,float nv){ vec4 c0=vec4(-1.,-.0275,-.572,.022),c1=vec4(1.,.0425,1.04,-.04); vec4 k=r*c0+c1; float a=min(k.x*k.x,exp2(-9.28*nv))*k.x+k.y; vec2 ab=vec2(-1.04,1.04)*a+k.zw; return f0*ab.x+ab.y; }
