@@ -2,7 +2,7 @@
 import { THREE, V, TAU, clamp, lerp, ss, damp, dampA, wrapA, turnTo, rnd, pick } from './core.js';
 import { fwd, segSeg } from './actor.js';
 import { Foe, KINDS, Pack, MS } from './enemy.js';
-import { Rig, loadChar, BI, SHADE } from './rig.js';
+import { Rig, loadChar, BI, SHADE, SPIR } from './rig.js';
 import { Beast, loadBeast } from './beast.js';
 import { Dragon } from './dragon.js';
 import { WEAPONS } from './data.js';
@@ -31,7 +31,9 @@ export class Boss extends Foe {
   onhp(n, el) { this.G.ui.foeHit(this, Math.round(n), { el }); }
   start() { this.sleeping = false; this.aggro = true; this.tgt = this.G.pl; this.co = null; this.rest = .4; }
   get hpK() { return this.hp / this.hpMax; }
-  *brain() { while (this.sleeping) { this.wsp = 0; yield; } if (this.entrance) { yield* this.entrance(); this.entrance = null; } for (; ;) { if (this.tgt?.dead) { this.wsp = 0; yield; continue; } if (this.phase === 1 && this.hpK < (this.p2 ?? .55) && this.phase2) { this.phase = 2; yield* this.phase2(); } else if (this.phase === 2 && this.hpK < (this.p3 ?? 0) && this.phase3) { this.phase = 3; yield* this.phase3(); } yield* this.act(); yield; } }
+  *brain() { while (this.sleeping) { this.wsp = 0; yield; } if (this.entrance) { yield* this.entrance(); this.entrance = null; } for (; ;) { this.pick(); if (this.tgt?.dead) { this.wsp = 0; yield; continue; } if (this.phase === 1 && this.hpK < (this.p2 ?? .55) && this.phase2) { this.phase = 2; yield* this.phase2(); } else if (this.phase === 2 && this.hpK < (this.p3 ?? 0) && this.phase3) { this.phase = 3; yield* this.phase3(); } yield* this.act(); yield; } }
+  /** now and then a spirit draws the eye away from the hero */
+  pick() { const G = this.G, P = G.pl, T = this.tgt; if (T && T !== P && (T.dead || T.hidden)) { this.tgt = P; this.lookT = G.time + rnd(3, 6); } if (!G.spirits.length || G.time < (this.lookT ??= G.time + rnd(4, 7))) return; const L = G.spirits.filter(a => !a.dead && !a.hidden && a.dist(this.pos) < 17); this.tgt = L.length && rnd() < .42 ? pick(L) : P; this.lookT = G.time + rnd(4, 8); }
   // ---- small verbs for scripts
   D() { return Math.max(0, this.dist(this.tgt.pos) - this.r - this.tgt.r); }
   dirT() { return this.angTo(this.tgt.pos); }
@@ -236,7 +238,7 @@ class Twin extends Boss {
   die(i) { const o = this.pair; if (o && !o.dead) { o.poise = o.poiseMax; for (const w of o.arms) w.glow0.multiplyScalar(2.4); this.G.after?.(); o.say?.('…'); } this.lastOne = !o || o.dead; if (this.G.boss === this && o && !o.dead) { this.G.boss = o; o.minion = false; this.G.ui.boss(o); } const g = this.gold; if (!this.lastOne) this.gold = 0; super.die(i); this.gold = g; }
 }
 class Shadow extends Boss {
-  async build() { const G = this.G, P = G.pl, d = G.save.d, a = await loadChar(P.asset || `${d.eq.armor}_${d.sex}`); this.rig = new Rig(G.g, a, { yaw: this.yaw, feet: 1, glow: '#8a5cff', tint: '#0a0814', tintK: .93, frag: SHADE }); this.rig.pos.copy(this.pos); const W = P.W, k = P.wk; const wk = W.set === 'bow' || W.set === 'staff' ? 'oath' : k; this.hold(wk, 'r', { col: '#a88cff', tint: '#0a0814', tintK: .8 }); const st = WEAPONS[wk].set; if (WEAPONS[wk].dual) this.hold(wk, 'l', { col: '#a88cff', tint: '#0a0814', tintK: .8 }); this.ms = { sword: MS.sword, curved: MS.sword, katana: MS.great, great: MS.great, heavy: MS.great, spear: MS.spear, pole: MS.pole, scythe: MS.great, dual: MS.dual }[st] || MS.sword; this.moves = this.ms; const id = { great: 'gidle', heavy: 'gidle', katana: 'gidle', scythe: 'gidle', spear: 'pidle', pole: 'pidle', dual: 'didle' }[st]; this.rig.handT = [1, 1]; if (id) this.rig.play(id, { mask: 'arms', loop: true, fade: 0 }); this.ready = true; return this; }
+  async build() { const G = this.G, P = G.pl, d = G.save.d, a = await loadChar(P.asset || `${d.eq.armor}_${d.sex}`); this.rig = new Rig(G.g, a, { yaw: this.yaw, feet: 1, glow: '#8a5cff', tint: '#0a0814', tintK: .93, alpha: 1, frag: SPIR + SHADE }); this.rig.pos.copy(this.pos); const W = P.W, k = P.wk; const wk = W.set === 'bow' || W.set === 'staff' ? 'oath' : k; this.hold(wk, 'r', { col: '#a88cff', tint: '#0a0814', tintK: .8 }); const st = WEAPONS[wk].set; if (WEAPONS[wk].dual) this.hold(wk, 'l', { col: '#a88cff', tint: '#0a0814', tintK: .8 }); this.ms = { sword: MS.sword, curved: MS.sword, katana: MS.great, great: MS.great, heavy: MS.great, spear: MS.spear, pole: MS.pole, scythe: MS.great, dual: MS.dual }[st] || MS.sword; this.moves = this.ms; const id = { great: 'gidle', heavy: 'gidle', katana: 'gidle', scythe: 'gidle', spear: 'pidle', pole: 'pidle', dual: 'didle' }[st]; this.rig.handT = [1, 1]; if (id) this.rig.play(id, { mask: 'arms', loop: true, fade: 0 }); this.ready = true; return this; }
   *act() { const d = this.D(), r = rnd(), G = this.G; if (d < 3.4 && G.pl.mv && G.pl.mv.t < G.pl.mv.first && rnd() < .5) { yield* this.roll(); return; } if (d > 7) { if (r < .4) { yield* this.c('raise', { sp: 1.2, on: { cast: () => ghostSwords(G, this, this.tgt, 4, this.pw(.5, 'night'), { col: '#a88cff', v: 24, homing: 2 }) } }); return; } return yield* this.near(3, 1.6); } const m = this.choose(this.gap()); if (m) { yield* this.blow(m, { sp: 1.05 }); if (rnd() < .4) yield* this.roll(); } else yield* this.near(2, .8); yield* this.circle(rnd(.2, .8), 3.6); }
   *roll() { const a = this.dirT() + (rnd() < .5 ? 1.7 : -1.7) * rnd(.8, 1.2); this.rig.play('roll', { mask: 'all', speed: 1.92, at: .16, end: 1.4, fade: .05 }); this.rig.calm = .9; this.G.au.at('roll', this.pos, .5); this.inv = .4; let t = 0; this.yaw = a; while (t < .64) { t += this.dt; const v = lerp(8, 2.4, t / .64); this.shift(Math.sin(a) * v * this.dt, Math.cos(a) * v * this.dt); yield; } yield* this.w(.08, 20); }
 }

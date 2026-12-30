@@ -64,7 +64,7 @@ export const ECHOES = {
 /** boss id: when it starts, what it leaves */
 export const BOSS = {
   roam: { main: 1, title: 'האביר הכורע', drop: ['tear'] }, sahar: { main: 1, title: 'רקדנית הירח', drop: ['tear'] }, dragon: { main: 1, title: 'בולע הרסיס', drop: ['tear'] }, eitan: { main: 1, title: 'הענק הישן', drop: ['horn', 'seed'] }, king: { main: 1, title: 'המלך שעצר את השקיעה', drop: ['stone4:1'] }, layla: { main: 1, title: 'הלילה הרעבה', drop: [], call: 1 },
-  moonwolf: { title: 'מי ששומרת על המעגל', drop: ['W:fang', 'T:blood', 'stone1:2'] }, golem: { title: 'מי שנבנה כדי לא לתת לעבור', drop: ['stone3:2', 'seed'] }, twins: { title: 'שני אחים, שבועה אחת', drop: ['W:twinblade', 'stone2:1'] }, treant: { title: 'העץ שלא שמע שהשריפה נגמרה', drop: ['T:ember', 'seed'] }, iceguard: { title: 'מי ששכח על מה הוא שומר', drop: ['T:turtle', 'stone3:1'] }, shadow: { title: 'מי שהיית בלי עדים', drop: ['W:katana', 'stone2:2'] },
+  moonwolf: { title: 'מי ששומרת על המעגל', drop: ['W:fang', 'P:wolves', 'T:blood', 'stone1:2'] }, golem: { title: 'מי שנבנה כדי לא לתת לעבור', drop: ['stone3:2', 'seed'] }, twins: { title: 'שני אחים, שבועה אחת', drop: ['W:twinblade', 'stone2:1'] }, treant: { title: 'העץ שלא שמע שהשריפה נגמרה', drop: ['T:ember', 'seed'] }, iceguard: { title: 'מי ששכח על מה הוא שומר', drop: ['T:turtle', 'stone3:1'] }, shadow: { title: 'מי שהיית בלי עדים', drop: ['W:katana', 'stone2:2'] },
   rider: { title: 'הולך בעקבות היום האחרון', drop: ['S:s_tower', 'stone2:1', 'bomb:4'], spot: [-96, 566], r: 24, far: 95 },
 };
 /** which bodies each land needs, so they can be loaded ahead and let go afterwards */

@@ -1,6 +1,6 @@
 // One set of actions for touch, keyboard + mouse and gamepad.
 import { clamp } from './core.js';
-const KEYS = { KeyJ: 'light', KeyK: 'heavy', Space: 'dodge', KeyF: 'jump', KeyL: 'guard', ShiftLeft: 'sprint', KeyR: 'flask', KeyT: 'flaskB', KeyQ: 'lock', KeyE: 'use', KeyU: 'skill', KeyI: 'spell', Digit1: 'nextW', Digit2: 'nextS', KeyH: 'ride', KeyG: 'item', Escape: 'menu', Tab: 'menu', KeyM: 'map' };
+const KEYS = { KeyJ: 'light', KeyK: 'heavy', Space: 'dodge', KeyF: 'jump', KeyL: 'guard', ShiftLeft: 'sprint', KeyR: 'flask', KeyT: 'flaskB', KeyQ: 'lock', KeyE: 'use', KeyU: 'skill', KeyI: 'spell', Digit1: 'nextW', Digit2: 'nextS', KeyH: 'ride', KeyG: 'item', KeyC: 'sneak', Escape: 'menu', Tab: 'menu', KeyM: 'map' };
 const PAD = { 0: 'jump', 1: 'dodge', 2: 'spell', 3: 'use', 4: 'guard', 5: 'light', 6: 'skill', 7: 'heavy', 8: 'map', 9: 'menu', 10: 'ride', 11: 'lock', 12: 'nextS', 13: 'flask', 14: 'nextW', 15: 'flaskB' };
 export class Input {
   constructor(el) {

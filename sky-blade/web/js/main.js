@@ -9,7 +9,7 @@ import { Input } from './input.js';
 import { UI, el, num } from './ui.js';
 import { Menu, Talk } from './menu.js';
 import { Game, note } from './game.js';
-import { Pop } from './pop.js';
+import { Pop, give } from './pop.js';
 import { Story } from './story.js';
 import { Save, fresh } from './save.js';
 import { Au } from './audio.js';
@@ -45,7 +45,7 @@ async function begin(d) {
 async function fresh0(d) { G = await begin(d); const s = st.spots.start; G.cut = true; G.free = false; G.warp(s.x, s.z, s.yaw ?? 3.1, s.y); ui.bind(G); ui.show(false); return G; }
 async function newborn(d) { mode = 'play'; await fresh0(d); await scenes.intro(G.story); await scenes.wake(G.story); au.music(null); au.region(G.region); }
 async function resume(d) {
-  mode = 'play'; await ui.fade(1, .5); hideTitle(); if (!d.flags.woke) return newborn(d); const N = await begin(d); N.cut = true; const p = d.pos, land = p ? st.regionAt(p[0], p[2]) : null; let at; if (p && !d.flags.inVoid) at = { x: p[0], y: p[1], z: p[2], yaw: p[3] }; else at = d.last ? N.pop.bud(d.last) : { ...st.spots.start, yaw: 3.1 }; delete d.flags.inVoid; N.warp(at.x, at.z, at.yaw, at.y); if (d.flags.ended) await scenes.world(N.story, d.flags.ended); await st.sky.loadSky(N.region); G = N; ui.bind(N); N.cut = false; N.free = true; ui.show(true); await ms(250); await ui.fade(0, .9); ui.title(...REGIONS[N.region]); au.region(N.region);
+  mode = 'play'; await ui.fade(1, .5); hideTitle(); if (!d.flags.woke) return newborn(d); const N = await begin(d); N.cut = true; const p = d.pos, land = p ? st.regionAt(p[0], p[2]) : null; let at; if (p && !d.flags.inVoid) at = { x: p[0], y: p[1], z: p[2], yaw: p[3] }; else at = d.last ? N.pop.bud(d.last) : { ...st.spots.start, yaw: 3.1 }; delete d.flags.inVoid; N.warp(at.x, at.z, at.yaw, at.y); if (d.flags.ended) await scenes.world(N.story, d.flags.ended); await st.sky.loadSky(N.region); G = N; N.recall(); ui.bind(N); N.cut = false; N.free = true; ui.show(true); await ms(250); await ui.fade(0, .9); ui.title(...REGIONS[N.region]); au.region(N.region); if (d.dead.moonwolf && !d.spells.includes('wolves')) setTimeout(() => !N.gone && give(N, ['P:wolves']), 3000); /* earned before there was such a thing */
 }
 /** remember the place and put everything on disk */
 function keep() { if (!G || G.gone || mode !== 'play' || !save.d?.flags.woke) return; const P = G.pl; if (!G.void && G.free && P.ground && !P.dead) save.d.pos = [P.safe.x, P.safe.y, P.safe.z, P.yaw]; const L = g.log; if (L?.n > 200) save.d.run = { fps: Math.round(1000 * L.n / L.ms), slow: +(100 * L.bad / L.n).toFixed(1), q: save.opt.q, scale: +g.scale.toFixed(2), px: g.rw + 'x' + g.rh, min: +(L.ms / 60000).toFixed(1) }; /* how smoothly it ran, kept beside the journey */ save.write(); }
