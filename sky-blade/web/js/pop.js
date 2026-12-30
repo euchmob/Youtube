@@ -66,6 +66,7 @@ export class Pop {
   constructor(G) {
     this.G = G; const S = G.st.spots; this.buds = Object.keys(BUDS).filter(k => S[k]).map(k => new Bud(this, k, S[k])); this.chests = Object.entries(CHESTS).map(([k, c]) => new Chest(this, k, c)); this.finds = Object.entries(FINDS).map(([id, f]) => ({ id, pos: V(f[0], Math.max(G.col.ground(f[0], f[1], 900, .5, .1), G.col.water(f[0], f[1])), f[1]), w: f[2] })); this.echoes = Object.entries(ECHOES).map(([id, f]) => ({ id, pos: V(f[0], Math.max(G.col.ground(f[0], f[1], 900, .5, .1), G.col.water(f[0], f[1])), f[1]), t: f[2], x: f[3] }));
     this.groups = Object.entries(GROUPS).map(([id, [land, ...L]]) => ({ id, land, L, x: L.reduce((a, b) => a + b[1], 0) / L.length, z: L.reduce((a, b) => a + b[2], 0) / L.length, on: false, foes: [] })); this.slain = new Set(); this.q = []; this.bs = {}; this.tk = 0; this.near = null; this.mist(); this.extra = [];
+    const o = G.save.d.drop; if (o && o.y < 5 && Math.hypot(o.x, o.z) < 60) Object.assign(o, G.lip()); // sparks an older save left inside the crack
   }
   // ---- checkpoints
   bud(id) { const b = this.buds.find(q => q.id === id) || this.buds[0]; return b.seat(); }
