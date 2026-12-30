@@ -1,9 +1,10 @@
-// Drives the real game page. node tools/test/play.mjs <out_prefix> [--port] [--touch] [--q=high] [--dpr=1.5] [--save=file.json] 'step' 'step' …
+// Drives the real game page. node tools/test/play.mjs <out_prefix> [--port] [--touch] [--q=high] [--dpr=1.5] [--save=file.json] [--init=mock.js] 'step' 'step' …
 // step = JS run in the page (async, may use T, G, sleep(ms), until(f,sec), run(sec,fps)) ; prefix "shot:name" saves a picture; "wait:ms" waits
 import fs from 'node:fs'; import { open } from './shot.mjs';
 const a = process.argv.slice(2), opt = Object.fromEntries(a.filter(x => x.startsWith('--')).map(x => { const [k, v] = x.slice(2).split('='); return [k, v ?? true]; })), [out, ...steps] = a.filter(x => !x.startsWith('--')); const { s, b, p, url } = await open({ port: opt.port, dpr: +(opt.dpr || 1), touch: opt.touch });
 if (opt.size) { const [w, h] = opt.size.split('x').map(Number); await p.setViewportSize({ width: w, height: h }); }
 if (opt.save) { const j = fs.readFileSync(opt.save, 'utf8'); await p.addInitScript(x => { try { localStorage.setItem('skyblade.save.v1', x); } catch { } }, j); }
+if (opt.init) await p.addInitScript({ path: opt.init });
 await p.addInitScript(() => { const st0 = window.setTimeout; window.speed = 1; window.setTimeout = (f, t, ...a) => st0(f, (t || 0) / window.speed, ...a); window.sleep = t => new Promise(r => st0(r, t));
   // play on by itself: steps the game, taps through talk, picks answers from a list of words
   window.drive = async (sec, picks = [], fps = 20) => { T.hold = true; let c = 0; for (let i = 0; i < sec * fps; i++) { T.step(1 / fps, true); await sleep(1000 / fps / window.speed); if (++c % 8 === 0 && T.G?.talking) { const L = [...document.querySelectorAll('#talk .ch button')]; if (L.length) { const e = L.find(x => picks.some(p => x.textContent.includes(p))) || L.at(-1); e.click(); } else document.querySelector('#talk')?.click(); } } };
