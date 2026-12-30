@@ -111,7 +111,7 @@ export class Gfx {
     o.p0.value.set(p.exposure, p.bloom * .32, p.sat, p.contrast); o.p1.value.set(p.vig, p.flash, p.desat, p.fade); o.p2.value.set(p.hurt, p.grain, 0, 0); o.time.value = time; o.warp.value = p.warp; this.fs(this.mOut, null);
   }
   adapt(ms) { // keep the frame rate: drop the render resolution in small steps, climb back slowly
-    if (ms > 250) return; this.ft = lerp(this.ft, ms, .06); if (!this.auto) return;
+    if (ms > 250) return; this.ft = lerp(this.ft, ms, .06); const L = this.log ||= { n: 0, ms: 0, bad: 0 }; L.n++; L.ms += ms; if (ms > 50) L.bad++; if (!this.auto) return;
     if (this.cap && this.ft < 26) this.cap = false; // cap: a battery saver holds 30 frames a second whatever is drawn
     if (this.ft > (this.cap ? 41 : 25)) { this.badT += ms; this.goodT = 0; } else if (this.ft < (this.cap ? 36 : 18.2)) { this.goodT += ms; this.badT = 0; } else { this.badT *= .9; this.goodT *= .9; }
     if (this.badT > 1100) {

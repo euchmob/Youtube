@@ -89,7 +89,7 @@ export class Au {
     if (this.dT > 0) { this.dT -= dt; if (this.dT <= 0) this.dK = 1; } const talk = G?.talk?.on || G?.paused ? .62 : 1, k = (this.dT > 0 ? this.dK : 1) * talk; this.dv = damp(this.dv ?? 1, k, this.dT > 0 ? 7 : 1.6, dt); if (Math.abs(this.dv - (this.dl ?? -1)) > .008) { this.dl = this.dv; this.dk.gain.setTargetAtTime(this.dv, c.currentTime, .04); }
     const mt = G?.menu?.isOpen ? 1100 : P && !P.dead && P.hp < P.hpMax * .22 ? 2600 : 18000; if (mt !== this.mt) { this.mt = mt; this.lp.frequency.setTargetAtTime(mt, c.currentTime, .22); }
     if (P && G.free && !P.dead && P.hp < P.hpMax * .25) { this.hb -= dt; if (this.hb <= 0) { this.hb = .55 + 1.6 * P.hp / P.hpMax; this.play('heart', .75); } }
-    if (P && G.pop) { let v = 0; for (const b of G.pop.buds) if (b.lit) { const d = Math.hypot(b.pos.x - f.x, b.pos.z - f.z); if (d < 13) v = Math.max(v, .8 * (1 - d / 13) ** 1.5); } this.hum(v); } else if (this.hm) this.hum(0);
+    if (P && G.pop) { let v = 0; for (const b of G.pop.buds) { const d = Math.hypot(b.pos.x - f.x, b.pos.z - f.z), R = b.lit ? 13 : 24; if (d < R) v = Math.max(v, (b.lit ? .8 : .6) * (1 - d / R) ** 1.5); } this.hum(v); } else if (this.hm) this.hum(0);
   }
   /** the page went out of sight, or came back */
   hush(b) { this.hid = b; if (!this.ctx) return; if (b) { for (const t of this.tr) if (t.on) t.sleep(); this.ctx.suspend?.().catch(() => { }); } else { this.t0 = 0; this.ctx.resume?.().catch(() => { }); for (const t of this.tr) if (t.on) t.go(); } }

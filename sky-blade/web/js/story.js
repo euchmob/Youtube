@@ -57,14 +57,14 @@ export class Story {
   // ------------------------------------------------------------------ Shachar
   /** the next thing she has to tell, in order of weight */
   pend() {
-    const f = this.f, d = this.d, D = d.dead; if (!f.sh1) return 'first'; if (!f.sh2 && d.buds.length > 1) return 'hind'; if (f.ended) return f.shE ? null : 'end'; const un = FOUR.filter(k => D[k] && !f['sh_' + k]), last = un.includes(this.q.last) ? this.q.last : un[0]; if (FOUR.every(k => D[k]) && !f.city) return un.includes(this.q.last) ? last : 'four'; if (d.items.drawing > 0 && !f.truth) return 'drawing'; if (D.king && !f.sh_king) return 'king'; if (un.length) return last; if (this.G.region === 'r5' && !f.sh_city && !D.king) return 'city'; return null;
+    const f = this.f, d = this.d, D = d.dead; if (!f.sh1) return 'first'; if (!f.sh2 && d.buds.some(b => b !== 'bud_start')) return 'hind'; if (f.ended) return f.shE ? null : 'end'; const un = FOUR.filter(k => D[k] && !f['sh_' + k]), last = un.includes(this.q.last) ? this.q.last : un[0]; if (FOUR.every(k => D[k]) && !f.city) return un.includes(this.q.last) ? last : 'four'; if (d.items.drawing > 0 && !f.truth) return 'drawing'; if (D.king && !f.sh_king) return 'king'; if (un.length) return last; if (this.G.region === 'r5' && !f.sh_city && !D.king) return 'city'; return null;
   }
   next() { const D = this.d.dead; return this.f.ended ? 'end' : FOUR.find(k => !D[k]) || (D.king ? 'layla' : 'king'); }
   async s_shachar(n) {
     const f = this.f, d = this.d, G = this.G, k = this.pend();
     if (k === 'first') {
       await this.lines(n, SH.first, '???'); const Q = SH.firstQ.map(x => x); let t = 'את יכולה, כלומר {אתה יכול|את יכולה}, לשאול. אני יודעת הרבה דברים.', nm = '???'; t = 'אפשר לשאול. אני יודעת הרבה דברים.'; for (; ;) { const i = await this.ask(n, t, [...Q.map(x => x && x[0]), 'צריך ללכת'], nm); if (i >= Q.length) break; const [, a] = Q[i]; Q[i] = null; if (i === 0) nm = n.n; await this.lines(n, a, nm); if (Q.every(x => !x)) break; t = 'עוד משהו?'; }
-      f.sh1 = 1; await this.lines(n, SH.firstEnd); give(G, ['seed']); const b = G.pop.buds.find(x => x.id === 'bud_start'); if (b && !b.lit) await this.lines(n, SH.firstBud); return;
+      f.sh1 = 1; await this.lines(n, SH.firstEnd); const b = G.pop.buds.find(x => x.id === (this.at || 'bud_start')), shut = b && !b.lit, out = give(G, ['seed'], shut); if (shut) { await this.lines(n, SH.firstBud); this.after = () => this.lead(b, out); } return;
     }
     if (k === 'hind') { f.sh2 = 1; await this.lines(n, [this.at === 'bud_church' ? SH.church : SH.found, ...SH.hind]); f.hind = 1; give(G, ['ring']); this.ui.hud(); return; }
     if (FOUR.includes(k)) { const S = SH[k]; f['sh_' + k] = 1; await this.lines(n, S.L.slice(0, -1)); const i = await this.ask(n, S.L.at(-1), [S.q, this.pend() === 'four' ? 'להמשיך' : 'להתראות']); if (i === 0) { f['q_' + k] = 1; await this.lines(n, S.a); } if (this.pend() !== 'four') return; return this.s_four(n); }
@@ -102,13 +102,15 @@ export class Story {
   // ------------------------------------------------------------------ buds
   chased() { const P = this.G.pl.pos; return this.G.foes.some(f => f.aggro && !f.dead && f.dist(P) < 26); }
   rest(b) { if (this.busy) return; const G = this.G; if (this.chased()) { this.ui.toast('אי אפשר לנוח כשרודפים אחריך'); G.au.play('deny', .5); return; } return b.lit ? this.kneel(b) : this.kindle(b); }
-  /** the first touch: the bud opens */
-  async kindle(b) {
+  /** the very first bud is opened together with Shachar, so nobody walks past it */
+  async lead(b, out) { const G = this.G, s = b.seat(); if (!this.busy && !b.lit) { G.warp(s.x, s.z, s.yaw, s.y); await this.kindle(b, SH.firstRay); } this.ui.got(out); this.ui.hud(); }
+  /** the first touch: the bud opens. words = what Shachar says about it */
+  async kindle(b, words) {
     const G = this.G, P = G.pl, d = this.d; this.busy = true; await this.cine.run(async c => {
-      P.lock = null; P.yaw = P.wish = P.angTo(b.pos); P.rig.play('interact', { mask: 'all', fade: .2, fadeOut: .4 }); const p = b.pos, a = P.yaw + Math.PI, side = [1.05, -1.05, .7, -.7].map(s => [s, G.col.cast(V(p.x, p.y + 1.1, p.z), V(Math.sin(a + s), .1, Math.cos(a + s)), 5, .2)]).sort((x, y) => y[1] - x[1])[0], D = clamp(side[1] - .3, 2, 4.4), an = a + side[0];
-      const m = V((p.x + P.pos.x) / 2, p.y + 1.15, (p.z + P.pos.z) / 2); c.shot(6, [m.x + Math.sin(an) * D, m.y + .5, m.z + Math.cos(an) * D], [m.x + Math.sin(an + .25) * D * .9, m.y + .2, m.z + Math.cos(an + .25) * D * .9], m, V(m.x, m.y + .25, m.z), 40, 36, { in: .6 }); await c.wait(.75);
-      if (!d.buds.includes(b.id)) d.buds.push(b.id); d.last = b.id; G.refill(); this.bloom(b); this.ui.title('ניצן השחר ניעור', b.n); await c.wait(3);
-    }, { cam: 1 }); G.cam.stop(); G.cam.yaw = P.yaw; G.cam.first = true; this.busy = false; G.save.write(); if (this.f.sh1 && !this.f.sh2 && d.buds.length > 1) await this.arrive(b); else this.follow();
+      P.lock = null; P.yaw = P.wish = P.angTo(b.pos); P.bare(false); P.rig.play('interact', { mask: 'all', fade: .2, fadeOut: .4 }); const p = b.pos, a = P.yaw + Math.PI, side = [1.05, -1.05, .7, -.7].map(s => [s, G.col.cast(V(p.x, p.y + 1.1, p.z), V(Math.sin(a + s), .1, Math.cos(a + s)), 5, .2)]).sort((x, y) => y[1] - x[1])[0], D = clamp(side[1] - .3, 2, 4.4), an = a + side[0];
+      const m = V((p.x + P.pos.x) / 2, p.y + 1.15, (p.z + P.pos.z) / 2); c.shot(words ? 9 : 6, [m.x + Math.sin(an) * D, m.y + .5, m.z + Math.cos(an) * D], [m.x + Math.sin(an + .25) * D * .9, m.y + .2, m.z + Math.cos(an + .25) * D * .9], m, V(m.x, m.y + .25, m.z), 40, 36, { in: words ? 0 : .6 }); await c.wait(.75);
+      if (!d.buds.includes(b.id)) d.buds.push(b.id); d.last = b.id; G.refill(); this.bloom(b); this.ui.title('ניצן השחר ניעור', b.n); await c.wait(3); if (words) await c.say(this.n.shachar.n, words, 4.2);
+    }, { cam: 1 }); P.bare(true); G.cam.stop(); G.cam.yaw = P.yaw; G.cam.first = true; this.busy = false; G.save.write(); if (this.pend() === 'hind') await this.arrive(b); else this.follow();
   }
   bloom(b) { const G = this.G, p = b.pos; G.au.at('healbig', p, .9); G.au.play('level', .6); G.fx.light(p.x, p.y + 1.6, p.z, '#ffcf7a', 3, 2.2, { i: 9, r: 18 }); G.fx.ring(p, 7, '#ffd27a', 1.1, 2); G.fx.decals.add(p.x, p.y, p.z, 2.6, { kind: 1, life: 3.5, col: '#ffd27a', k: 1.6 }); G.g.post.flash = .12; for (let i = 0; i < 70; i++) { const a = rnd(TAU), r = rnd(.1, 1.8); G.fx.parts.add(p.x + Math.cos(a) * r, p.y + rnd(.1, 1.4), p.z + Math.sin(a) * r, Math.cos(a) * rnd(.2, 1.2), rnd(.5, 2.8), Math.sin(a) * rnd(.2, 1.2), { size: rnd(.03, .09), life: rnd(1, 2.8), col: '#ffdf9a', k: 5, type: 2, drag: .5, fadeIn: .1 }); } }
   /** Shachar walks in out of the dark with something to give */
@@ -131,16 +133,21 @@ export class Story {
   }
   shard(p, col) { const G = this.G, o = G.fx.shapes.add('orb', { pos: p.clone(), scale: .22, col, k: 5, life: 9, fade: .3 }), l = G.fx.light(p.x, p.y, p.z, col, 2.4, undefined, { i: 7, r: 12 }), q = p.clone(); let t = 0; G.au.play('stars', .6); const tick = () => { t += .033; const P = G.pl.center(V(), .62), k = ss(1.1, 2.5, t); q.set(p.x + Math.sin(t * 3) * .5 * (1 - k), p.y + ss(0, 1.2, t) * 1.5, p.z + Math.cos(t * 3) * .5 * (1 - k)).lerp(P, k * k); o.pos.copy(q); l.x = q.x; l.y = q.y; l.z = q.z; G.fx.parts.add(q.x, q.y, q.z, rnd(-.3, .3), rnd(-.3, .3), rnd(-.3, .3), { size: .09, life: .7, col, k: 5, type: 2 }); if (t < 2.5) G.fx.after(.033, tick); else { o.kill(.1); l.life = 0; G.fx.ring(G.pl.pos, 4, col, .8, 2.4); G.fx.boom?.(P, .6, col, { smoke: false }); G.au.play('healbig', .7); G.pl.heal(G.pl.hpMax); } }; tick(); }
   // ------------------------------------------------------------------ the road ahead
+  /** the closed bud nearest to the hero: while none is open, everything else can wait */
+  shut() { const P = this.G.pl.pos, B = this.d.buds; let b = null, bd = 1e9; for (const q of this.G.pop.buds) { if (B.includes(q.id)) continue; const D = Math.hypot(P.x - q.pos.x, P.z - q.pos.z); if (D < bd) { bd = D; b = q; } } return b; }
   goal() {
     const d = this.d, f = this.f, D = d.dead, n = FOUR.filter(k => !D[k]).length, B = d.buds; if (f.ended) return { short: null, long: 'השבועה הותרה. הדרכים פתוחות, ואפשר ללכת לאן שרוצים. מי שרוצה לקום שוב בחוף ולצאת למסע קשה יותר, יכול לבקש את זה ליד כל ניצן.' };
+    if (!B.length && this.shut()?.id !== 'bud_start') return { short: 'לגעת בניצן הקרוב', long: 'ניצן סגור נראה מרחוק כמו עמוד דק של אור. נגיעה בו פותחת אותו, ומאז אפשר לנוח לידו, להתרפא, לעלות דרגה ולחזור אליו. עד עכשיו לא נפתח אף ניצן.' };
     if (!B.length) return f.sh1 ? { short: 'לגעת בניצן שעל החוף', long: 'שחר ביקשה לגעת בניצן שעל החוף. הוא מחכה כבר הרבה זמן.' } : { short: 'ללכת אל האור שבהמשך החוף', long: 'משהו זוהר בהמשך החוף. כדאי לגשת ולראות מה זה.' };
-    if (!D.roam && B.length < 2) return { short: 'צפונה במעלה הדרך, אל הקפלה', long: 'במעלה הדרך צפונה עומדת קפלה בלי גג, ויש בה אנשים. אחר כך, המצודה של רוֹעָם.' }; if (!D.roam) return { short: 'להגיע לחצר המצודה, אל רוֹעָם', long: 'רוֹעָם, השומר הראשון, כורע בחצר הפנימית של המצודה שבצפון. הרסיס שבלב שלו שייך ללהב. לפני שעולים אליו כדאי לחזק נשק אצל טוּבָל ולעלות דרגה ליד ניצן.' };
+    if (this.early()) return { short: 'צפונה במעלה הדרך, אל הקפלה', long: 'במעלה הדרך צפונה עומדת קפלה בלי גג, ויש בה אנשים. אחר כך, המצודה של רוֹעָם.' }; if (!D.roam) return { short: 'להגיע לחצר המצודה, אל רוֹעָם', long: 'רוֹעָם, השומר הראשון, כורע בחצר הפנימית של המצודה שבצפון. הרסיס שבלב שלו שייך ללהב. לפני שעולים אליו כדאי לחזק נשק אצל טוּבָל ולעלות דרגה ליד ניצן.' };
     if (n) return { short: n === 1 ? 'נשאר שומר אחד' : `להתיר את שבועות השומרים · נשארו ${n}`, long: 'השומרים שנשארו: ' + [['sahar', 'סַהַר בקתדרלה שבאגם המראות, במערב'], ['dragon', 'רֶשֶׁף בלוע ההר שמעל יער הגחלים, במזרח'], ['eitan', 'אֵיתָן במעבר שבפסגות הדממה, בצפון']].filter(x => !D[x[0]]).map(x => x[1]).join('; ') + '.' };
     if (!f.city) return { short: 'לדבר עם שחר ליד ניצן', long: 'ארבעה רסיסים אצלך. שחר מחכה ליד הניצן הקרוב, ויש לה מה לומר.' }; if (!D.king) return this.G.region === 'r5' && this.G.pl.pos.y > 140 ? { short: 'אל המלך, מתחת ללהב', long: 'אֲדוֹנִירָם יושב על כס בקצה עיר הלהב, בדיוק מתחת לחרב. הוא לא רוצה שהיום ייגמר.' } : { short: 'לעבור בטבעת שבחצר המצודה, אל עיר הלהב', long: 'טבעת האבן בחצר של רוֹעָם נפתחה. היא מובילה אל עיר הלהב.' };
     return { short: 'להיכנס לסדק שברגלי הלהב', long: 'המלך נפל, והסדק בלהב פתוח. בפנים מחכה לַיְלָה.' + (f.truth ? ' ושחר אמרה: כשמגיעים אליה, לקרוא לי.' : '') };
   }
+  /** still on the way to the chapel, and nobody there has met the hero yet */
+  early() { const q = this.q, B = this.d.buds; return !this.d.dead.roam && B.length < 2 && !B.includes('bud_castle') && !q.tu && !q.na && !q.yo; }
   marks() {
-    const G = this.G, d = this.d, f = this.f, D = d.dead, S = G.st.spots, L = [], g = p => p && L.push({ x: p.x, z: p.z, q: 1 }); if (G.void) return L; if (!f.ended) { if (!d.buds.length) g(S.bud_start); else if (!D.roam && d.buds.length < 2) g(S.bud_church); else if (FOUR.some(k => !D[k])) { for (const k of D.roam ? FOUR : ['roam']) if (!D[k]) { const a = BOSSES[k].arena; g({ x: a[0], z: a[1] }); } } else if (!f.city) g(this.n.shachar.pos); else if (!D.king) g(G.region === 'r5' && G.pl.pos.y > 140 ? S.king : G.st.portals.find(p => p.id === 'south').p); else g(G.st.portals.find(p => p.id === (G.region === 'r5' && G.pl.pos.y > 140 ? 'crack' : 'south')).p); }
+    const G = this.G, d = this.d, f = this.f, D = d.dead, S = G.st.spots, L = [], g = p => p && L.push({ x: p.x, z: p.z, q: 1 }); if (G.void) return L; if (!f.ended) { if (!d.buds.length) g(this.shut()?.pos); else if (this.early()) g(S.bud_church); else if (FOUR.some(k => !D[k])) { for (const k of D.roam ? FOUR : ['roam']) if (!D[k]) { const a = BOSSES[k].arena; g({ x: a[0], z: a[1] }); } } else if (!f.city) g(this.n.shachar.pos); else if (!D.king) g(G.region === 'r5' && G.pl.pos.y > 140 ? S.king : G.st.portals.find(p => p.id === 'south').p); else g(G.st.portals.find(p => p.id === (G.region === 'r5' && G.pl.pos.y > 140 ? 'crack' : 'south')).p); }
     if (this.q.yo === 1) L.push({ x: -120, z: 484, col: '#9fd8ff' }); for (const id in this.n) if (this.n[id].mark && id !== 'shachar') { const n = this.n[id]; if (Math.hypot(n.pos.x - G.pl.pos.x, n.pos.z - G.pl.pos.z) < 160) L.push({ x: n.pos.x, z: n.pos.z, col: '#fff0c8' }); } if (d.drop) L.push({ x: d.drop.x, z: d.drop.z, col: '#a9ffc0' }); return L;
   }
   quests() {
