@@ -40,7 +40,7 @@ function step(dt, blind) {
 }
 // ------------------------------------------------------------------ a journey begins or goes on
 async function begin(d) {
-  if (G) { G.dispose(); G = null; } save.d = d; const N = new Game(g, st, { inp, ui, au, save }); N.pop = new Pop(N); if (!menu) { menu = new Menu(N, ui); talk = new Talk(N, ui); } menu.G = talk.G = N; menu.seen = new Set(d.seen || []); N.menu = menu; N.talk = talk; N.quit = quit; N.restart = restart; N.story = new Story(N, ui); await N.pl.dress(); N.pl.stats(true); inp.clear(); ui.G = N; ui.bossF = null; window.G = N; return N;
+  if (talk?.on) talk.close(); if (G) { G.dispose(); G = null; } save.d = d; const N = new Game(g, st, { inp, ui, au, save }); N.pop = new Pop(N); if (!menu) { menu = new Menu(N, ui); talk = new Talk(N, ui); } menu.G = talk.G = N; menu.seen = new Set(d.seen || []); N.menu = menu; N.talk = talk; N.quit = quit; N.restart = restart; N.story = new Story(N, ui); await N.pl.dress(); N.pl.stats(true); inp.clear(); ui.G = N; ui.bossF = null; window.G = N; return N;
 }
 async function fresh0(d) { G = await begin(d); const s = st.spots.start; G.cut = true; G.free = false; G.warp(s.x, s.z, s.yaw ?? 3.1, s.y); ui.bind(G); ui.show(false); return G; }
 async function newborn(d) { mode = 'play'; await fresh0(d); await scenes.intro(G.story); await scenes.wake(G.story); au.music(null); au.region(G.region); }
