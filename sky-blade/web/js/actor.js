@@ -23,7 +23,7 @@ export class Actor {
   shift(dx, dz) {
     const p = this.pos, w = this.col, L = Math.hypot(dx, dz), n = Math.max(1, Math.ceil(L / .3)); for (let i = 0; i < n; i++) {
       let sx = dx / n, sz = dz / n; const x0 = p.x, z0 = p.z; if (this.ground && !this.fly) { const h0 = w.ter.H(x0, z0); if (p.y - h0 < .25) { const e = .35, gx = (w.ter.H(x0 + e, z0) - w.ter.H(x0 - e, z0)) / (2 * e), gz = (w.ter.H(x0, z0 + e) - w.ter.H(x0, z0 - e)) / (2 * e), g = Math.hypot(gx, gz); this.gx = gx; this.gz = gz; if (g > (this.climb ?? 1.15)) { const u = (sx * gx + sz * gz) / g; if (u > 0) { sx -= gx / g * u; sz -= gz / g * u; } } } else this.gx = this.gz = 0; }
-      p.x += sx; p.z += sz; this.touch = w.push(p, this.r, this.h, this.step ?? .55) || this.touch; if (this.r < 2 && !this.fly) { const wl = w.water(p.x, p.z); if (wl > -90 && wl - Math.max(w.ter.H(p.x, p.z), this.ground ? w.ground(p.x, p.z, p.y, .55, this.r * .5) : -999) > (this.wade ?? 1.15) && p.y < wl + 1) { p.x = x0; p.z = z0; return; } }
+      p.x += sx; p.z += sz; this.touch = w.push(p, this.r, this.h, this.step ?? .55) || this.touch; if (this.r < 2 && !this.fly) { const wl = w.water(p.x, p.z), lim = this.wade ?? 1.15; if (wl > -90 && p.y < wl + 1) { const bed = (x, z) => wl - Math.max(w.ter.H(x, z), this.ground ? w.ground(x, z, p.y, .55, this.r * .5) : -999), d = bed(p.x, p.z); if (d > lim) { const d0 = bed(x0, z0); if (d0 <= lim || d > d0 + .02) { p.x = x0; p.z = z0; this.deepN = (this.deepN || 0) + 1; return; } } } }
       if (Math.hypot(p.x, p.z) > 795) { p.x = x0; p.z = z0; }
     }
   }
