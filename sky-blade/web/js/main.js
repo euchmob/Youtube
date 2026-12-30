@@ -27,7 +27,7 @@ const VISTA = [
 class Vista {
   constructor() { this.i = 0; this.t = 0; this.v = $('#veil'); this.busy = false; this.time = 0; }
   async go(i, quick) { this.busy = true; this.v.classList.add('on'); if (!quick) await ms(900); const [land] = VISTA[this.i = i % VISTA.length]; await st.setRegion(land, 0); g.farDirty = true; this.t = 0; this.wait = 2; this.busy = false; }
-  update(dt) { this.t += dt; this.time += dt; const [, a, b, c, d, f] = VISTA[this.i], k = this.t / 15; if (this.wait > 0 && --this.wait === 0) this.v.classList.remove('on'); if (this.t > 14 && !this.busy) this.go(this.i + 1); const C = g.cam; C.position.set(lerp(a[0], b[0], k), lerp(a[1], b[1], k), lerp(a[2], b[2], k)); C.fov = wide(f); C.up.set(0, 1, 0); C.lookAt(lerp(c[0], d[0], k), lerp(c[1], d[1], k), lerp(c[2], d[2], k)); C.updateProjectionMatrix(); C.updateMatrixWorld(true); const F = V().subVectors(V(...c), C.position).setY(0).normalize(); st.update(dt, this.time, g.focus.copy(C.position).addScaledVector(F, 14)); }
+  update(dt) { this.t += dt; this.time += dt; const [, a, b, c, d, f] = VISTA[this.i], k = this.t / 15; if (this.wait > 0 && --this.wait === 0) this.v.classList.remove('on'); if (this.t > 14 && !this.busy) this.go(this.i + 1); const C = g.cam; C.position.set(lerp(a[0], b[0], k), lerp(a[1], b[1], k), lerp(a[2], b[2], k)); C.fov = wide(f); C.up.set(0, 1, 0); C.lookAt(lerp(c[0], d[0], k), lerp(c[1], d[1], k), lerp(c[2], d[2], k)); /* less wide screens: move the view aside, clear of the words */ const A = innerWidth / innerHeight, sx = A > 1 ? clamp((2.15 - A) * .34, 0, .15) : 0; if (sx > .005) C.setViewOffset(A, 1, sx * A, 0, A, 1); else if (C.view?.enabled) C.clearViewOffset(); C.updateProjectionMatrix(); C.updateMatrixWorld(true); const F = V().subVectors(V(...c), C.position).setY(0).normalize(); st.update(dt, this.time, g.focus.copy(C.position).addScaledVector(F, 14)); }
 }
 let vista;
 // ------------------------------------------------------------------ one frame
@@ -51,7 +51,7 @@ function keep() { if (!G || G.gone || mode !== 'play' || !save.d?.flags.woke) re
 async function quit() { keep(); au.play('ui', .5); au.music(null); inp.on = true; await ui.fade(1, .5); if (menu.isOpen) { menu.onclose = null; menu.close(); } if (talk.on) talk.close(); await G.st.vd?.leave?.(G); G.dispose(); G = null; window.G = null; ui.cine(false); ui.skip(null); ui.show(false); ui.quiet(); showTitle(); await vista.go(0, true); await ms(120); await ui.fade(0, .7); }
 async function restart() { await ui.fade(1, .8); await G.st.vd?.leave?.(G); const d = save.d; await newborn(d); }
 // ------------------------------------------------------------------ title
-function hideTitle() { $('#title').classList.add('off'); vista && (vista.v.classList.remove('on')); }
+function hideTitle() { $('#title').classList.add('off'); vista && (vista.v.classList.remove('on')); if (g.cam.view?.enabled) g.cam.clearViewOffset(); }
 const ago = d => { const L = levelOf(d.attr), h = Math.floor(d.time / 3600), m = Math.floor(d.time / 60) % 60; const p = d.pos ? st.regionAt(d.pos[0], d.pos[2]) : 'r1'; return `${REGIONS[p]?.[0] || ''} · דרגה ${L} · ${h ? h + ':' + String(m).padStart(2, '0') + ' שעות' : m + ' דקות'}${d.ngp ? ' · מסע ' + (d.ngp + 1) : ''}`; };
 let tpage = '', retitle = () => { };
 function showTitle() {

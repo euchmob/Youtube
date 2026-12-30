@@ -19,9 +19,9 @@ export class Menu {
   }
   money() { if (this.spm) this.spm.innerHTML = icon('spark') + num(this.d.sparks); this.ui.hud(); }
   click(s = 'ui', v = .5) { this.G.au.play(s, v); }
-  show() { const G = this.G; if (!this.isOpen) { this.isOpen = true; G.paused = true; G.inp.on = false; G.inp.clear(); for (const k in G.inp.held) G.inp.release(k); G.inp.clear(); try { document.exitPointerLock?.(); } catch { } this.ui.show(false); this.shot(); } this.e.classList.add('on'); }
+  show() { const G = this.G; if (!this.isOpen) { this.isOpen = true; G.paused = true; G.inp.on = false; G.inp.clear(); for (const k in G.inp.held) G.inp.release(k); G.inp.clear(); try { document.exitPointerLock?.(); } catch { } this.ui.show(false); this.shot(); } this.e.classList.add('on'); this.ui.root.classList.add('mn'); }
   open(t = 'equip') { const G = this.G; if (G.cut || G.pl.dead || G.talking || !G.free && !this.isOpen) return; this.click('open'); this.show(); this.tab(typeof t === 'string' ? t : 'equip'); }
-  close() { if (!this.isOpen) return; const f = this.onclose; this.onclose = null; this.isOpen = false; this.G.paused = false; this.G.inp.on = true; this.G.inp.clear(); this.e.classList.remove('on'); this.G.cam.stop(); this.G.cam.first = !this.keepCam; this.keepCam = false; this.d.seen = [...this.seen]; this.ui.show(true); this.ui.hud(); this.G.save.write(); this.G.save.opts(); f?.(); }
+  close() { if (!this.isOpen) return; const f = this.onclose; this.onclose = null; this.isOpen = false; this.G.paused = false; this.G.inp.on = true; this.G.inp.clear(); this.e.classList.remove('on'); this.ui.root.classList.remove('mn'); this.G.cam.stop(); this.G.cam.first = !this.keepCam; this.keepCam = false; this.d.seen = [...this.seen]; this.ui.show(true); this.ui.hud(); this.G.save.write(); this.G.save.opts(); f?.(); }
   tab(id) { this.cur = id; this['t_' + id](); }
   /** the camera walks round to face the hero while a menu is open */
   shot(o = {}) {

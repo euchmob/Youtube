@@ -1,13 +1,15 @@
 # Credits
 
-Everything in this list is CC0 or OFL. Nothing else was used. All other art, sound, code, names and story were made for this project.
+Everything in this list is CC0, MIT or OFL. Nothing else was used. All other art, sound, code, names and story were made for this project.
 
 | Part | Source | Licence |
 |---|---|---|
 | Base bodies, hair meshes and the humanoid animation library | Quaternius, Universal Base Characters and Universal Animation Library 1 & 2 | CC0 |
 | Stag and wolf meshes and animations | Quaternius, animated animals | CC0 |
 | Stone, floor, roof, wood and ground textures | Poly Haven (castle_wall_slates, japanese_stone_wall, mossy_stone_wall, rock_wall_08, broken_wall, monastery_stone_floor, mixed_rock_tiles, grey_roof_tiles_02, hinoki_planks, dark_rock_02, thatch_roof_angled, aerial_grass_rock, forest_ground_04) | CC0 |
-| A few interface and impact sounds, wind, birds, fire ambience | Kenney and CC0 field recordings | CC0 |
+| Raw impact and interface sounds that some effects are built on | Kenney, Impact Sounds and Interface Sounds | CC0 |
+| Field recordings in the ambience loops: wind and birds (thimras), waves (jasinski, qubodup), crackling fire (antumdeluge) | OpenGameArt | CC0 |
+| Instruments that play the score | MuseScore General soundfont (S. Christian Collins, built on FluidR3 by Frank Wen) | MIT |
 | Fonts Bellefair and Frank Ruhl Libre | Google Fonts | OFL 1.1 |
 | three.js r170 | mrdoob and contributors | MIT |
 

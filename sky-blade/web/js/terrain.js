@@ -30,15 +30,16 @@ export class Terrain {
     this.lv = []; let sz = 32, prev = null;
     for (let L = 0; L < 6; L++) { const c = 1024 / 32 / (1 << L), a = new Float32Array(c * c * 2); for (let z = 0; z < c; z++) for (let x = 0; x < c; x++) { let lo = 1e9, hi = -1e9; if (!L) { for (let j = 0; j <= 32; j++) for (let i = 0; i <= 32; i++) { const v = height[(z * 32 + j) * n + x * 32 + i]; if (v < lo) lo = v; if (v > hi) hi = v; } } else for (let k = 0; k < 4; k++) { const q = ((z * 2 + (k >> 1)) * c * 2 + x * 2 + (k & 1)) * 2; lo = Math.min(lo, prev[q]); hi = Math.max(hi, prev[q + 1]); } a[(z * c + x) * 2] = lo; a[(z * c + x) * 2 + 1] = hi; } this.lv.push(a); prev = a; }
     this.range = [118, 236, 480, 960, 1920, 9999];
-    const S = 32, g = new THREE.InstancedBufferGeometry(), vp = new Float32Array((S + 1) ** 2 * 3); let k = 0; for (let z = 0; z <= S; z++) for (let x = 0; x <= S; x++) { vp[k++] = x; vp[k++] = 0; vp[k++] = z; }
+    const S = 32, g = new THREE.InstancedBufferGeometry(), vp = new Float32Array(((S + 1) ** 2 + (S + 1) * 4) * 3); let k = 0; for (let z = 0; z <= S; z++) for (let x = 0; x <= S; x++) { vp[k++] = x; vp[k++] = 0; vp[k++] = z; }
     const ix = []; for (let z = 0; z < S; z++) for (let x = 0; x < S; x++) { const a = z * (S + 1) + x, b = a + 1, c = a + S + 1, d = c + 1; if ((x + z) & 1) ix.push(a, c, b, b, c, d); else ix.push(a, c, d, a, d, b); }
+    for (let e = 0; e < 4; e++) { const o = (S + 1) ** 2 + e * (S + 1); for (let i = 0; i <= S; i++) { const x = e < 2 ? i : (e - 2) * S, z = e < 2 ? e * S : i; vp[k++] = x; vp[k++] = 1; vp[k++] = z; if (i === S) continue; const A = z * (S + 1) + x, B = e < 2 ? A + 1 : A + S + 1, a = o + i, b = a + 1; if (e === 0 || e === 3) ix.push(A, B, a, B, b, a); else ix.push(A, a, B, B, a, b); } } // a skirt around every patch: no sky between two levels of detail
     g.setAttribute('position', new THREE.BufferAttribute(vp, 3)); g.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(vp.length), 3)); g.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(vp.length / 3 * 2), 2)); g.setIndex(ix);
     this.max = 220; this.ia = new THREE.InstancedBufferAttribute(new Float32Array(this.max * 4), 4); this.ia.setUsage(THREE.DynamicDrawUsage); g.setAttribute('iP', this.ia); g.instanceCount = 0; this.geo = g;
     this.uLava = { value: 1 };
     this.mat = mk({
       name: 'terrain', bakedSun: false, rough: .95, uniforms: { uNrm: { value: nt }, uSplat: { value: tex.splat }, uGl: { value: tex.groundL }, uGn: { value: tex.groundN }, uLava: this.uLava, uRange: { value: this.range } },
       vpars: `attribute vec4 iP; uniform float uRange[6];`,
-      vworld: `{ vec2 g=position.xz; float s=iP.z/32.; vec2 w0=iP.xy+g*s; float r=uRange[int(iP.w)]; float d=distance(vec3(w0.x,hAt(w0),w0.y),cameraPosition.xyz); float m=clamp((d/r-.72)/.26,0.,1.); g-=fract(g*.5)*2.*m; vec2 w=iP.xy+g*s; wp=vec4(w.x,hAt(w),w.y,1.); vN=vec3(0.,1.,0.); }`,
+      vworld: `{ vec2 g=position.xz; float s=iP.z/32.; vec2 w0=iP.xy+g*s; float r=uRange[int(iP.w)]; float d=distance(vec3(w0.x,hAt(w0),w0.y),cameraPosition.xyz); float m=clamp((d/r-.72)/.26,0.,1.); g-=fract(g*.5)*2.*m; vec2 w=iP.xy+g*s; wp=vec4(w.x,hAt(w)-position.y*iP.z*.035,w.y,1.); vN=vec3(0.,1.,0.); }`,
       fpars: /* glsl */`uniform sampler2D uNrm,uSplat,uGl,uGn,uLight,uMacro; uniform float uLava;
         float hh(vec2 p){ return fract(sin(dot(p,vec2(41.3,289.1)))*43758.5453); }
         float vn(vec2 p){ vec2 i=floor(p),f=fract(p); f=f*f*(3.-2.*f); return mix(mix(hh(i),hh(i+vec2(1,0)),f.x),mix(hh(i+vec2(0,1)),hh(i+vec2(1,1)),f.x),f.y); }`,
