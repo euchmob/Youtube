@@ -27,8 +27,14 @@ export class Save {
   }
   cloud(now) { if (!this.col || !this.d) return; clearTimeout(this.ct); if (now) this.send(); else this.ct = setTimeout(() => this.send(), Math.max(2500, 20000 - (Date.now() - (this.sentT || 0)))); }
   async send() {
-    const d = this.d; if (!d || !this.col || d.at === this.sentAt) return; if (this.busy) { this.more = true; return; } this.busy = true; this.sentT = Date.now(); const at = d.at;
-    try { await this.col.doc('j_' + d.id).set({ v: 1, at, json: JSON.stringify(d) }); this.sentAt = at; } catch (e) { if (['invalid_argument', 'revoked', 'not_granted', 'capability_disabled', 'capability_removed'].includes(e?.code)) this.col = null; }
+    const d = this.d; if (!d || !this.col || d.at === this.sentAt) return; if (this.busy) { this.more = true; return; } this.busy = true; this.sentT = Date.now();
+    try {
+      if (this.sure !== d.id) { // before the first copy of a journey: did another device go further with it?
+        const q = await this.col.doc('j_' + d.id).get(); if (q.metadata?.fromCache && (this.tries = (this.tries || 0) + 1) < 4) { this.busy = this.more = false; return this.cloud(); }
+        if (q.exists && (q.data().at || 0) > this.base + 5000) { d.id = rid(); if (this.d === d) put(KEY, d); } this.sure = d.id;
+      }
+      const at = d.at; await this.col.doc('j_' + d.id).set({ v: 1, at, json: JSON.stringify(d) }); this.sentAt = at;
+    } catch (e) { if (['invalid_argument', 'revoked', 'not_granted', 'capability_disabled', 'capability_removed'].includes(e?.code)) this.col = null; }
     this.busy = false; if (this.more) { this.more = false; this.cloud(); }
   }
 }

@@ -3,7 +3,7 @@ import { THREE, V, getJSON, getTex } from './core.js';
 import { geometry, charMat } from './rig.js';
 import { caster } from './gfx.js';
 let data = null, tex = null; const geos = {};
-export async function loadArms() { if (data) return; const b = 'assets/char/arms'; const [j, c, n, m] = await Promise.all([getJSON(b + '.json'), getTex(b + '_c.webp', { srgb: true, clamp: true }), getTex(b + '_n.webp', { clamp: true }), getTex(b + '_m.webp', { clamp: true })]); data = j; tex = { c, n, m }; }
+export async function loadArms() { if (data) return; const b = 'assets/char/arms'; const [j, c, n, m] = await Promise.all([getJSON(b + '.json'), getTex(b + '_c.webp', { srgb: true, clamp: true }), getTex(b + '_n.webp', { clamp: true, half: true }), getTex(b + '_m.webp', { clamp: true })]); data = j; tex = { c, n, m }; }
 export const armMeta = n => data?.[n]?.meta || {};
 export const armBox = n => data?.[n] && { lo: data[n].lo_, hi: data[n].hi_ };
 export function armGeo(n) { if (!geos[n]) { const j = data[n], g = geos[n] = geometry({ ...j, h: 1 }, false); g.boundingSphere = null; g.computeBoundingSphere(); } return geos[n]; }

@@ -33,16 +33,16 @@ export function b64(str) {
 }
 // ---- loading with one progress bar for everything
 export const load = {
-  total: 0, done: 0, onprogress: null, base: '',
+  total: 0, done: 0, onprogress: null, base: '', tries: 5, half: false, // in the middle of play it is far more patient. half: light quality, the largest pictures are taken at half size
   add(bytes) { this.total += bytes; },
   tick(bytes) { this.done += bytes; this.onprogress?.(Math.min(1, this.done / Math.max(1, this.total))); },
 };
 const sizes = {};
 export function setSizes(o) { Object.assign(sizes, o); }
-export async function fetchRetry(url, tries = 3) {
+export async function fetchRetry(url, tries = load.tries) {
   for (let i = 0; ; i++) {
     try { const r = await fetch(load.base + url); if (!r.ok) throw new Error(url + ' ' + r.status); return r; }
-    catch (e) { if (i >= tries - 1) throw e; await new Promise(r => setTimeout(r, 500 * (i + 1))); }
+    catch (e) { if (i >= tries - 1) throw e; await new Promise(r => setTimeout(r, Math.min(4000, 500 * (i + 1)))); }
   }
 }
 export async function getJSON(url) { const j = await (await fetchRetry(url)).json(); load.tick(sizes[url] || 0); return j; }
@@ -53,14 +53,15 @@ export function getTex(url, o = {}) {
     const go = () => {
       const im = new Image();
       im.onload = () => {
-        const t = new THREE.Texture(im);
+        let src = im; if (o.half && load.half && im.width >= 1024) { const c = document.createElement('canvas'), x = (c.width = im.width >> 1, c.height = im.height >> 1, c.getContext('2d', { alpha: false })); x.drawImage(im, 0, 0, c.width, c.height); src = c; }
+        const t = new THREE.Texture(src);
         t.colorSpace = o.srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace;
         t.wrapS = o.clamp ? THREE.ClampToEdgeWrapping : THREE.RepeatWrapping; t.wrapT = o.clamp || o.clampT ? THREE.ClampToEdgeWrapping : THREE.RepeatWrapping;
         t.anisotropy = o.aniso ?? 4; if (o.flipY === false) t.flipY = false;
         if (o.nomip) { t.generateMipmaps = false; t.minFilter = THREE.LinearFilter; }
         t.needsUpdate = true; load.tick(sizes[url] || 0); res(t);
       };
-      im.onerror = () => ++tries < 3 ? setTimeout(go, 500 * tries) : rej(new Error('image ' + url));
+      im.onerror = () => ++tries < load.tries ? setTimeout(go, Math.min(4000, 500 * tries)) : rej(new Error('image ' + url));
       im.decoding = 'async'; im.src = load.base + url;
     };
     go();

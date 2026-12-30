@@ -25,6 +25,13 @@ function sample(c, t, Q, H) { const f = clamp(t / c.d) * (c.n - 1), i = Math.min
 
 // ---- character files
 const cache = new Map();
+// Pictures weigh a lot on the graphics card. They are counted while a body wears them and taken off the card a while after
+// the last one has gone. The files stay in memory, so coming back costs no network.
+const worn = new Map(); let gl = null; export const dresser = r => { gl = r; };
+export const wear = (a, d) => { const w = worn.get(a) || { n: 0, t: 0 }; w.n = Math.max(0, w.n + d); w.t = performance.now(); worn.set(a, w); };
+export const airOut = (ms = 25000) => { const now = performance.now(); let n = 0; for (const [a, w] of worn) if (w.n <= 0 && now - w.t > ms) { worn.delete(a); a.hot = null; for (const k in a.tex) a.tex[k].dispose(); n++; } return n; };
+/** put the pictures on the card one by one, before the body is first seen */
+export const press = a => a.hot ||= (async () => { if (!gl) return; wear(a, 0); for (const k in a.tex) { gl.initTexture(a.tex[k]); await new Promise(r => setTimeout(r, 12)); } })();
 export function geometry(j, skin = true) {
   const g = new THREE.BufferGeometry(), n = j.n, p = new Uint16Array(b64(j.p).buffer), nr = new Int8Array(b64(j.nr).buffer), uv = new Uint16Array(b64(j.uv).buffer), P = new Float32Array(n * 3), N = new Float32Array(n * 3), T = new Float32Array(n * 2);
   for (let i = 0; i < n; i++) { for (let k = 0; k < 3; k++) { P[i * 3 + k] = p[i * 3 + k] / 65535 * j.sz[k] + j.lo[k]; N[i * 3 + k] = nr[i * 3 + k] / 127; } T[i * 2] = uv[i * 2] / 65535; T[i * 2 + 1] = uv[i * 2 + 1] / 65535; }
@@ -36,17 +43,17 @@ export function charMat(t, o = {}) {
   return mk({ map: t.c, nmap: t.n, mmap: t.m, rough: 1, char: true, bakedSun: true, alpha: o.alpha ? .5 : 0, double: o.double !== false, fade: true, tint: o.tint, tintK: o.tintK, uniforms: { uGlowC: { value: new THREE.Color(o.glow || '#000') }, uDis: { value: 0 }, uFrost: { value: new THREE.Vector4(.6, .8, 1, 0) }, ...(o.uniforms || {}) }, fpars: 'uniform vec3 uGlowC; uniform float uDis; uniform vec4 uFrost; float dh(vec3 p){ return fract(sin(dot(floor(p),vec3(12.9898,78.233,37.719)))*43758.5453); }' + (o.fpars || ''),
     frag: `{ float g=texture2D(uMmap,vUv).g; emi+=uGlowC*g*(tx.rgb*1.4+.35); ${o.gfrag || ''} } if(uFrost.a>.001){ alb=mix(alb,uFrost.rgb,uFrost.a*(.35+.65*smoothstep(.0,.8,n.y))); rough=mix(rough,.35,uFrost.a); metal*=1.-uFrost.a; } if(uDis>.001){ float d=.6*dh(vW*26.)+.4*dh(vW*9.); if(d<uDis*1.05) discard; emi+=vec3(1.9,1.05,.35)*smoothstep(uDis*1.05+.13,uDis*1.05,d)*1.6; }` + (o.frag || ''), post: o.post, vert: o.vert, vpars: o.vpars, name: 'char' });
 }
-export async function loadChar(name, o = {}) {
-  if (cache.has(name)) return cache.get(name);
-  const pr = (async () => { const b = 'assets/char/' + name, [j, c, n, m] = await Promise.all([getJSON(b + '.json'), getTex(b + '_c.webp', { srgb: true, clamp: true, aniso: 4 }), getTex(b + '_n.webp', { clamp: true }), getTex(b + '_m.webp', { clamp: true })]); const H = new Float32Array(j.head.flat()); return { name, geo: geometry(j), tex: { c, n, m }, alpha: j.alpha, bones: j.bones, par: j.par, head: H, nb: j.bones.length, cloth: j.cloth || [], h: j.h, meta: j.meta || {}, leg: H[1] / .949 }; })();
-  cache.set(name, pr); const a = await pr; cache.set(name, a); return a;
+export async function loadChar(name, cold) {
+  if (cache.has(name)) { const a = await cache.get(name); if (!cold) await press(a); return a; }
+  const pr = (async () => { const b = 'assets/char/' + name, [j, c, n, m] = await Promise.all([getJSON(b + '.json'), getTex(b + '_c.webp', { srgb: true, clamp: true, aniso: 4 }), getTex(b + '_n.webp', { clamp: true, half: true }), getTex(b + '_m.webp', { clamp: true })]); const H = new Float32Array(j.head.flat()); return { name, geo: geometry(j), tex: { c, n, m }, alpha: j.alpha, bones: j.bones, par: j.par, head: H, nb: j.bones.length, cloth: j.cloth || [], h: j.h, meta: j.meta || {}, leg: H[1] / .949 }; })();
+  cache.set(name, pr); let a; try { a = await pr; } catch (e) { cache.delete(name); throw e; } cache.set(name, a); if (!cold) await press(a); return a;
 }
-export const dropChar = name => { const a = cache.get(name); if (!a || a.then) return; a.geo.dispose(); for (const t of Object.values(a.tex)) t.dispose(); cache.delete(name); };
+export const dropChar = name => { const a = cache.get(name); if (!a || a.then) return; a.geo.dispose(); for (const t of Object.values(a.tex)) t.dispose(); a.hot = null; worn.delete(a); cache.delete(name); };
 
 const dummyBones = n => Array.from({ length: n }, () => new THREE.Bone());
 export class Rig {
   constructor(g, asset, o = {}) {
-    this.g = g; this.a = asset; const n = this.nb = asset.nb; this.obj = new THREE.Object3D(); this.obj.matrixAutoUpdate = false; this.pos = this.obj.position; this.yaw = o.yaw || 0; this.scale = o.scale || 1; this.tiltX = 0; this.tiltZ = 0;
+    this.g = g; this.a = asset; wear(asset, 1); const n = this.nb = asset.nb; this.obj = new THREE.Object3D(); this.obj.matrixAutoUpdate = false; this.pos = this.obj.position; this.yaw = o.yaw || 0; this.scale = o.scale || 1; this.tiltX = 0; this.tiltZ = 0;
     this.mat = charMat(asset.tex, { alpha: asset.alpha, ...o }); this.sk = new THREE.Skeleton(dummyBones(n), Array.from({ length: n }, () => new THREE.Matrix4())); this.sk.update = () => { }; this.sk.computeBoneTexture(); this.bm = this.sk.boneMatrices;
     this.mesh = new THREE.SkinnedMesh(asset.geo, this.mat); this.mesh.bindMode = 'detached'; this.mesh.bind(this.sk, new THREE.Matrix4()); this.mesh.boundingSphere = new THREE.Sphere(V(0, asset.h * .5, 0), asset.h * (o.bound || .95)); this.mesh.matrixAutoUpdate = false; this.obj.add(this.mesh); if (o.shadow !== false) caster(this.mesh, true, false); if (o.mirror) this.mesh.layers.enable(3); g.scene.add(this.obj);
     this.L = new Float32Array(n * 4); this.G = new Float32Array(n * 4); this.P = new Float32Array(n * 3); this.Q = new Float32Array(NB * 4); this.H = new Float32Array(3); this.Qa = new Float32Array(NB * 4); this.Ha = new Float32Array(3); for (let i = 0; i < n; i++) this.L[i * 4 + 3] = this.G[i * 4 + 3] = 1; for (let i = 0; i < NB; i++) this.Q[i * 4 + 3] = this.Qa[i * 4 + 3] = 1;
@@ -55,7 +62,7 @@ export class Rig {
     asset.bones.forEach((b, i) => { if (/^(pad|elb|kne)_/.test(b)) this.half.push([i, asset.par[i], { pad: 'upperarm_', elb: 'lowerarm_', kne: 'calf_' }[b.slice(0, 3)] + b.slice(4)].map((q, k) => k === 2 ? BI[q] : q)); }); this.fing = asset.bones.map((b, i) => /^(index|middle|thumb)_/.test(b) ? i : -1).filter(i => i >= 0); this.extra = asset.bones.map((b, i) => i).filter(i => i >= NB && !this.fing.includes(i) && !this.half.some(h => h[0] === i)); this.poseX = null;
     if (o.cloth !== false) for (const c of asset.cloth) this.clothes.push(new Cloth(this, c, o));
   }
-  dispose() { this.g.scene.remove(this.obj); this.sk.dispose(); this.mat.dispose(); this.mat.userData.depth?.dispose(); for (const c of this.clothes) c.dispose(); for (const a of this.att) a.o.parent?.remove(a.o); }
+  dispose() { if (this.shed) return; this.shed = true; wear(this.a, -1); this.g.scene.remove(this.obj); this.sk.dispose(); this.mat.dispose(); this.mat.userData.depth?.dispose(); for (const c of this.clothes) c.dispose(); for (const a of this.att) a.o.parent?.remove(a.o); }
   /** full or partial action on top of locomotion */
   play(name, o = {}) {
     const c = anims.clips[name]; if (!c) { console.warn('no clip', name); return null; } const m = MASK[o.mask || 'all']; for (const t of this.tracks) if (t.mask === m || o.mask === undefined) { t.out = Math.max(t.out, 1 / Math.max(o.fade ?? .12, .001)); t.dying = true; }

@@ -42,16 +42,18 @@ export class Sky {
   /** after the story ends, one sky covers every land */
   atm(id) { return ATMOS[this.mood && id !== 'rv' ? this.mood : id]; }
   setMood(m, id = this.id, secs = 0) { this.mood = m; this.want = null; return this.set(id, secs); }
-  async loadSky(id) {
-    const a = this.atm(id); if (this.tex[a.sky]) return this.tex[a.sky];
-    return this.tex[a.sky] = getTex(`assets/sky/${a.sky}.webp`, { srgb: true, clampT: true, aniso: 1 }).then(t => {
+  /** the file, and unless told otherwise its place on the graphics card */
+  async loadSky(id, up = true) {
+    const k = this.atm(id).sky; const t = await (this.tex[k] ||= getTex(`assets/sky/${k}.webp`, { srgb: true, clampT: true, aniso: 1 }).then(t => {
       const w = this.g.q.sky; if (t.image.width > w) { const c = document.createElement('canvas'); c.width = w; c.height = Math.round(t.image.height * w / t.image.width); c.getContext('2d').drawImage(t.image, 0, 0, c.width, c.height); t.image = c; t.needsUpdate = true; }
-      this.g.r.initTexture(t); return t;
-    });
+      return t;
+    }, e => { delete this.tex[k]; throw e; })); if (up) this.g.r.initTexture(t); return t;
   }
+  /** a sky weighs 28 MB there, so only the last ones stay; the files are kept */
+  trim(k) { this.ord = [k, ...(this.ord || []).filter(x => x !== k)]; for (const x of this.ord.splice(this.g.q.name === 'high' ? 3 : 2)) this.tex[x]?.then(t => t.dispose(), () => { }); }
   /** cross-fade to a region. secs = 0 switches at once */
   async set(id, secs = 5) {
-    if (this.want === id) return; this.want = id; const tex = await this.loadSky(id); if (this.want !== id) return; const a = this.atm(id);
+    if (this.want === id) return; this.want = id; let a = this.atm(id), tex; try { tex = await this.loadSky(id); } catch (e) { if (!this.cur) throw e; } if (this.want !== id) return; if (!tex) { tex = U.uSkyA.value; a = { ...a, sky: this.cur.sky, gain: this.cur.gain }; setTimeout(() => { if (this.want === id) { this.want = null; this.set(id, 4); } }, 12000); } // no network: the light changes now, the clouds later
     if (!this.cur || secs <= 0) { this.snap(a, tex); this.id = id; return; }
     if (this.next) this.snap(this.next.a, this.next.tex);
     this.from = this.state(); this.next = { a, tex, id }; U.uSkyB.value = tex; U.uSkyGain.value.y = a.gain; this.t = 0; this.secs = secs; this.id = id;
@@ -63,7 +65,7 @@ export class Sky {
     this.fill.lerpVectors(A.fill, B.fill, t); p.exposure = lerp(A.exp, B.exp, t); p.sat = lerp(A.sat, B.sat, t); p.contrast = lerp(A.con, B.con, t); p.tint.lerpColors(A.tint, B.tint, t); p.shaft = lerp(A.shaft, B.shaft, t); p.bloom = lerp(A.bloom, B.bloom, t); U.uWind.value.z = lerp(A.wind, B.wind, t); this.uAur.value = lerp(A.aur, B.aur, t);
     const d = A.dir.clone().lerp(B.dir, t).normalize(); this.g.shaftDir = d; const k = t < .5 ? 1 - t * 2 : t * 2 - 1; this.uDisc.value.set(d.x, d.y, d.z, (t < .5 ? A.R : B.R)); this.uDiscC.value.copy(t < .5 ? A.dc : B.dc).multiplyScalar(k); if (this.next) this.uKind.value = t < .5 ? this.kindA : this.next.a.disc[2];
   }
-  snap(a, tex) { this.cur = a; U.uSkyA.value = tex; U.uSkyB.value = tex; U.uSkyGain.value.set(a.gain, a.gain); U.uSkyMix.value = 0; this.next = null; this.kindA = a.disc[2]; this.uKind.value = a.disc[2]; const s = Sky.target(a); this.apply(s, s, 1); this.t = 1; }
+  snap(a, tex) { this.cur = a; U.uSkyA.value = tex; U.uSkyB.value = tex; U.uSkyGain.value.set(a.gain, a.gain); U.uSkyMix.value = 0; this.next = null; this.kindA = a.disc[2]; this.uKind.value = a.disc[2]; const s = Sky.target(a); this.apply(s, s, 1); this.t = 1; this.trim(a.sky); }
   update(dt) {
     if (this.next) { this.t = Math.min(1, this.t + dt / this.secs); const k = this.t * this.t * (3 - 2 * this.t); this.apply(this.from, Sky.target(this.next.a), k); U.uSkyMix.value = k; if (this.t >= 1) this.snap(this.next.a, this.next.tex); }
     this.mesh.position.set(0, 0, 0);
