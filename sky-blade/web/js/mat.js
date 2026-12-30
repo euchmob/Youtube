@@ -11,7 +11,7 @@ export const U = {
   uSkyA: { value: dummy }, uSkyB: { value: dummy }, uSkyMix: { value: 0 }, uSkyGain: { value: new THREE.Vector2(6, 6) },
   uFog: { value: new THREE.Vector4(.0016, .012, 20, 1) }, uFogTint: { value: new THREE.Color(1, 1, 1) },
   uHeight: { value: dummy }, uLight: { value: white }, uMacro: { value: white },
-  uShA: { value: null }, uShAM: { value: new THREE.Matrix4() }, uShB: { value: null }, uShBM: { value: new THREE.Matrix4() }, uShK: { value: new THREE.Vector4(1, 1, 1 / 1024, 1 / 2048) },
+  uShA: { value: null }, uShAM: { value: new THREE.Matrix4() }, uShN: { value: new THREE.Matrix3() }, uShB: { value: null }, uShBM: { value: new THREE.Matrix4() }, uShK: { value: new THREE.Vector4(1, 1, 1 / 1024, 1 / 2048) },
   uPL: { value: [v4(), v4(), v4(), v4()] }, uPC: { value: [V(), V(), V(), V()] },
   uWind: { value: new THREE.Vector4(.8, .6, 1, 0) }, uHero: { value: new THREE.Vector4(0, 0, 0, 1) }, uFlash: { value: 0 }, uFill: { value: new THREE.Vector4(.05, .05, .05, 1) }, uUnder: { value: V(0, 0, 0) },
 };
@@ -29,14 +29,18 @@ float hAt(vec2 p){ vec2 g=(p/SZ+.5)*1024.; g=clamp(g,vec2(0.),vec2(1023.999)); i
 vec2 mapUV(vec2 p){ return vec2(p.x/SZ+.5,.5-p.y/SZ)*(1024./1025.)+.5/1025.; }
 `;
 export const LIGHTING = /* glsl */`
-uniform highp sampler2DShadow uShA, uShB; uniform mat4 uShAM, uShBM; uniform vec4 uShK; uniform vec4 uPL[4]; uniform vec3 uPC[4]; uniform float uFlash; uniform vec4 uFill; uniform vec3 uUnder;
+uniform highp sampler2DShadow uShA, uShB; uniform mat4 uShAM, uShBM; uniform mat3 uShN; uniform vec4 uShK; uniform vec4 uPL[4]; uniform vec3 uPC[4]; uniform float uFlash; uniform vec4 uFill; uniform vec3 uUnder;
 float shTap(highp sampler2DShadow s,vec3 p){ return texture(s,p); }
 float sunShadow(vec3 w,vec3 n){
   float s=1.;
-  if(uShK.y>.5){ vec3 q=(uShBM*vec4(w+n*.7,1.)).xyz; if(all(greaterThan(q.xy,vec2(.002)))&&all(lessThan(q.xy,vec2(.998)))&&q.z<1.){ float t=uShK.w*1.2; s=(shTap(uShB,q+vec3(t,t*.4,0))+shTap(uShB,q+vec3(-t*.4,t,0))+shTap(uShB,q+vec3(-t,-t*.4,0))+shTap(uShB,q+vec3(t*.4,-t,0)))*.25; } }
+  if(uShK.y>.5){ vec3 q=(uShBM*vec4(w+n*(uShK.w*1140.),1.)).xyz; if(all(greaterThan(q.xy,vec2(.002)))&&all(lessThan(q.xy,vec2(.998)))&&q.z<1.){ float t=uShK.w*1.2; s=(shTap(uShB,q+vec3(t,t*.4,0))+shTap(uShB,q+vec3(-t*.4,t,0))+shTap(uShB,q+vec3(-t,-t*.4,0))+shTap(uShB,q+vec3(t*.4,-t,0)))*.25; } }
   if(uShK.x>.5){ vec3 q=(uShAM*vec4(w+n*(uShK.z*50.),1.)).xyz; vec2 e=abs(q.xy-.5); float m=max(e.x,e.y); if(m<.5&&q.z<1.){ float t=uShK.z*1.1;
     // each tap is compared with the surface's own depth at that spot, so flat ground in a low sun has no stripes
-    vec3 a0=vec3(uShAM[0].x,uShAM[1].x,uShAM[2].x),a1=vec3(uShAM[0].y,uShAM[1].y,uShAM[2].y),a2=vec3(uShAM[0].z,uShAM[1].z,uShAM[2].z); float nf=dot(n,a2),l2=dot(a2,a2); nf=(nf<0.?-1.:1.)*max(abs(nf),.22*sqrt(l2)); vec2 gr=-vec2(dot(n,a0)/dot(a0,a0),dot(n,a1)/dot(a1,a1))*l2/nf; float zx=gr.x*t,zy=gr.y*t;
+    #ifdef SH_FAST
+      float zx=0.,zy=0.;
+    #else
+      vec3 pk=uShN*n; float pz=t/((pk.z<0.?-1.:1.)*max(abs(pk.z),.22)), zx=-pk.x*pz, zy=-pk.y*pz;
+    #endif
     float a=(shTap(uShA,q+vec3(t,t*.4,zx+zy*.4))+shTap(uShA,q+vec3(-t*.4,t,zy-zx*.4))+shTap(uShA,q+vec3(-t,-t*.4,-zx-zy*.4))+shTap(uShA,q+vec3(t*.4,-t,zx*.4-zy)))*.25; s=min(s,mix(a,1.,smoothstep(.42,.5,m))); } }
   return s;
 }

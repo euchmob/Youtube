@@ -53,7 +53,7 @@ export class Terrain {
         float rock=smoothstep(.28,.72,spl.r+(rk-.5)*.7), path=smoothstep(.3,.7,spl.g+(t1.b-.5)*.6), snow=spl.b;
         float gl=mix(t2.r,t1.r*.6+t2.r*.4,midK), pl=mix(t2.b,t1.b*.65+t2.b*.35,midK), rl=(rk*.62+rk2*.38);
         float det=mix(mix(gl,pl,path),rl,rock); alb=mac*(.36+det*1.28); alb=mix(alb,alb*(.62+rk2*.76),rock);
-        { vec3 dp=vW*.62; float c3=(texture2D(uGl,dp.zy+.37).g*aw.x+texture2D(uGl,dp.xy+.11).g*aw.z)/max(aw.x+aw.z,.001); alb*=1.+(c3-.5)*2.6*rock*(1.-smoothstep(5.,30.,dist))*min(1.,(aw.x+aw.z)*2.); }
+        { vec3 dp=vW*.62; float c3=texture2D(uGl,(aw.x>aw.z?dp.zy:dp.xy)+.37).g; alb*=1.+(c3-.5)*2.6*rock*(1.-smoothstep(5.,30.,dist))*min(1.,(aw.x+aw.z)*2.); }
         vec3 rn=vec3(0.); rn+=aw.x*vec3(0.,rx.z*2.-1.,rx.y*2.-1.)+aw.z*vec3(rz.y*2.-1.,rz.z*2.-1.,0.); vec3 gnn=vec3(tn.b*2.-1.,0.,tn2*2.-1.);
         n=normalize(n+rn*rock*1.15*(.35+.65*midK)-gnn*(1.-rock)*.55*nearK*(1.-snow*.75)); ao=lm.g*(.72+.28*smoothstep(.1,.5,det)); rough=mix(.95,.8,rock);
         #ifdef R_SNOW

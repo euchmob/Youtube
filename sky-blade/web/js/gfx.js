@@ -87,6 +87,7 @@ export class Gfx {
       r.setRenderTarget(this.shB); r.clear(true, true, false); this.scene.updateMatrixWorld(); r.render(this.scene, this.camB); this.farDone?.();
     }
     const c = this.focus.clone(); const f = this.cam.getWorldDirection(V()); c.x += f.x * 11; c.z += f.z * 11; U.uShAM.value.copy(this.aimShadow(this.camA, c, 23, this.q.shA));
+    { const e = U.uShAM.value.elements, q = (i, k) => [e[i] * k, e[i + 4] * k, e[i + 8] * k], l = i => e[i] ** 2 + e[i + 4] ** 2 + e[i + 8] ** 2, z = Math.sqrt(l(2)); U.uShN.value.set(...q(0, z / l(0)), ...q(1, z / l(1)), ...q(2, 1 / z)); } // how the depth of a surface changes across the shadow picture
     r.setRenderTarget(this.shA); r.clear(true, true, false); r.render(this.scene, this.camA);
     U.uShA.value = this.shA.depthTexture; U.uShB.value = this.shB.depthTexture;
   }
