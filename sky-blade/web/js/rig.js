@@ -1,6 +1,6 @@
 // Characters: skinned meshes with our own animation mixer, inverse kinematics, cloth and attachments.
 // Every bone frame is aligned with the character in its T-pose (x = its left, y = up, z = forward), so rotations read naturally.
-import { THREE, V, getJSON, getTex, b64, clamp, lerp, ss, damp, TAU } from './core.js';
+import { THREE, V, getJSON, getTex, b64, clamp, lerp, ss, damp, TAU, H3 } from './core.js';
 import { mk } from './mat.js';
 import { caster } from './gfx.js';
 
@@ -39,9 +39,11 @@ export function geometry(j, skin = true) {
   if (skin) { g.setAttribute('skinIndex', new THREE.BufferAttribute(b64(j.j), 4)); g.setAttribute('skinWeight', new THREE.BufferAttribute(b64(j.w), 4, true)); }
   g.boundingSphere = new THREE.Sphere(V(0, j.h / 2 || 1, 0), (j.h || 2) * .9); return g;
 }
+/** the violet rim of the hero's own shadow */
+export const SHADE = 'emi+=vec3(.42,.22,1.)*pow(1.-clamp(dot(n,v),0.,1.),3.)*.9;';
 export function charMat(t, o = {}) {
-  return mk({ map: t.c, nmap: t.n, mmap: t.m, rough: 1, char: true, bakedSun: true, alpha: o.alpha ? .5 : 0, double: o.double !== false, fade: true, tint: o.tint, tintK: o.tintK, uniforms: { uGlowC: { value: new THREE.Color(o.glow || '#000') }, uDis: { value: 0 }, uFrost: { value: new THREE.Vector4(.6, .8, 1, 0) }, ...(o.uniforms || {}) }, fpars: 'uniform vec3 uGlowC; uniform float uDis; uniform vec4 uFrost; float dh(vec3 p){ return fract(sin(dot(floor(p),vec3(12.9898,78.233,37.719)))*43758.5453); }' + (o.fpars || ''),
-    frag: `{ float g=texture2D(uMmap,vUv).g; emi+=uGlowC*g*(tx.rgb*1.4+.35); ${o.gfrag || ''} } if(uFrost.a>.001){ alb=mix(alb,uFrost.rgb,uFrost.a*(.35+.65*smoothstep(.0,.8,n.y))); rough=mix(rough,.35,uFrost.a); metal*=1.-uFrost.a; } if(uDis>.001){ float d=.6*dh(vW*26.)+.4*dh(vW*9.); if(d<uDis*1.05) discard; emi+=vec3(1.9,1.05,.35)*smoothstep(uDis*1.05+.13,uDis*1.05,d)*1.6; }` + (o.frag || ''), post: o.post, vert: o.vert, vpars: o.vpars, name: 'char' });
+  return mk({ map: t.c, nmap: t.n, mmap: t.m, rough: 1, char: true, bakedSun: true, alpha: o.alpha ? .5 : 0, double: o.double !== false, fade: true, tint: o.tint, tintK: o.tintK, uniforms: { uGlowC: { value: new THREE.Color(o.glow || '#000') }, uDis: { value: 0 }, uFrost: { value: new THREE.Vector4(.6, .8, 1, 0) }, ...(o.uniforms || {}) }, fpars: `uniform vec3 uGlowC; uniform float uDis; uniform vec4 uFrost; float dh(vec3 p){ p=floor(p); ${H3} }` + (o.fpars || ''),
+    frag: `{ float g=texture2D(uMmap,vUv).g; emi+=uGlowC*g*(tx.rgb*1.4+.35); ${o.gfrag || ''} } if(uFrost.a>.001){ alb=mix(alb,uFrost.rgb,uFrost.a*(.35+.65*smoothstep(.0,.8,n.y))); rough=mix(rough,.35,uFrost.a); metal*=1.-uFrost.a; } if(uDis>.001){ float d=.6*dh(vW*26.)+.4*dh(vW*9.); if(d<uDis*1.05) discard; emi+=vec3(1.9,1.05,.35)*(1.-smoothstep(uDis*1.05,uDis*1.05+.13,d))*1.6; }` + (o.frag || ''), post: o.post, vert: o.vert, vpars: o.vpars, name: 'char' });
 }
 export async function loadChar(name, cold) {
   if (cache.has(name)) { const a = await cache.get(name); if (!cold) await press(a); return a; }

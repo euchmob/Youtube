@@ -1,5 +1,5 @@
 // Region atmospheres and the sky dome.
-import { THREE, V, getTex, lerp, clamp, DEG } from './core.js';
+import { THREE, V, getTex, lerp, clamp, DEG, H2 } from './core.js';
 import { U, COMMON } from './mat.js';
 
 const AZ = Math.atan2(-.625, -.7806), dirEl = e => V(Math.sin(AZ) * Math.cos(e * DEG), Math.sin(e * DEG), Math.cos(AZ) * Math.cos(e * DEG));
@@ -23,16 +23,16 @@ export class Sky {
       uniforms: { ...U, uAur: this.uAur, uDisc: this.uDisc, uDiscC: this.uDiscC, uKind: this.uKind }, side: THREE.BackSide, depthWrite: false,
       vertexShader: `varying vec3 vD; void main(){ vD=position; vec4 p=projectionMatrix*mat4(mat3(viewMatrix))*vec4(position,1.); gl_Position=p.xyww; }`,
       fragmentShader: /* glsl */`${COMMON} varying vec3 vD; uniform float uAur,uKind; uniform vec4 uDisc; uniform vec3 uDiscC;
-        float h1(vec2 p){ return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453); }
+        float h1(vec2 p){ ${H2} }
         float n2(vec2 p){ vec2 i=floor(p),f=fract(p); f=f*f*(3.-2.*f); return mix(mix(h1(i),h1(i+vec2(1,0)),f.x),mix(h1(i+vec2(0,1)),h1(i+vec2(1,1)),f.x),f.y); }
         vec3 sk(vec3 d){ vec2 u=skyUV(d); u.y=clamp(u.y,.012,.996); float ph=uTime/70.; float a=fract(ph),b=fract(ph+.5); float w=abs(a*2.-1.); float k=.0052*smoothstep(.05,.4,u.y);
           vec2 ua=u+vec2((a-.5)*k,0.),ub=u+vec2((b-.5)*k,0.); vec3 c=mix(textureLod(uSkyA,ua,0.).rgb,textureLod(uSkyA,ub,0.).rgb,w)*uSkyGain.x;
           if(uSkyMix>.003) c=mix(c,textureLod(uSkyB,u,0.).rgb*uSkyGain.y,uSkyMix); return c; }
         void main(){ vec3 d=normalize(vD); vec3 c=sk(d);
-          if(uAur>.01&&d.y>.03){ vec3 a=vec3(0.); float jt=fract(52.9829189*fract(dot(floor(gl_FragCoord.xy),vec2(.06711056,.00583715)))); for(int i=0;i<14;i++){ float f=(float(i)+jt)/14.; float hh=1.+f*1.5; vec2 p=d.xz/(d.y+.16)*hh*.62; p+=vec2(uTime*.006,uTime*.003); float r=n2(p*1.3+vec2(n2(p*.8+uTime*.02)*2.2,0.)); float band=pow(1.-abs(r*2.-1.),9.); float fine=.55+.45*n2(p*13.+uTime*.12); vec3 tc=mix(vec3(.12,1.,.5),vec3(.5,.22,1.),smoothstep(.1,.95,f)); a+=tc*band*fine*exp(-f*1.9); }
+          if(uAur>.01&&d.y>.03){ vec3 a=vec3(0.); float jt=fract(52.9829189*fract(dot(floor(gl_FragCoord.xy),vec2(.06711056,.00583715)))); for(int i=0;i<14;i++){ float f=(float(i)+jt)/14.; float hh=1.+f*1.5; vec2 p=d.xz/(d.y+.16)*hh*.62; p+=vec2(uTime*.006,uTime*.003); float r=n2(p*1.3+vec2(n2(p*.8+uTime*.02)*2.2,0.)); float band=pow(max(1.-abs(r*2.-1.),0.),9.); float fine=.55+.45*n2(p*13.+uTime*.12); vec3 tc=mix(vec3(.12,1.,.5),vec3(.5,.22,1.),smoothstep(.1,.95,f)); a+=tc*band*fine*exp(-f*1.9); }
             c+=a*uAur*.115*smoothstep(.03,.24,d.y)*(1.-smoothstep(.62,.98,d.y)); }
           float ang=acos(clamp(dot(d,uDisc.xyz),-1.,1.)); float R=uDisc.w;
-          if(R>.0001&&ang<R*9.){ float e=smoothstep(R,R*.94,ang); vec3 rt=normalize(cross(vec3(0,1,0),uDisc.xyz)),up=cross(uDisc.xyz,rt); vec2 q=vec2(dot(d,rt),dot(d,up))/R; vec3 dc=uDiscC;
+          if(R>.0001&&ang<R*9.){ float e=(1.-smoothstep(R*.94,R,ang)); vec3 rt=normalize(cross(vec3(0,1,0),uDisc.xyz)),up=cross(uDisc.xyz,rt); vec2 q=vec2(dot(d,rt),dot(d,up))/R; vec3 dc=uDiscC;
             if(uKind>1.5){ float m=n2(q*2.3+4.)*.55+n2(q*5.1+9.)*.3+n2(q*11.)*.15; dc*=.42+.95*smoothstep(.2,.78,m); dc*=.72+.28*sqrt(max(1.-dot(q,q),0.)); }
             c=mix(c,dc,e); c+=uDiscC*exp(-max(ang-R,0.)/R*1.6)*(uKind>1.5?.07:.16); }
           gl_FragColor=vec4(c,0.); }`,

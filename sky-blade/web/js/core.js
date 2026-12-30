@@ -24,6 +24,11 @@ export function noise2(x, y) {
   const xi = Math.floor(x), yi = Math.floor(y), xf = x - xi, yf = y - yi, u = xf * xf * (3 - 2 * xf), v = yf * yf * (3 - 2 * yf);
   return lerp(lerp(hash2(xi, yi), hash2(xi + 1, yi), u), lerp(hash2(xi, yi + 1), hash2(xi + 1, yi + 1), u), v);
 }
+// shader noise from whole numbers (argument p): sin() of big numbers comes out different on every graphics chip
+export const H2 = 'uvec2 q=uvec2(ivec2(p))*uvec2(1597334673u,3812015801u); return float((q.x^q.y)*1597334673u)*2.3283064e-10;', H3 = 'uvec3 q=uvec3(ivec3(p))*uvec3(1597334673u,3812015801u,2798796415u); return float((q.x^q.y^q.z)*1597334673u)*2.3283064e-10;';
+/** GLSL: h2 cell, vn smooth, fb layered; vp and fp are the same but close on themselves after n cells, for things that go round. */
+export const NOISE = `float h2(vec2 p){ ${H2} } float vn(vec2 p){ vec2 i=floor(p),f=p-i; f=f*f*(3.-2.*f); return mix(mix(h2(i),h2(i+vec2(1,0)),f.x),mix(h2(i+vec2(0,1)),h2(i+vec2(1,1)),f.x),f.y); } float fb(vec2 p){ return vn(p)*.55+vn(p*2.1+3.7)*.3+vn(p*4.3+9.1)*.15; }
+  float vp(vec2 p,int n){ vec2 i=floor(p),f=p-i; f=f*f*(3.-2.*f); int x=int(i.x)+n*8192; float a=float(x%n),b=float((x+1)%n); return mix(mix(h2(vec2(a,i.y)),h2(vec2(b,i.y)),f.x),mix(h2(vec2(a,i.y+1.)),h2(vec2(b,i.y+1.)),f.x),f.y); } float fp(vec2 p,int n){ return vp(p,n)*.55+vp(p*vec2(2.,2.1)+3.,n*2)*.3+vp(p*vec2(4.,4.3)+9.,n*4)*.15; }`;
 export const fbm2 = (x, y, o = 4) => { let a = .5, s = 0; for (let i = 0; i < o; i++) { s += a * noise2(x, y); x = x * 2.03 + 17.1; y = y * 2.03 - 9.7; a *= .5; } return s; };
 
 export function b64(str) {

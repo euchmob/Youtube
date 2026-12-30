@@ -1,5 +1,5 @@
 // Height data, ground queries and the level-of-detail terrain mesh.
-import { THREE, b64, clamp, lerp, V } from './core.js';
+import { THREE, b64, clamp, lerp, V, H2 } from './core.js';
 import { U, mk } from './mat.js';
 
 export function decodeHeight(j) {
@@ -41,7 +41,7 @@ export class Terrain {
       vpars: `attribute vec4 iP; uniform float uRange[6];`,
       vworld: `{ vec2 g=position.xz; float s=iP.z/32.; vec2 w0=iP.xy+g*s; float r=uRange[int(iP.w)]; float d=distance(vec3(w0.x,hAt(w0),w0.y),cameraPosition.xyz); float m=clamp((d/r-.72)/.26,0.,1.); g-=fract(g*.5)*2.*m; vec2 w=iP.xy+g*s; wp=vec4(w.x,hAt(w)-position.y*iP.z*.035,w.y,1.); vN=vec3(0.,1.,0.); }`,
       fpars: /* glsl */`uniform sampler2D uNrm,uSplat,uGl,uGn,uLight,uMacro; uniform float uLava;
-        float hh(vec2 p){ return fract(sin(dot(p,vec2(41.3,289.1)))*43758.5453); }
+        float hh(vec2 p){ ${H2} }
         float vn(vec2 p){ vec2 i=floor(p),f=fract(p); f=f*f*(3.-2.*f); return mix(mix(hh(i),hh(i+vec2(1,0)),f.x),mix(hh(i+vec2(0,1)),hh(i+vec2(1,1)),f.x),f.y); }`,
       frag: /* glsl */`
         vec2 p=vW.xz; vec2 mu=vec2(p.x/SZ+.5,.5-p.y/SZ)*(1024./1025.)+.5/1025.; vec2 md=vec2(p.x/SZ+.5,p.y/SZ+.5)*(1024./1025.)+.5/1025.;
@@ -59,8 +59,12 @@ export class Terrain {
         #endif
         { float s=smoothstep(.15,.6,snow+(det-.5)*.5)*(1.-rock*.75); alb=mix(alb,vec3(.74,.82,.94)*(.86+.2*det),s); rough=mix(rough,.62,s); float sp=step(.9965,hh(floor(p*46.)))*nearK*s; n=normalize(n+vec3(hh(floor(p*46.)+3.)-.5,0.,hh(floor(p*46.)+7.)-.5)*sp*1.4); rough=mix(rough,.2,sp); }
         { float wl=p.y<225.&&p.x<-120.?14.:(p.y>420.&&p.x>100.&&p.x<360.?22.:0.); float wet=1.-smoothstep(.1,1.5,vW.y-wl-(det-.5)*.5); if(p.y<225.&&p.x>=-120.) wet=0.; alb*=1.-wet*.5; rough=mix(rough,.22,wet*.85); }
-        if(uLava>.01){ float dv=distance(p,vec2(606.,-176.)); float zone=(1.-smoothstep(60.,150.,dv)); float forest=smoothstep(250.,330.,p.x)*smoothstep(-352.,-300.,p.y)*(1.-smoothstep(200.,250.,p.y)); if(zone+forest>.01){ vec2 q=p*.055+vn(p*.05)*1.4; float cr=abs(vn(q*1.7+vn(q*4.)*.5)-.5)*2.; float c2=abs(vn(q*5.1+7.)-.5)*2.; float pool=smoothstep(.60,.75,vn(p*.021+3.))*(1.-smoothstep(54.,64.,dv));
-          float k=max(smoothstep(.10,.0,cr)*(.35+.65*smoothstep(.35,.0,c2)),pool*1.0)*zone+smoothstep(.05,.0,cr)*smoothstep(.56,.72,vn(p*.013+9.))*forest*.8*(1.-path); float fl=.72+.28*sin(uTime*1.3+vn(p*.4+uTime*.1)*9.); k*=(.5+.7*(1.-det))*smoothstep(.70,.90,gn.y); emi+=vec3(4.6,1.05,.16)*k*fl*uLava; alb*=1.-min(k*1.6,.85); } }
+        if(uLava>.01){ float far=max(length(dFdx(p)),length(dFdy(p))), dv=distance(p,vec2(606.,-176.)), zone=1.-smoothstep(60.,150.,dv), forest=smoothstep(250.,330.,p.x)*smoothstep(-352.,-300.,p.y)*(1.-smoothstep(200.,250.,p.y)); if(zone+forest>.01){ float w1=vn(p*.05); vec2 q=p*.055+w1*1.4; float cr=abs(vn(q*1.7+vn(q*4.)*.5)-.5)*2., c2=abs(vn(q*5.1+7.)-.5)*2.;
+          // a ring of fire under a drifting crust round the dragon's floor, open at the gate
+          float lake=0.; if(dv<74.){ lake=smoothstep(43.,55.,dv+(vn(p*.075+5.)-.5)*26.)*(1.-smoothstep(60.,72.,dv))*smoothstep(9.,20.,distance(p,vec2(603.,-122.))); if(lake>.01) lake*=.34+.8*mix(1.-smoothstep(0.,.5,abs(vn(p*.62+vn(p*.21-uTime*.03)*2.4)-.5)*2.),.45,smoothstep(.2,1.1,far)); }
+          // cracks thinner than a dot on the screen turn wider and dimmer, so that far ones glow quietly and do not flicker
+          float w2=.10+far*.32, w3=.05+far*.32, c3=mix(1.-smoothstep(0.,.35,c2),.4,smoothstep(.3,1.4,far)); vec3 heat=vec3((1.-smoothstep(0.,w2,cr))*(.35+.65*c3)*zone,(1.-smoothstep(0.,w3,cr))*smoothstep(.56,.72,vn(p*.013+3.))*forest*.8*(1.-path),lake*zone);
+          heat=smoothstep(vec3(0.),vec3(.55),heat*1.3-det*.95)*vec3(.10/w2,.05/w3,1.); float fl=.72+.28*sin(uTime*1.3+vn(p*.4+uTime*.1)*9.); float k=max(max(heat.x,heat.y),heat.z)*smoothstep(.70,.90,gn.y); emi+=mix(vec3(2.2,.26,.03),vec3(4.8,1.25,.2),k)*k*fl*uLava; alb*=1.-min(k*1.6,.85); } }
       `,
       sh: `sh*=lm.r; `,
     });

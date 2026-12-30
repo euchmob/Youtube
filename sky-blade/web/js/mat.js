@@ -39,7 +39,7 @@ float sunShadow(vec3 w,vec3 n){
 }
 vec3 envB(vec3 f0,float r,float nv){ vec4 c0=vec4(-1.,-.0275,-.572,.022),c1=vec4(1.,.0425,1.04,-.04); vec4 k=r*c0+c1; float a=min(k.x*k.x,exp2(-9.28*nv))*k.x+k.y; vec2 ab=vec2(-1.04,1.04)*a+k.zw; return f0*ab.x+ab.y; }
 vec3 lit(vec3 alb,vec3 n,vec3 v,vec3 w,float rough,float metal,float ao,float sh,float trans){
-  float nl=dot(n,uSunDir), nv=max(dot(n,v),.02); vec3 dif=alb*(1.-metal), f0=mix(vec3(.04),alb,metal);
+  float nl=dot(n,uSunDir), nv=clamp(dot(n,v),.02,1.); vec3 dif=alb*(1.-metal), f0=mix(vec3(.04),alb,metal);
   vec3 sun=uSunCol*sh; float d=max(nl,0.); vec3 c=dif*sun*mix(d,max((nl+.45)/1.45,0.),trans);
   c+=dif*sun*trans*.85*pow(max(dot(-v,uSunDir),0.),3.);
   vec3 h=normalize(uSunDir+v); float nh=max(dot(n,h),0.), lh=max(dot(uSunDir,h),.1), a=rough*rough, a2=a*a+.0004, dd=nh*nh*(a2-1.)+1.; c+=sun*d*f0*min(a2/(dd*dd)*.25/(lh*lh*(rough+.5)),14.);
@@ -166,7 +166,7 @@ export function mk(o = {}) {
         ${o.sh || ''}
         c=lit(alb,n,v,vW,clamp(rough,.06,1.),metal,ao,sh,uPar.w)+emi;
         #ifdef IS_CHAR
-          { float f=pow(1.-max(dot(n,v),0.),3.); c+=(uSunCol*.10*sh+uAmbT*.22)*f*(.35+alb*2.)*ao; c+=uHit.rgb*uHit.a*(.25+f); }
+          { float f=pow(1.-clamp(dot(n,v),0.,1.),3.); c+=(uSunCol*.10*sh+uAmbT*.22)*f*(.35+alb*2.)*ao; c+=uHit.rgb*uHit.a*(.25+f); }
         #endif
       #endif
       ${o.post || ''}
